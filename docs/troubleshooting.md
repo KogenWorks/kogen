@@ -17,6 +17,19 @@ You ran the command outside a Git repository. Change into your project, or start
 git init
 ```
 
+### Files not committed yet
+
+```
+environment/no_commits: <n> file(s) are not committed yet; commit them first (git add -A && git commit -m "Initial commit"), then run kogen init
+```
+
+`kogen init` refuses with exit 3 when an unborn repository has uncommitted files. Commit those files first, then run `kogen init`:
+
+```sh
+git add -A && git commit -m "Initial commit"
+kogen init
+```
+
 ### No Git identity
 
 ```

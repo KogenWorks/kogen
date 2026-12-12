@@ -1,6 +1,6 @@
 # Getting started
 
-From nothing installed to your first landed Build. You need Git, a Git repository with a clean committed tree, and a model route you can sign in to.
+From nothing installed to your first landed Build. You need Git, a Git repository, and a model route you can sign in to.
 Outputs below come from release v0.1.0-dev.62015185; `<slug>`, `<path>` and `<home>` stand for your own values.
 
 ## 1. Install
@@ -69,6 +69,12 @@ kogen init
 ```
 
 Init finds how the project builds and tests, keeps the checks that pass on your committed tree, adds Cucumber acceptance and commits `.kogen/project.yaml` and `.kogen/models.yaml`.
+
+In a truly empty Git repository with no commits and no uncommitted files, `kogen init` writes a configuration-only `Initial commit`.
+
+In an unborn repository with uncommitted files, `kogen init` refuses with `environment/no_commits` and exit 3 until those files are committed. See [Files not committed yet](troubleshooting.md#files-not-committed-yet) for the fix.
+
+In a repository with an existing commit, `kogen init` writes a separate `Add Kogen configuration` commit.
 
 ```
 Initialized Kogen in <path>
