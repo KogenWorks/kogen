@@ -153,8 +153,8 @@ class AcceptanceWorld extends World {
   basePath() {
     const pieces = [path.join(this.prefix || '', 'bin'), NODE24];
     if (this.wrapperDir) pieces.push(this.wrapperDir);
-    pieces.push(path.dirname(PYTHON_BIN));
     if (this.projectFixture === 'ex-app') pieces.push(...ELIXIR_DIRS);
+    pieces.push(path.dirname(PYTHON_BIN));
     if (this.toolPath) pieces.unshift(this.toolPath);
     if (this.gitPath) pieces.push(path.dirname(this.gitPath));
     pieces.push('/usr/bin', '/bin', '/usr/sbin', '/sbin');
