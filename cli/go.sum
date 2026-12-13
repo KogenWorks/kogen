@@ -36,6 +36,8 @@ github.com/KogenAI/kogen-build v0.0.0-20261209054955-c6f88bad7451 h1:JtYD0OWARVF
 github.com/KogenAI/kogen-build v0.0.0-20261209054955-c6f88bad7451/go.mod h1:xR2sS0fYgtZTUuHPedfApXLM/xVvM36XTETQ4Ly46as=
 github.com/KogenAI/kogen-build v0.0.0-20261211132416-c3e914704d2e h1:gVfhMCwLP1YOVrLz/+kx55c5TGPHRyLRQTTP86z7sno=
 github.com/KogenAI/kogen-build v0.0.0-20261211132416-c3e914704d2e/go.mod h1:xR2sS0fYgtZTUuHPedfApXLM/xVvM36XTETQ4Ly46as=
+github.com/KogenAI/kogen-build v0.0.0-20261212164645-4b4e2dc139fb h1:9zm3RPkOMilLY/8X9gy9eK5II74i0oNSvbBlMYnPm9Q=
+github.com/KogenAI/kogen-build v0.0.0-20261212164645-4b4e2dc139fb/go.mod h1:xR2sS0fYgtZTUuHPedfApXLM/xVvM36XTETQ4Ly46as=
 github.com/KogenAI/kogen-coordinator v0.0.0-20261202160150-f7d4ab4c9fc1 h1:Wzrhb7kBZgcfw3lVbLoblvzs8ByNF9GCpKkXiAPgJyM=
 github.com/KogenAI/kogen-coordinator v0.0.0-20261202160150-f7d4ab4c9fc1/go.mod h1:SR9BBvnCfFrNHnL7J3D9lCicIubivffh21/q/4TXIFk=
 github.com/KogenAI/kogen-coordinator v0.0.0-20261204211017-ebfbb1cca93b h1:UX+FrzFldgWHIFw9xCdDZvFDn8Ue2t0aFS8CX8SmmUw=
@@ -166,6 +168,8 @@ github.com/KogenAI/kogen-shaping v0.0.0-20261209071458-dda6256dedb0 h1:EM0+7Eb5+
 github.com/KogenAI/kogen-shaping v0.0.0-20261209071458-dda6256dedb0/go.mod h1:n0mUaXSxYWxqLBDrUEFdv37/6SLh+N7d5oPXPgvYkFM=
 github.com/KogenAI/kogen-shaping v0.0.0-20261211131805-26beaa52728e h1:NdCwNNx2X4ekoSX7ba2i4S5m2thuQVwrHXSk+Zueois=
 github.com/KogenAI/kogen-shaping v0.0.0-20261211131805-26beaa52728e/go.mod h1:n0mUaXSxYWxqLBDrUEFdv37/6SLh+N7d5oPXPgvYkFM=
+github.com/KogenAI/kogen-shaping v0.0.0-20261212214257-50ab9644bef0 h1:jiwgPzAHLAndP7j2tQer6Z3OLgHjBVN3H7oWtYx58dg=
+github.com/KogenAI/kogen-shaping v0.0.0-20261212214257-50ab9644bef0/go.mod h1:n0mUaXSxYWxqLBDrUEFdv37/6SLh+N7d5oPXPgvYkFM=
 github.com/KogenAI/kogen-verification v0.0.0-20261202125752-50672a702b0b h1:+DzxF18sD5g30COYA3BRQ6KaP0IrYqGIuO9opbCI+N8=
 github.com/KogenAI/kogen-verification v0.0.0-20261202125752-50672a702b0b/go.mod h1:b3TIpodtSQnpvmfgd8lXd5PtiNNn4Y/fQM+IsTj8tQA=
 github.com/KogenAI/kogen-verification v0.0.0-20261204170143-ea1210fb9f79 h1:Pxt2n0SmXLe1oV+0uaEPRsWPEnLjwcJowMrS2OckprM=
