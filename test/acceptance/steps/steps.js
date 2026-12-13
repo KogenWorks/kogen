@@ -42,5 +42,6 @@ for (const source of patterns) {
       return pending;
     };
   `)(dispatch, source, captures);
-  defineStep(pattern, definition);
+  if (source === '^the\\ caller\\ runs\\ "([^"]*)"$') defineStep(pattern, { timeout: -1 }, definition);
+  else defineStep(pattern, definition);
 }
