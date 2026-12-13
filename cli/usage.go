@@ -168,7 +168,7 @@ func usageCommand(args []string) int {
 	groups := []object{}
 	for _, k := range names {
 		g := aggregateUsage(groupsMap[k])
-		if len(filters) == 0 {
+		if len(filters) == 0 || (len(filters) == 1 && filters["phase"] != nil) {
 			var wall int64
 			known := false
 			eligible := true
@@ -179,6 +179,9 @@ func usageCommand(args []string) int {
 			}
 			if eligible {
 				for _, d := range s.durations {
+					if filters["phase"] != nil && filters["phase"] != d["phase"] {
+						continue
+					}
 					match := true
 					for _, key := range group {
 						v := d[key]
