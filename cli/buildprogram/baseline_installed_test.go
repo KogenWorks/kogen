@@ -1,6 +1,7 @@
 package buildprogram
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,7 +22,34 @@ func TestBaselinePerBaseInstalled(t *testing.T) {
 	baselineInstalledFrom(t, testrelease.Shared(t, source).Archive)
 }
 
+func baselineInstalledCLI(e *env, tools, bin string, args ...string) (int, string) {
+	e.t.Helper()
+	cmd := exec.Command(bin, append(args, "--project", e.root)...)
+	cmd.Dir = e.root
+	cmd.Env = isolatedEnv("HOME="+e.home, "KOGEN_PROVIDER_URL="+e.prov.srv.URL, "KOGEN_AUTH_URL="+e.prov.srv.URL, "PATH="+tools)
+	var out, errs bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errs
+	err := cmd.Run()
+	code := 0
+	if ee, ok := err.(*exec.ExitError); ok {
+		code = ee.ExitCode()
+	} else if err != nil {
+		e.t.Fatalf("kogen %v: %v\n%s", args, err, errs.String())
+	}
+	return code, out.String()
+}
+
 func baselineInstalledFrom(t *testing.T, archive string) {
+	tools := t.TempDir()
+	for _, name := range []string{"git", "sh", "grep", "cp"} {
+		path, err := exec.LookPath(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(path, filepath.Join(tools, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	unpack := t.TempDir()
 	cmd := exec.Command("tar", "-xzf", archive, "-C", unpack)
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -58,18 +86,18 @@ func baselineInstalledFrom(t *testing.T, archive string) {
 		e.root = main
 		e.run("git", "worktree", "add", "-q", "-b", fmtBranch(i), root, revision)
 		e.root = root
-		code, card := e.cli(bin, "intent", "approve", testSlug)
+		code, card := baselineInstalledCLI(e, tools, bin, "intent", "approve", testSlug)
 		hash := regexp.MustCompile(`\b[0-9a-f]{64}\b`).FindString(card)
 		if code != 5 || hash == "" {
 			t.Fatalf("card %d: %s", code, card)
 		}
-		code, approval := e.cli(bin, "intent", "approve", testSlug, hash)
+		code, approval := baselineInstalledCLI(e, tools, bin, "intent", "approve", testSlug, hash)
 		if code != 0 {
 			t.Fatalf("approval %d: %s", code, approval)
 		}
 		e.prov.then(landScript(e.prov)...)
 		e.prov.then(submit(e.prov, "approve"))
-		code, buildOut := e.cli(bin, "intent", "build", testSlug)
+		code, buildOut := baselineInstalledCLI(e, tools, bin, "intent", "build", testSlug)
 		if code != 0 {
 			t.Fatalf("build %d: %s", code, buildOut)
 		}
