@@ -387,7 +387,11 @@ func prepare(inv *invocation, root string) int {
 			}
 		}
 		if usesSlug {
-			settled, err := settleSlug(job.project, inv.slug)
+			resolve := settleSlug
+			if inv.command == "recheck" {
+				resolve = lookupSlug
+			}
+			settled, err := resolve(job.project, inv.slug)
 			if err != nil {
 				return exitFor(err)
 			}

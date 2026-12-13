@@ -70,6 +70,14 @@ func shortenedSlug(raw string, attempt int) string {
 // Reservations retain the full caller input, so a digest collision never redirects a
 // continuation. They live with the checkout's other local lifecycle records.
 func settleSlug(project, raw string) (string, error) {
+	return resolveSlug(project, raw, true)
+}
+
+func lookupSlug(project, raw string) (string, error) {
+	return resolveSlug(project, raw, false)
+}
+
+func resolveSlug(project, raw string, reserve bool) (string, error) {
 	if err := validateSlug(raw); err != nil {
 		return "", err
 	}
@@ -96,13 +104,15 @@ func settleSlug(project, raw string) (string, error) {
 		}
 	}
 	dir := filepath.Join(project, ".kogen", "local", "slug-identities")
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return "", err
+	if reserve {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			return "", err
+		}
 	}
 	// Resolve existing ownership before considering newly available candidates: an
 	// earlier collision may have disappeared since this original was first used.
 	entries, err := os.ReadDir(dir)
-	if err != nil {
+	if err != nil && (reserve || !os.IsNotExist(err)) {
 		return "", err
 	}
 	for _, entry := range entries {
@@ -140,6 +150,9 @@ func settleSlug(project, raw string) (string, error) {
 		}
 		if occupied {
 			continue
+		}
+		if !reserve {
+			return slug, nil
 		}
 		f, err := os.CreateTemp(dir, ".reservation-")
 

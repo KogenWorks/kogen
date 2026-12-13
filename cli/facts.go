@@ -401,14 +401,21 @@ func localRead(args []string) (bool, int) {
 		return true, response(kind, c, contextData(c), "", 0)
 	}
 	if kind == "preflight" {
-		if !slugRe.MatchString(pos[0]) || len(pos[0]) < 3 || len(pos[0]) > 48 {
+		root, _ := c["root"].(string)
+		if !slugRe.MatchString(pos[0]) || len(pos[0]) < 3 {
+			return true, invalidArgument(kind, c, "the slug must be 3 to 48 characters and use lowercase letters, digits and dashes")
+		}
+		slug, err := lookupSlug(root, pos[0])
+		if err != nil {
+			return true, exitFor(err)
+		}
+		if !slugRe.MatchString(slug) || len(slug) < 3 || len(slug) > maxIntentSlug {
 			return true, invalidArgument(kind, c, "the slug must be 3 to 48 characters and use lowercase letters, digits and dashes")
 		}
 		s := sys.New()
 		stop := s.WatchSignals()
 		defer stop()
-		root, _ := c["root"].(string)
-		code, err := shape.Preflight(s.Context(), s, shape.PreflightInput{Project: root, Slug: pos[0], JSON: jsonMode, Checkout: c})
+		code, err := shape.Preflight(s.Context(), s, shape.PreflightInput{Project: root, Slug: slug, JSON: jsonMode, Checkout: c})
 		if err != nil {
 			return true, exitFor(err)
 		}
