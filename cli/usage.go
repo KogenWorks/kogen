@@ -57,6 +57,9 @@ func usageCommand(args []string) int {
 			}
 			switch k {
 			case "project":
+				if v == "" {
+					return invalidArgument("usage", nil, name+" must not be empty")
+				}
 				project = v
 			case "limit":
 				n, e := strconv.Atoi(v)

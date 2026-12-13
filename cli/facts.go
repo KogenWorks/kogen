@@ -356,6 +356,9 @@ func localRead(args []string) (bool, int) {
 			}
 			switch key {
 			case "--project":
+				if val == "" && kind != "complete" {
+					return true, refuse(nil, key+" must not be empty")
+				}
 				project = val
 			case "--limit":
 				n, e := strconv.Atoi(val)
