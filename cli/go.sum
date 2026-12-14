@@ -1,5 +1,5 @@
-github.com/KogenAI/kogen-build v0.0.0-20261214105159-07a2ffe5592d h1:XtBEvutDwfftk4iVBfuYspjv4qiHS7XncuJFmA7JIgM=
-github.com/KogenAI/kogen-build v0.0.0-20261214105159-07a2ffe5592d/go.mod h1:xR2sS0fYgtZTUuHPedfApXLM/xVvM36XTETQ4Ly46as=
+github.com/KogenAI/kogen-build v0.0.0-20261214145158-606ac5562888 h1:kfDcy2ba5itpCx42KUoQzxbvfJ86y+LSD0xJiyObyfo=
+github.com/KogenAI/kogen-build v0.0.0-20261214145158-606ac5562888/go.mod h1:xR2sS0fYgtZTUuHPedfApXLM/xVvM36XTETQ4Ly46as=
 github.com/KogenAI/kogen-coordinator v0.0.0-20261214114423-fe1e68a4da54 h1:Wr+XDGFhX5kHN+aCaXLMqG0lgDANhnIzuRCEqH0htCI=
 github.com/KogenAI/kogen-coordinator v0.0.0-20261214114423-fe1e68a4da54/go.mod h1:SR9BBvnCfFrNHnL7J3D9lCicIubivffh21/q/4TXIFk=
 github.com/KogenAI/kogen-executor v0.0.0-20261214134457-a99a354cefa1 h1:la3E9AM5QDUxN+264r/EJljZkTkiixvHWqWRgMduGbQ=
