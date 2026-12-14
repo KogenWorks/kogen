@@ -1,0 +1,90 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/KogenAI/kogen-coordinator/project"
+)
+
+func writeKnowledgeFixture(t *testing.T, path, txt string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(txt), 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+func TestKnowledgeDispatch(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Command("git", "init", "-q", root).Run(); err != nil {
+		t.Fatal(err)
+	}
+	writeKnowledgeFixture(t, filepath.Join(root, ".gitignore"), "/.kogen/local/\n")
+	bin := t.TempDir()
+	canon := filepath.Join(bin, "kogen-canon")
+	writeKnowledgeFixture(t, canon, "#!/bin/sh\necho guidance-for-$4\n")
+	if err := os.Chmod(canon, 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	path := filepath.Join(t.TempDir(), "job.json")
+	raw, _ := json.Marshal(knowledgeJob{Root: root, ID: "trial", Slug: "bookmark", Canon: true})
+	writeKnowledgeFixture(t, path, string(raw))
+	inv := &invocation{command: "shape", slug: "bookmark"}
+	job := engineJob{project: root, inv: inv, request: "Save a Drop"}
+	run := func(path string, success bool) func() error {
+		t.Helper()
+		f, e := prepareKnowledge(context.Background(), job, path, "")
+		if (e == nil) != success {
+			t.Fatalf("%s expected success=%v, got %v", inv.command, success, e)
+		}
+		return f
+	}
+	run("", true)
+	run(path, true)
+	run("", false)
+	inv.command = "approve"
+	run(path, true)
+	inv.command = "build"
+	run(path, false)
+	inv.command = "approve"
+	inv.hash = strings.Repeat("a", 64)
+	done := run(path, true)
+	if done == nil || done() == nil {
+		t.Fatal("bound without approval")
+	}
+	approval := project.ApprovalPath(root, inv.slug)
+	data, _ := json.Marshal(project.Approval{Slug: inv.slug, SHA256: inv.hash})
+	writeKnowledgeFixture(t, approval, string(data))
+	if err := done(); err != nil {
+		t.Fatal(err)
+	}
+	inv.command = "build"
+	run(path, true)
+	inv.command = "resume"
+	inv.slug = "abc12345"
+	checkpoint := filepath.Join(root, ".kogen/local/runs", inv.slug, "checkpoint.json")
+	writeKnowledgeFixture(t, checkpoint, `{"state":{"slug":"another"}}`)
+	run(path, false)
+	writeKnowledgeFixture(t, checkpoint, `{"state":{"slug":"bookmark"}}`)
+	run(path, true)
+	writeKnowledgeFixture(t, path, string(raw)+" ")
+	run(path, false)
+	writeKnowledgeFixture(t, path, string(raw))
+	target := filepath.Join(root, ".kogen/local/knowledge/review.md")
+	if err := os.Chmod(target, 0600); err != nil {
+		t.Fatal(err)
+	}
+	writeKnowledgeFixture(t, target, "swapped")
+	run(path, false)
+}

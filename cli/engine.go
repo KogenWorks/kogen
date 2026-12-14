@@ -54,6 +54,9 @@ func externalExecutor(role project.Role) (executor.Executor, error) {
 // runEngine runs the Intent commands and init and returns the exit code.
 func runEngine(job engineJob) int {
 	inv := job.inv
+	jobPath, tokenPath := os.Getenv("KOGEN_KNOWLEDGE_JOB"), os.Getenv("KOGEN_STUDIO_TOKEN_FILE")
+	os.Unsetenv("KOGEN_KNOWLEDGE_JOB")
+	os.Unsetenv("KOGEN_STUDIO_TOKEN_FILE")
 	s := sys.New()
 	s.Stdout = seenWriter{s.Stdout}
 	s.Debug("kogen " + inv.command + " in " + s.Cwd)
@@ -61,6 +64,10 @@ func runEngine(job engineJob) int {
 	defer stop()
 	// Nothing a command started outlives the invocation: stop every command group (LOOP-5).
 	defer func() { sys.Terminate(s.Groups()) }()
+	finish, knowledgeErr := prepareKnowledge(s.Context(), job, jobPath, tokenPath)
+	if knowledgeErr != nil {
+		return exitFor(sys.Fail("knowledge", "unavailable", knowledgeErr.Error(), 3))
+	}
 	tools := verify.ToolsFromInstall(job.root)
 	client := provider.NewClient(versionLine(job.root))
 	var code int
@@ -129,6 +136,11 @@ func runEngine(job engineJob) int {
 			return exitForPrefix(err, "kogen: ")
 		}
 		return exitFor(err)
+	}
+	if code == 0 && finish != nil {
+		if err := finish(); err != nil {
+			return exitFor(sys.Fail("knowledge", "unavailable", err.Error(), 3))
+		}
 	}
 	return code
 }
