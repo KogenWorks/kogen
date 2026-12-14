@@ -8,7 +8,7 @@ import (
 type helpInfo struct{ usage, purpose, arguments, options, prerequisites, changes, next string }
 
 var helpPages = map[string]helpInfo{
-	"init":                    {"", "Prepare a repository for Kogen.", "None.", "None.", "A clean committed Git tree, Git identity and provider login.", "Writes and commits .kogen/project.yaml and .kogen/models.yaml.", "kogen intent shape <slug> <file>"},
+	"init":                    {"", "Prepare a repository for Kogen.", "None.", "None.", "A clean Git tree, Git identity and a provider login. For a signed-in agy, use KOGEN_INIT_ROUTE=antigravity kogen init.", "Writes and commits .kogen/project.yaml and .kogen/models.yaml.", "kogen intent shape <slug> <file>"},
 	"uninstall":               {"", "Remove the installed Kogen.", "None.", "None.", "An installation made by install.sh.", "Removes the installation and Kogen's Claude Code runtime; retains logins.", "kogen help"},
 	"version":                 {"", "Show the Kogen version.", "None.", "None.", "None.", "None.", "kogen help"},
 	"context":                 {"[--json] [--project DIR]", "Read checkout-local facts as JSON.", "None.", "--json; --project DIR (default: current directory).", "None.", "None.", "kogen intent list"},

@@ -68,6 +68,8 @@ A fresh home has no `claude-code` row.
 kogen init
 ```
 
+To use an existing Antigravity sign-in, put `agy` on PATH and run `KOGEN_INIT_ROUTE=antigravity kogen init`. This selects Gemini 4 Neon for discovery and any new lineup. Shape and Review use high effort. Build uses medium. Installing `agy` alone leaves the default selection unchanged. If the command fails, Init stops without switching providers.
+
 Init finds how the project builds and tests, keeps the checks that pass on your committed tree, adds Cucumber acceptance and commits `.kogen/project.yaml` and `.kogen/models.yaml`.
 
 In a truly empty Git repository with no commits and no uncommitted files, `kogen init` writes a configuration-only `Initial commit`.
@@ -116,7 +118,7 @@ Scenarios: 5 (4 fail now, 1 pass now)
 Next: kogen intent approve <slug>
 ```
 
-With native Shape, if the model needs a decision, it prints numbered questions; answer with `printf '1: a\n' | kogen intent shape <slug> -`. An external `executor: claude-code` cannot resume numbered-answer custody: Kogen preserves the checkpoint and returns `shape/question_custody_external_unresumable`. Use native Shape to continue that checkpoint.
+With native or Antigravity Shape, if the model needs a decision, it prints numbered questions; answer with `printf '1: a\n' | kogen intent shape <slug> -`. An external `executor: claude-code` cannot resume numbered-answer custody: Kogen preserves the checkpoint and returns `shape/question_custody_external_unresumable`. Use native Shape to continue that checkpoint.
 To revise a ready Intent, copy the full SHA-256 from its review card and run `kogen intent shape <slug> <correction-file> --revise <sha256>`. Pending questions must be answered first. A changed revision needs a fresh exact approval.
 
 If Shape refuses with `shape/protected_conflict`, follow the [protected dependency update handoff](configuration.md#updating-dependencies-when-files-are-protected).
