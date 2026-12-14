@@ -13,7 +13,8 @@ const NODE24 = path.dirname(process.execPath);
 const PYTHON_BIN = process.env.KOGEN_TEST_PYTHON_BIN || resolvePython();
 // Kogen needs no Erlang or Elixir. Only the `ex-app` fixture project (an Elixir project that Kogen builds)
 // needs Mix; npm installs in fixtures use the suite's own cache (STEPS.md).
-const ELIXIR_DIRS = ['mix', 'erl'].map(name => findProgram(name)).filter(Boolean).map(p => path.dirname(p));
+const ELIXIR_TOOLS = ['mix', 'elixir', 'erl'];
+const ELIXIR_DIRS = [...new Set(ELIXIR_TOOLS.map(name => findProgram(name)).filter(Boolean).map(p => path.dirname(p)))];
 // Bound the threads of that fixture project's own Erlang VM, keeping an explicitly supplied setting.
 const ERL_FLAGS = process.env.ERL_FLAGS ?? '+S 2:2 +SDcpu 1 +SDio 1';
 const NPM_CACHE = process.env.npm_config_cache || path.join(os.homedir(), '.npm');
@@ -313,6 +314,10 @@ fi\n` : '';
       mkdirp(root);
       this.git(root, ['init', '-q', '--initial-branch', 'main']);
     } else {
+      if (fixture === 'ex-app') {
+        const missing = ELIXIR_TOOLS.filter(name => !findProgram(name));
+        assert.equal(missing.length, 0, `ex-app fixture needs Elixir and Erlang. Missing on PATH: ${missing.join(', ')}`);
+      }
       this.projectFixture = fixture;
       const src = path.join(ACCEPTANCE, 'fixtures/projects', fixture);
       assert.ok(fs.existsSync(src), `project fixture not found: ${fixture}`);

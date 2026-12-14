@@ -1,7 +1,7 @@
 #!/bin/sh
 # The complete deterministic suite (REL-4). Build one current archive, prepare
 # dependencies before workers start, then run independent layers concurrently:
-# go, spec, live-helper and acceptance. Needs Go, Node and git; Kogen needs no Erlang or Elixir.
+# go, spec, live-helper and acceptance. Needs Go, Node and git. The ex-app test fixture also uses Mix, Elixir and Erlang.
 # Every layer must pass. KOGEN_ARCHIVE selects an already-built archive.
 set -eu
 cd "$(dirname "$0")/.."
