@@ -386,7 +386,6 @@ fi\n` : '';
         record.signal = sig;
         if (this.observeProcessArguments && record.isKogen) this.pollProcessTree(record);
         this.stopProcessTreeMonitor(record);
-        this.stopSupervisedGroupTracking(record);
         resolve(record);
       });
     });
@@ -394,7 +393,6 @@ fi\n` : '';
     if (child.pid && record.isKogen) {
       this.kogenGroups.add(child.pid);
       if (this.observeProcessArguments) this.startProcessTreeMonitor(record);
-      this.startSupervisedGroupTracking(record);
     }
     if (stdin !== undefined && child.stdin) {
       // A command that refuses before reading its input closes stdin early; that is not a failure.
@@ -537,6 +535,7 @@ fi\n` : '';
 
   sendSignal(record, sig) {
     assert.ok(record && record.child.pid, 'no kogen command process is running');
+    if (record.isKogen) this.trackSupervisedGroups(record);
     record.child.kill(sig);
   }
 
@@ -603,19 +602,6 @@ fi\n` : '';
     for (const record of this.processes) {
       if (record.isKogen && record.code === null) this.trackSupervisedGroups(record);
     }
-  }
-
-  startSupervisedGroupTracking(record) {
-    this.trackSupervisedGroups(record);
-    record.groupTracker = setInterval(() => this.trackSupervisedGroups(record), 100);
-    this.pollTimers.add(record.groupTracker);
-  }
-
-  stopSupervisedGroupTracking(record) {
-    if (!record.groupTracker) return;
-    clearInterval(record.groupTracker);
-    this.pollTimers.delete(record.groupTracker);
-    record.groupTracker = null;
   }
 
   trackProcessGroup(pid, ppid, pgid) {
@@ -692,6 +678,9 @@ fi\n` : '';
 
   async cleanup() {
     const server = this.server;
+    for (const record of this.processes) {
+      if (record.isKogen && record.child.exitCode === null && record.child.signalCode === null) this.trackSupervisedGroups(record);
+    }
     for (const record of this.processes) {
       if (record.child.exitCode === null && record.child.signalCode === null) {
         try { process.kill(-record.child.pid, 'SIGKILL'); } catch {}
