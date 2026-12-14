@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/KogenAI/kogen-build/build"
 	"github.com/KogenAI/kogen-coordinator/project"
 )
 
@@ -53,6 +54,10 @@ func TestKnowledgeDispatch(t *testing.T) {
 	run("", true)
 	run(path, true)
 	run("", false)
+	// Refine checks all native Build records before contacting a provider.
+	if custody, err := build.InspectIntentCustody(root, inv.slug, os.Environ()); err != nil || custody.RunID != "" {
+		t.Fatalf("knowledge dispatch interfered with Refine: %+v, %v", custody, err)
+	}
 	job.request = "1: a"
 	job.dispatchRequest = ""
 	run(path, true)
