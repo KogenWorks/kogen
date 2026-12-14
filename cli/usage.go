@@ -103,6 +103,11 @@ func usageCommand(args []string) int {
 		return responseDetail("usage", nil, nil, reason, projectDetail(reason, project), 3)
 	}
 	s := usageScan{root: c["root"].(string), limitations: map[string]bool{}, metadata: map[string]object{}, selected: map[string]bool{}}
+	if raw, ok := filters["slug"].(string); ok && len(raw) > maxIntentSlug && validateSlug(raw) == nil {
+		if settled, found, err := ownedSlug(s.root, raw); err == nil && found {
+			filters["slug"] = settled
+		}
+	}
 	rows := s.scan(id, lineage)
 	if id != "" && !s.selected[id] {
 		return response("usage", c, nil, "unknown_run", 1)

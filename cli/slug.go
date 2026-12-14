@@ -77,6 +77,44 @@ func lookupSlug(project, raw string) (string, error) {
 	return resolveSlug(project, raw, false)
 }
 
+func ownedSlug(project, raw string) (string, bool, error) {
+	published := filepath.Join(project, "features", "steps", ".kogen-slug-identities")
+	entriesPublished, err := os.ReadDir(published)
+	if err != nil && !os.IsNotExist(err) {
+		return "", false, err
+	}
+	for _, entry := range entriesPublished {
+		if entry.IsDir() {
+			continue
+		}
+		owner, err := os.ReadFile(filepath.Join(published, entry.Name()))
+		if err != nil && !os.IsNotExist(err) {
+			return "", false, err
+		}
+		if err == nil && string(owner) == raw {
+			return entry.Name(), true, nil
+		}
+	}
+	dir := filepath.Join(project, ".kogen", "local", "slug-identities")
+	entries, err := os.ReadDir(dir)
+	if err != nil && !os.IsNotExist(err) {
+		return "", false, err
+	}
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), ".reservation-") {
+			continue
+		}
+		owner, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			return "", false, err
+		}
+		if string(owner) == raw {
+			return entry.Name(), true, nil
+		}
+	}
+	return "", false, nil
+}
+
 func resolveSlug(project, raw string, reserve bool) (string, error) {
 	if err := validateSlug(raw); err != nil {
 		return "", err
@@ -85,46 +123,15 @@ func resolveSlug(project, raw string, reserve bool) (string, error) {
 		// A settled identity is also a public lookup key.
 		return raw, nil
 	}
-	// Published ownership travels with the Intent across checkouts.
-	published := filepath.Join(project, "features", "steps", ".kogen-slug-identities")
-	entriesPublished, err := os.ReadDir(published)
-	if err != nil && !os.IsNotExist(err) {
+	if slug, found, err := ownedSlug(project, raw); err != nil {
 		return "", err
-	}
-	for _, entry := range entriesPublished {
-		if entry.IsDir() {
-			continue
-		}
-		owner, err := os.ReadFile(filepath.Join(published, entry.Name()))
-		if err != nil && !os.IsNotExist(err) {
-			return "", err
-		}
-		if err == nil && string(owner) == raw {
-			return entry.Name(), nil
-		}
+	} else if found {
+		return slug, nil
 	}
 	dir := filepath.Join(project, ".kogen", "local", "slug-identities")
 	if reserve {
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			return "", err
-		}
-	}
-	// Resolve existing ownership before considering newly available candidates: an
-	// earlier collision may have disappeared since this original was first used.
-	entries, err := os.ReadDir(dir)
-	if err != nil && (reserve || !os.IsNotExist(err)) {
-		return "", err
-	}
-	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), ".reservation-") {
-			continue
-		}
-		owner, err := os.ReadFile(filepath.Join(dir, entry.Name()))
-		if err != nil {
-			return "", err
-		}
-		if string(owner) == raw {
-			return entry.Name(), nil
 		}
 	}
 	for attempt := 0; ; attempt++ {
