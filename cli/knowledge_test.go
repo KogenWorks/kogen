@@ -44,7 +44,7 @@ func TestKnowledgeDispatch(t *testing.T) {
 	job := engineJob{project: root, inv: inv, request: "Save a Drop"}
 	run := func(path string, success bool) func() error {
 		t.Helper()
-		f, e := prepareKnowledge(context.Background(), job, path, "")
+		f, e := prepareKnowledge(context.Background(), &job, path, "")
 		if (e == nil) != success {
 			t.Fatalf("%s expected success=%v, got %v", inv.command, success, e)
 		}
@@ -53,6 +53,25 @@ func TestKnowledgeDispatch(t *testing.T) {
 	run("", true)
 	run(path, true)
 	run("", false)
+	job.request = "1: a"
+	job.dispatchRequest = ""
+	run(path, true)
+	if job.dispatchRequest != "Save a Drop" {
+		t.Fatalf("lost original dispatch on answer: %q", job.dispatchRequest)
+	}
+	receipt, err := os.ReadFile(path + ".receipt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var incomplete map[string]any
+	if err := json.Unmarshal(receipt, &incomplete); err != nil {
+		t.Fatal(err)
+	}
+	delete(incomplete, "task")
+	broken, _ := json.Marshal(incomplete)
+	writeKnowledgeFixture(t, path+".receipt", string(broken))
+	run(path, false)
+	writeKnowledgeFixture(t, path+".receipt", string(receipt))
 	inv.command = "approve"
 	run(path, true)
 	inv.command = "build"

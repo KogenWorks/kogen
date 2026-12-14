@@ -97,7 +97,7 @@ func knowledgeSlug(job engineJob) (string, error) {
 	return cp.State.Slug, nil
 }
 
-func prepareKnowledge(ctx context.Context, job engineJob, path, tokenPath string) (func() error, error) {
+func prepareKnowledge(ctx context.Context, job *engineJob, path, tokenPath string) (func() error, error) {
 	cmd := job.inv.command
 	if cmd == "init" || cmd == "recover" {
 		return nil, nil
@@ -123,7 +123,7 @@ func prepareKnowledge(ctx context.Context, job engineJob, path, tokenPath string
 	if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || in.ID == "" || in.Slug == "" || in.Root != root || (!in.Canon && in.Product == "") {
 		return nil, errors.New("invalid knowledge job or checkout")
 	}
-	slug, err := knowledgeSlug(job)
+	slug, err := knowledgeSlug(*job)
 	if err != nil {
 		return nil, err
 	}
@@ -146,13 +146,17 @@ func prepareKnowledge(ctx context.Context, job engineJob, path, tokenPath string
 	rec := knowledgeReceipt{Job: key, Task: job.request}
 	if _, err := os.Lstat(receiptPath); err == nil {
 		b, e := externalInput(receiptPath, root)
-		if e != nil || json.Unmarshal(b, &rec) != nil || rec.Job != key || len(rec.Digest) != 64 {
+		rec = knowledgeReceipt{}
+		if e != nil || json.Unmarshal(b, &rec) != nil || rec.Task == "" || rec.Job != key || len(rec.Digest) != 64 {
 			return nil, errors.New("knowledge receipt does not match the dispatch")
 		}
 		req.Resume = true
 		req.ExpectedDigest = rec.Digest
 	} else if !os.IsNotExist(err) || cmd != "shape" || job.inv.hash != "" {
 		return nil, errors.New("knowledge intake requires the original Shape job and receipt")
+	}
+	if rec.Task == "" {
+		return nil, errors.New("knowledge requires the original request")
 	}
 	req.Task = rec.Task
 	if cmd == "build" || cmd == "resume" || cmd == "resume-corrected" {
@@ -170,6 +174,9 @@ func prepareKnowledge(ctx context.Context, job engineJob, path, tokenPath string
 		if e = rec.save(receiptPath); e != nil {
 			return nil, e
 		}
+	}
+	if cmd == "shape" {
+		job.dispatchRequest = rec.Task
 	}
 	if cmd == "approve" {
 		fmt.Fprintf(os.Stderr, "Knowledge SHA-256: %s\n", rec.Digest)

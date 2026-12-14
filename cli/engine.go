@@ -23,13 +23,14 @@ import (
 // engineJob is an Intent command or init after the command line and the caller's files were
 // checked: the project, the request text and where it came from, the Build's diagnostic data.
 type engineJob struct {
-	output      string // intent recover --output
-	inv         *invocation
-	root        string // the installation root
-	project     string
-	request     string
-	requestPath string // empty when the request came from stdin
-	diagnostic  *build.Diagnostic
+	output          string // intent recover --output
+	inv             *invocation
+	root            string // the installation root
+	project         string
+	request         string
+	dispatchRequest string
+	requestPath     string // empty when the request came from stdin
+	diagnostic      *build.Diagnostic
 }
 
 // externalExecutor is the program's external build executors (docs/configuration.md):
@@ -64,7 +65,7 @@ func runEngine(job engineJob) int {
 	defer stop()
 	// Nothing a command started outlives the invocation: stop every command group (LOOP-5).
 	defer func() { sys.Terminate(s.Groups()) }()
-	finish, knowledgeErr := prepareKnowledge(s.Context(), job, jobPath, tokenPath)
+	finish, knowledgeErr := prepareKnowledge(s.Context(), &job, jobPath, tokenPath)
 	if knowledgeErr != nil {
 		return exitFor(sys.Fail("knowledge", "unavailable", knowledgeErr.Error(), 3))
 	}
@@ -90,7 +91,7 @@ func runEngine(job engineJob) int {
 		}
 	case "shape":
 		code, err = shape.Shape(s.Context(), s, shape.ShapeInput{Project: job.project, Slug: inv.slug, Revise: inv.hash,
-			Request: job.request, RequestPath: job.requestPath, Tools: tools, InstallRoot: job.root, Client: client, External: externalExecutor})
+			DispatchRequest: job.dispatchRequest, Request: job.request, RequestPath: job.requestPath, Tools: tools, InstallRoot: job.root, Client: client, External: externalExecutor})
 	case "recheck":
 		code, err = recheck(s.Context(), s, job.project, inv.slug, inv.hash)
 	case "approve":
