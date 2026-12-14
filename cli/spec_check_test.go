@@ -27,7 +27,10 @@ sleep 0.2
 rm -f "$log/active/$$"
 case "$1" in
 typecheck) exit 0 ;;
-test) echo "  7 passing (1ms)"; exit 0 ;;
+test)
+  if [ "$4" = "quint/$KOGEN_STUB_EMPTY" ]; then echo "  0 passing (0ms)"
+  else echo "  7 passing (1ms)"; fi
+  exit 0 ;;
 esac
 file=""; inv=""
 while [ $# -gt 0 ]; do
@@ -88,11 +91,30 @@ func TestSpecCheckRunsQuintInParallelAndReportsInOrder(t *testing.T) {
 	if overlap < 2 {
 		t.Errorf("Quint invocations never overlapped (max %d at once); check.sh runs them one by one", overlap)
 	}
+	// Keep new model files from silently missing any of the three gates.
+	files, err := filepath.Glob(filepath.Join(repoRoot(t), "spec", "quint", "*.qnt"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("listing Quint models: %v, %v", files, err)
+	}
+	for _, path := range files {
+		model := filepath.Base(path)
+		for _, want := range []string{
+			"== quint typecheck + test " + model,
+			"== quint run " + model + " --invariant Safety",
+			"== non-vacuity ok: " + model + " reaches not(",
+		} {
+			if !strings.Contains(out, want) {
+				t.Errorf("missing %q", want)
+			}
+		}
+	}
 	order := []string{
 		"== quint typecheck + test shaping.qnt", "== quint typecheck + test build.qnt", "== quint typecheck + test run_control.qnt",
 		"== quint run shaping.qnt --invariant Safety", "== quint run build.qnt --invariant Safety", "== quint run run_control.qnt --invariant Safety",
 		"== non-vacuity ok: shaping.qnt reaches not(st != Building)", "== non-vacuity ok: build.qnt reaches not(phase != Done)",
-		"== non-vacuity ok: run_control.qnt reaches not(refusal != \"build_running\")", "spec checks: all ok",
+		"== non-vacuity ok: run_control.qnt reaches not(refusal != \"build_running\")",
+		"== non-vacuity ok: recovery.qnt reaches not(not(s.committed))",
+		"== non-vacuity ok: stages.qnt reaches not(s.commits == 0)", "spec checks: all ok",
 	}
 	at := 0
 	for _, want := range order {
@@ -101,6 +123,14 @@ func TestSpecCheckRunsQuintInParallelAndReportsInOrder(t *testing.T) {
 			t.Fatalf("%q is missing or out of order after offset %d:\n%s", want, at, out)
 		}
 		at += i + len(want)
+	}
+}
+
+func TestSpecCheckRejectsEmptySuite(t *testing.T) {
+	cmd, _ := specCheckCmd(t, "", "KOGEN_STUB_EMPTY=stages.qnt")
+	out, err := cmd.CombinedOutput()
+	if err == nil || !strings.HasSuffix(string(out), "check: no passing Quint tests in stages.qnt\n") {
+		t.Fatalf("expected stages.qnt empty-suite failure, got %v\n%s", err, out)
 	}
 }
 

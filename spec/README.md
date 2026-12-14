@@ -35,6 +35,8 @@ spec/
     shaping.qnt       shaping readiness and who may approve or start a Build
     build.qnt         Build, verify, repair, review and commit eligibility (no limits)
     run_control.qnt   one Build per repository, interruption, exit codes
+    recovery.qnt      archive custody, fresh approval and review after edits
+    stages.qnt        ordered stage gates, interruption and whole-tree delivery
   features/          one .feature file per chapter, plus STEPS.md (conventions, fixtures,
                      fake ChatGPT scripts, step patterns)
   tools/check.mjs    offline well-formedness check
@@ -55,7 +57,7 @@ cd spec && npm ci && sh check.sh            # Node 24; npm ci only once
 1. Parses every feature with `@cucumber/gherkin` 42.0.1 (scenarios under `Rule:` included; a scenario that compiles to no test case fails).
 2. Checks that every scenario has a requirement tag, that every requirement has a scenario, that every requirement id used in prose and this README is defined, and that every Quint name cited in prose is a conjunct of that model's `Safety`.
 3. Checks that every step matches exactly one pattern in `features/STEPS.md`, and prints the trace table (requirement → chapter → scenarios → Quint) on request with `node tools/check.mjs --trace`.
-4. Runs `quint typecheck` and `quint test` (Quint 0.33.0, TypeScript backend, Node only).
+4. Runs `quint typecheck` and `quint test` (Quint 0.33.0, TypeScript backend, Node only). Each model must report at least one passing test matching `Test`. The CLI's `TestSpecCheckRunsQuintInParallelAndReportsInOrder` checks every model file for test, Safety and non-vacuity coverage.
 5. Simulates each model against its `Safety` invariant with these recorded seeds:
 
    | Model | Seed | Samples | Steps |
@@ -63,8 +65,10 @@ cd spec && npm ci && sh check.sh            # Node 24; npm ci only once
    | `shaping.qnt` | 7 | 2000 | 20 |
    | `build.qnt` | 11 | 3000 | 60 |
    | `run_control.qnt` | 3 | 3000 | 30 |
+   | `recovery.qnt` | 11 | 100 | 30 |
+   | `stages.qnt` | 23 | 100 | 30 |
 
-6. Runs non-vacuity checks: each deliberately false claim must produce an actual Quint counterexample, and any other failure fails the check.
+6. Runs non-vacuity checks: each deliberately false claim must produce an actual Quint counterexample, and any other failure fails the check. Recovery must reach a commit and an edited candidate. Stages must reach a whole-delivery commit and drift after interruption.
 
 None of this executes a scenario. Parsing features and matching step patterns only show that the specification is well formed. Behavior is established only by running the scenarios against the real application (REL-4) and by real use on real projects (REL-1).
 
@@ -107,8 +111,21 @@ LOOP-7/LOOP-10 explicit recovery is covered through the installed command by
 archive/lifecycle controls. The Go tests in kogen-build's `build/recover_test.go` exercise raw
 Git filters, binary/mode/symlink custody and publication before a controlled filesystem
 cleanup failure. `quint/recovery.qnt` models archive-before-cleanup, non-reapproval
-and fresh final-commit proof (`Preserved`, `NoReapproval`, `SafeCommit`). Its bounded
-trace uses seed 11, 100 samples, 30 steps, matching the approved recovery model;
-this is bounded evidence rather than exhaustive proof. Observer polarity is enforced
-by callable Feasibility validation and actual final-byte installed card controls;
+and fresh final-commit proof (`Preserved`, `NoReapproval`, `SafeCommit`).
+Deterministic traces exercise refusal of premature cleanup, refusal to build
+after correction without fresh approval, a successful landing and loss of
+review after an edit. The interruption trace models the preserved state after
+a caught cleanup failure. The Go tests cover actual filesystem restoration.
+
+Observer polarity is enforced by callable Feasibility validation and actual
+final-byte installed card controls;
 invalid good-nonzero/bad-zero declarations cannot become readiness or reuse evidence.
+
+### Staged delivery trace
+
+`quint/stages.qnt` uses two ordered milestones. Deterministic traces select red
+and green outcomes explicitly. They check retry at the same gate, refusal of an
+early commit, renewed whole verification after an edit, progress across a stop,
+and refusal to commit while stopped or resume after drift. Simulation explores
+both gate outcomes. The bounds above match the approved recovery and staged
+Intents. Neither simulation proves behavior outside the sampled traces.

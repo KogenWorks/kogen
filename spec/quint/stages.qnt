@@ -5,14 +5,12 @@ module stages {
     not(s.stopped), s.phase.in(Set("stage", "final", "review")),
     s' = s.with("cand", s.cand + 1).with("full", -1).with("reviewed", -1)
   }
-  action stageGate = all {
+  action stageGate(green: bool): bool = all {
     not(s.stopped), s.phase == "stage", s.intact,
-    nondet green = Set(true, false).oneOf()
     s' = if (green) s.with("completed", s.completed + 1).with("phase", if (s.completed == 1) "final" else "stage") else s
   }
-  action finalGate = all {
+  action finalGate(green: bool): bool = all {
     not(s.stopped), s.phase == "final", s.intact,
-    nondet green = Set(true, false).oneOf()
     s' = if (green) s.with("full", s.cand).with("phase", "review") else s.with("full", -1)
   }
   action review = all {
@@ -32,11 +30,40 @@ module stages {
     not(s.stopped), s.intact, s.phase == "commit", s.full == s.cand, s.reviewed == s.cand,
     s' = s.with("commits", 1).with("phase", "landed")
   }
-  action step = any {edit, stageGate, finalGate, review, stop, drift, resume, commit}
+  action step = any {edit, stageGate(true), stageGate(false), finalGate(true), finalGate(false), review, stop, drift, resume, commit}
   val Ordered = s.completed >= 0 and s.completed <= 2
   val WholeDelivery = s.commits == 0 or (s.completed == 2 and s.full == s.cand and s.reviewed == s.cand and s.phase == "landed")
   val NoPartialCommit = s.completed == 2 or s.commits == 0
   val SafeResume = s.intact or s.stopped
   val Safety = Ordered and WholeDelivery and NoPartialCommit and SafeResume
 
+  run redRetriesStayAtTheSameGateTest =
+    init.then(stageGate(true)).then(stageGate(false))
+      .expect(s.completed == 1 and s.phase == "stage" and s.commits == 0)
+      .then(stageGate(true)).then(finalGate(false))
+      .expect(s.completed == 2 and s.phase == "final" and s.full == -1 and s.commits == 0)
+      .then(finalGate(true)).then(review).then(commit)
+      .expect(Safety and s.commits == 1)
+
+  run noPartialCommitTest = init.then(stageGate(true)).then(commit.fail())
+
+  run editRequiresFreshWholeVerificationTest =
+    init.then(stageGate(true)).then(stageGate(true)).then(finalGate(true))
+      .then(edit).expect(s.cand == 1 and s.full == -1 and s.reviewed == -1)
+      .then(review).expect(s.phase == "final" and s.completed == 2 and s.commits == 0)
+      .then(finalGate(true)).then(review).then(commit)
+      .expect(Safety and s.commits == 1 and s.reviewed == 1)
+
+  run resumePreservesProgressTest =
+    init.then(stageGate(true)).then(stop)
+      .expect(s.stopped and s.completed == 1 and s.commits == 0)
+      .then(resume).then(stageGate(true))
+      .expect(not(s.stopped) and s.phase == "final" and s.completed == 2)
+
+  run noCommitWhileStoppedTest =
+    init.then(stageGate(true)).then(stageGate(true)).then(finalGate(true))
+      .then(review).then(stop).then(commit.fail())
+
+  run driftRefusesResumeTest =
+    init.then(stageGate(true)).then(stop).then(drift).then(resume.fail())
 }

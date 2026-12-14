@@ -18,4 +18,28 @@ module recovery {
   val SafeCommit = s.committed implies (s.freshApproval and s.green and s.reviewed and not(s.originalApproval))
   val Safety = Preserved and NoReapproval and SafeCommit
 
+  run freshBuildLandsTest =
+    init.then(preserve).then(clean).then(correct)
+      .expect(not(s.originalApproval) and not(s.freshApproval))
+      .then(approve).then(build).then(verify).then(review).then(commit)
+      .expect(Safety and s.committed and s.archive == 1 and s.candidate == 2)
+
+  run noCleanupBeforePublicationTest = init.then(clean.fail())
+
+  // An interrupted cleanup leaves the durable archive and original candidate
+  // in custody. Model the failed attempt as a refusal at the preserved boundary.
+  run interruptedCleanupTest =
+    init.then(preserve).then(refuse)
+      .expect(Safety and s.phase == "preserved" and s.archived and
+              s.archive == 1 and s.candidate == 1 and s.originalApproval)
+      .then(build.fail())
+
+  run correctionNeedsFreshApprovalTest =
+    init.then(preserve).then(clean).then(correct).then(build.fail())
+
+  run editInvalidatesReviewTest =
+    init.then(preserve).then(clean).then(correct).then(approve).then(build)
+      .then(verify).then(review).then(edit)
+      .expect(s.candidate == 3 and not(s.green) and not(s.reviewed))
+      .then(verify).then(commit.fail())
 }
