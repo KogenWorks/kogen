@@ -2,7 +2,6 @@ package loop
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -13,38 +12,16 @@ import (
 
 type Goal func(ctx context.Context) ([]string, error)
 
-const StuckTool = "stuck"
-
-func StuckDefinition() map[string]any {
-	return map[string]any{
-		"type": "function", "name": StuckTool,
-		"description": "Give one sentence saying why, plus the affected files or scenarios; this is not a way to say the work is done.",
-		"parameters": map[string]any{
-			"type": "object", "properties": map[string]any{
-				"reason":   map[string]any{"type": "string"},
-				"affected": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
-			}, "required": []any{"reason", "affected"}, "additionalProperties": false,
-		}, "strict": false,
-	}
-}
-
-type Stuck struct {
-	Reason   string   `json:"reason"`
-	Affected []string `json:"affected"`
-}
-
 type GoalOutcome string
 
 const (
 	GoalReached   GoalOutcome = "reached"
-	GoalStuck     GoalOutcome = "stuck"
 	GoalUnchanged GoalOutcome = "unchanged"
 )
 
 type GoalResult struct {
 	Outcome       GoalOutcome
 	Unmet         []string
-	Stuck         *Stuck
 	Input         []any
 	Turns         int
 	Conversations int
@@ -122,20 +99,19 @@ func (r *goalRequester) Request(ctx context.Context, req Request) (*provider.Res
 
 func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree string, baseline bool) (GoalResult, error) {
 	rd := g.Round
-	rd.Terminal = []string{StuckTool}
+	rd.Terminal = nil
 	rd.Definitions = slices.DeleteFunc(slices.Clone(rd.Definitions), func(def any) bool {
 		m, ok := def.(map[string]any)
-		return ok && m["name"] == FinishTool
+		return ok && (m["name"] == FinishTool || m["name"] == "stuck")
 	})
-	rd.Definitions = append(rd.Definitions, StuckDefinition())
 	result := GoalResult{Conversations: 1, Unmet: slices.Clone(previous)}
-	unchanged := 0
+	best, stalled := len(previous), 0
+	idle := false
 	strongerUsed := false
 	stop := errors.New("goal conversation complete")
-	stuckStop := errors.New("goal stuck")
-	var stuckCall tools.Call
+	var action bool
 	rq := &goalRequester{requester: g.Requester, turns: &result.Turns}
-	check := func(ctx context.Context, in []any, calls bool) error {
+	check := func(ctx context.Context, in []any) error {
 		result.Input = in
 		unmet, err := g.Goal(ctx)
 		if err != nil {
@@ -149,22 +125,27 @@ func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree
 		if err != nil {
 			return err
 		}
-		if baseline && calls {
-			if tree == currentTree && slices.Equal(previous, unmet) {
-				unchanged++
-			} else {
-				unchanged = 0
-			}
+		edited := baseline && tree != currentTree
+		progress := !baseline || len(unmet) < best
+		if progress {
+			best, stalled = len(unmet), 0
+		} else if edited {
+			stalled++
 		}
-		baseline, tree, previous = true, currentTree, slices.Clone(unmet)
+		tree, baseline = currentTree, true
 		result.Unmet = slices.Clone(unmet)
-		if calls && unchanged >= 2 {
-			if unchanged == 3 && g.Stronger != nil && !strongerUsed {
+		inactive := !action && !edited && slices.Equal(previous, unmet)
+		previous = result.Unmet
+		action = false
+		if inactive && idle || stalled >= 4 {
+			result.Outcome = GoalUnchanged
+			return stop
+		}
+		idle = inactive
+		if edited && (stalled == 2 || stalled == 3 && g.Stronger != nil && !strongerUsed) {
+			if stalled == 3 {
 				rd.Role = *g.Stronger
 				strongerUsed = true
-			} else if unchanged >= 3 {
-				result.Outcome = GoalUnchanged
-				return stop
 			}
 			input, err = g.fresh(ctx, unmet)
 			if err != nil {
@@ -174,7 +155,9 @@ func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree
 			return stop
 		}
 		feedback := goalFeedback(unmet)
-		if unchanged >= 1 {
+		if idle {
+			feedback += "\nUse a tool to investigate or repair the failure."
+		} else if stalled >= 1 {
 			feedback += "\nNext open item: " + unmet[0]
 		}
 		input = append(slices.Clone(in), map[string]any{"role": "user", "content": feedback})
@@ -188,7 +171,7 @@ func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree
 		hooks := g.Hooks
 		hooks.BeforeRequest = func(ctx context.Context, in []any) error {
 			if !first {
-				if err := check(ctx, in, true); err != nil {
+				if err := check(ctx, in); err != nil {
 					return err
 				}
 				in = input
@@ -206,22 +189,12 @@ func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree
 					return err
 				}
 			}
-			if call.Name == StuckTool {
-				stuckCall = call
-				result.Input = in
-				return stuckStop
+			if call.Name != "stuck" && call.Name != FinishTool {
+				action = true
 			}
 			return nil
 		}
 		res, err := Run(ctx, rd, input, rq, hooks)
-		if err == stuckStop {
-			var stuck Stuck
-			if err := json.Unmarshal([]byte(stuckCall.Arguments), &stuck); err != nil {
-				return GoalResult{}, err
-			}
-			result.Outcome, result.Stuck = GoalStuck, &stuck
-			return result, nil
-		}
 		if err != nil && err != stop {
 			return GoalResult{}, err
 		}
@@ -231,17 +204,7 @@ func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree
 			}
 			continue
 		}
-		result.Input = res.Input
-		if res.Terminal != nil && res.Terminal.Name == StuckTool {
-			var stuck Stuck
-			if err := json.Unmarshal([]byte(res.Terminal.Arguments), &stuck); err != nil {
-				return GoalResult{}, err
-			}
-			result.Outcome, result.Stuck = GoalStuck, &stuck
-			return result, nil
-		}
-		calls := len(tools.Calls(res.Response.Items)) > 0
-		if err := check(ctx, res.Input, calls); err != nil {
+		if err := check(ctx, res.Input); err != nil {
 			if err != stop {
 				return GoalResult{}, err
 			}

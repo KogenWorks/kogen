@@ -50,18 +50,18 @@ func TestGoalErrorsAfterTurn(t *testing.T) {
 	}
 }
 
-func TestGoalStuckStopsBatchAndHidesFinish(t *testing.T) {
+func TestGoalCannotQuitOrSkipRemainingCalls(t *testing.T) {
 	calls := 0
 	rq := &scriptRequester{script: [][]map[string]any{{
 		{"type": "function_call", "call_id": "s", "name": "stuck", "arguments": "{\"reason\":\"blocked\",\"affected\":[\"a\"]}"},
 		{"type": "function_call", "call_id": "x", "name": "other", "arguments": "{}"},
 	}}}
-	g := GoalLoop{Round: Round{Definitions: []any{TerminalDefinition(FinishTool)}}, Requester: rq,
-		Goal:  func(context.Context) ([]string, error) { t.Fatal("goal called after stuck"); return nil, nil },
+	g := GoalLoop{Round: Round{Definitions: []any{TerminalDefinition(FinishTool), TerminalDefinition("stuck")}}, Requester: rq,
+		Goal:  func(context.Context) ([]string, error) { return nil, nil },
 		Hooks: Hooks{BeforeCall: func(_ context.Context, _ tools.Call, _ []any) error { calls++; return nil }},
 	}
 	result, err := g.Run(context.Background(), nil)
-	if err != nil || result.Outcome != GoalStuck || result.Stuck.Reason != "blocked" || calls != 1 {
+	if err != nil || result.Outcome != GoalReached || calls != 2 {
 		t.Fatalf("result=%+v calls=%d err=%v", result, calls, err)
 	}
 }
@@ -71,14 +71,14 @@ type goalDefinitionRequester struct {
 }
 
 func (r goalDefinitionRequester) Request(_ context.Context, req Request) (*provider.Response, []any, error) {
-	if len(req.Tools) != 1 || !reflect.DeepEqual(req.Tools[0], StuckDefinition()) {
+	if len(req.Tools) != 0 {
 		r.t.Fatalf("definitions: %#v", req.Tools)
 	}
 	return &provider.Response{Items: []map[string]any{{"type": "message", "role": "assistant"}}}, req.Input, nil
 }
 
 func TestGoalDefinitions(t *testing.T) {
-	g := GoalLoop{Round: Round{Definitions: []any{TerminalDefinition(FinishTool)}}, Requester: goalDefinitionRequester{t}, Goal: func(context.Context) ([]string, error) { return nil, nil }}
+	g := GoalLoop{Round: Round{Definitions: []any{TerminalDefinition(FinishTool), TerminalDefinition("stuck")}}, Requester: goalDefinitionRequester{t}, Goal: func(context.Context) ([]string, error) { return nil, nil }}
 	if result, err := g.Run(context.Background(), nil); err != nil || result.Outcome != GoalReached {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
@@ -112,11 +112,46 @@ func (r errorGoalRequester) Request(context.Context, Request) (*provider.Respons
 	return nil, nil, r.err
 }
 
-func TestGoalUnchangedWithoutStronger(t *testing.T) {
-	rq := &scriptRequester{script: [][]map[string]any{call("read"), call("read"), call("read"), call("read")}}
-	g := GoalLoop{Requester: rq, Goal: func(context.Context) ([]string, error) { return []string{"open"}, nil }, Tree: func(context.Context) (string, error) { return "tree", nil }, Diff: func(context.Context) (string, error) { return "", nil }}
-	result, err := g.Run(context.Background(), nil)
-	if err != nil || result.Outcome != GoalUnchanged || result.Turns != 4 || result.Conversations != 2 || !reflect.DeepEqual(result.Unmet, []string{"open"}) {
-		t.Fatalf("result=%+v err=%v", result, err)
+func TestGoalProgress(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		turns   []string
+		trees   string
+		reached bool
+	}{
+		{"reading", []string{"read", "read", "read", "read", "read", "write"}, "aaaaab", true},
+		{"edits separated by reads", []string{"read", "write", "write", "read", "read", "write", "write"}, "abcccde", false},
+		{"no action", []string{"read", "text", "text"}, "aaa", false},
+		{"unsolicited exits", []string{"stuck", "finish", "read", "write"}, "aaab", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rq := &scriptRequester{}
+			for _, turn := range tc.turns {
+				items := call(turn)
+				if turn == "text" {
+					items = prose("done")
+				}
+				rq.script = append(rq.script, items)
+			}
+			n := 0
+			g := GoalLoop{Requester: rq, Goal: func(context.Context) ([]string, error) {
+				n++
+				if tc.reached && n == len(tc.turns) {
+					return nil, nil
+				}
+				return []string{"open"}, nil
+			}, Tree: func(context.Context) (string, error) { return string(tc.trees[n-1]), nil }, Diff: func(context.Context) (string, error) { return "", nil }}
+			got, err := g.Run(context.Background(), nil)
+			want := GoalUnchanged
+			if tc.reached {
+				want = GoalReached
+			}
+			if err != nil || got.Outcome != want || got.Turns != len(tc.turns) || n != got.Turns {
+				t.Fatalf("%+v checks=%d err=%v", got, n, err)
+			}
+			if !tc.reached && !reflect.DeepEqual(got.Unmet, []string{"open"}) {
+				t.Fatal(got.Unmet)
+			}
+		})
 	}
 }
