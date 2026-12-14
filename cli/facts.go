@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/KogenAI/kogen-build/build"
 	"github.com/KogenAI/kogen-coordinator/git"
 	"github.com/KogenAI/kogen-loop/sys"
 	"github.com/KogenAI/kogen-shaping/shape"
@@ -196,12 +197,59 @@ func validRun(r object) bool {
 	return contains([]string{"requires_validation", "unsupported", "potentially_available"}, r["resume_status"].(string)) &&
 		contains([]string{"startup", "building", "verifying", "reviewing", "committing"}, r["phase"].(string))
 }
+
+// Old facts advertised resume even while an external builder still owned the
+// checkpoint. Review, usage-limit and commit recovery are separate stages.
+func observeBuilderResume(root, checkpoint string, r object) {
+	id := r["run_id"].(string)
+	roles, _ := r["executors"].(object)
+	if r["type"] == "build" {
+		// The list catalog omits executor details. Read only this page's facts.
+		var row struct{ Executors object }
+		if localJSON(filepath.Join(root, ".kogen/local/facts", id+".json"), &row) != nil {
+			return
+		}
+		roles = row.Executors
+	}
+	if roles["build"] == nil {
+		return
+	}
+	why, err := build.CheckpointBuilderRefusal(checkpoint)
+	switch {
+	case err != nil:
+		r["resume_status"] = "requires_validation"
+		why = "Inspect the preserved candidate. The builder checkpoint could not be read."
+	case why != "":
+		r["resume_status"] = "unsupported"
+	default:
+		return
+	}
+
+	// Only replace the generated recovery sentence. Keep the original failure
+	// and its evidence, including any command output, and never rewrite disk.
+	blockers, _ := r["blockers"].([]any)
+	for _, entry := range blockers {
+		blocker, _ := entry.(object)
+		lines, _ := blocker["paths"].([]any)
+		for i, v := range lines {
+			line, _ := v.(string)
+			if strings.Contains(line, "`kogen intent resume "+id+"`") &&
+				(strings.HasPrefix(line, "No further verification or model request was made. Fix the named failure by hand, or ") ||
+					strings.HasPrefix(line, "No further builder round was requested. Fix the host or the base ")) {
+				lines[i] = why
+			}
+		}
+	}
+}
+
 func observe(c object, r object) object {
 	if r["resume_status"] == "potentially_available" {
 		path := filepath.Join(c["root"].(string), ".kogen/local/runs", r["run_id"].(string), "checkpoint.json")
 		if st, e := os.Stat(path); e != nil || !st.Mode().IsRegular() {
 			r["resume_status"] = "unsupported"
 			r["blockers"] = []object{{"class": "candidate", "reason": "checkpoint_unavailable", "detail": "checkpoint is missing; inspect and correct the checkout or obtain fresh exact approval for a new Build", "paths": []string{path}}}
+		} else {
+			observeBuilderResume(c["root"].(string), path, r)
 		}
 	}
 	if r["state"] == "active" {
