@@ -186,7 +186,7 @@ def warm_cache(repo, donor=None, store=None):
     identity, locks, records = lock_inputs(repo)
     donor = donor if donor is not None else default_donor(records)
     # Stable across disposable scratch TMPDIRs; never a directory in an account home.
-    store = store if store is not None else Path('/tmp') / ('kogen-public-npm-' + str(os.getuid()))
+    store = store if store is not None else Path(tempfile.gettempdir()) / ('kogen-public-npm-' + str(os.getuid()))
     private_directory(store)
     seed = store / identity
     fd = os.open(store / (identity + '.lock'), os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
@@ -470,6 +470,10 @@ def exercise(configs):
         shutil.copytree(seed / '_cacache', cache / 'npm/_cacache')
         cache_before = cache_snapshot(cache / 'npm')
         env = {k: v for k, v in os.environ.items() if not k.lower().startswith('npm_config_')}
+        # Resolve the prepared module cache before the fixture replaces HOME and
+        # GOPATH. Keep build outputs private and dependency downloads disabled.
+        env['GOMODCACHE'] = subprocess.check_output(
+            ['go', 'env', 'GOMODCACHE'], cwd=src / 'cli', text=True).strip()
         env.update(HOME=str(home), XDG_CACHE_HOME=str(cache), XDG_CONFIG_HOME=str(home / 'config'), TMPDIR=str(root / 'tmp'), GOCACHE=str(cache / 'go'), GOPATH=str(cache / 'gopath'), GOENV='off', GOTOOLCHAIN='local', GOPROXY='off', GOSUMDB='off', GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_SYSTEM='/dev/null', GIT_CONFIG_NOSYSTEM='1', GIT_AUTHOR_NAME='Packaging Fixture', GIT_AUTHOR_EMAIL='fixture@example.invalid', GIT_COMMITTER_NAME='Packaging Fixture', GIT_COMMITTER_EMAIL='fixture@example.invalid')
         npm_environment(env, home, cache / 'npm', root / 'npm-logs')
         for args in (['init', '-q'], ['add', '.'], ['-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'Packaging fixture']):
