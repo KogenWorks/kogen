@@ -186,7 +186,7 @@ def warm_cache(repo, donor=None, store=None):
     identity, locks, records = lock_inputs(repo)
     donor = donor if donor is not None else default_donor(records)
     # Stable across disposable scratch TMPDIRs; never a directory in an account home.
-    store = store if store is not None else Path('/tmp') / ('kogen-public-npm-' + str(os.getuid()))
+    store = store if store is not None else Path(tempfile.gettempdir()) / ('kogen-public-npm-' + str(os.getuid()))
     private_directory(store)
     seed = store / identity
     fd = os.open(store / (identity + '.lock'), os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
