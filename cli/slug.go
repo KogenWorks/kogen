@@ -136,8 +136,19 @@ func resolveSlug(project, raw string, reserve bool) (string, error) {
 	}
 	for attempt := 0; ; attempt++ {
 		slug := shortenedSlug(raw, attempt)
+		published := filepath.Join(project, "features", "steps", ".kogen-slug-identities", slug)
+		owner, err := os.ReadFile(published)
+		if err == nil {
+			if string(owner) == raw {
+				return slug, nil
+			}
+			continue
+		}
+		if !os.IsNotExist(err) {
+			return "", err
+		}
 		name := filepath.Join(dir, slug)
-		owner, err := os.ReadFile(name)
+		owner, err = os.ReadFile(name)
 		if err == nil {
 			if string(owner) == raw {
 				return slug, nil

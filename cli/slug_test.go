@@ -130,3 +130,33 @@ func TestPublishedSlugLookupInAnotherCheckout(t *testing.T) {
 		t.Fatalf("clone lookup = %q, %v; want %q", got, err, slug)
 	}
 }
+
+func TestSlugSkipsForeignPublishedIdentity(t *testing.T) {
+	t.Parallel()
+	const raw = "kogen-coordinator-reject-dangling-local-configuration-links"
+	const first = "kogen-coordinat-1d4dd4aac098a0d80f3d4d771c585265"
+	const want = "kogen-coordinat-18ca5477eb9b5825e50efd8c6bc3aad6"
+	for _, tc := range []struct {
+		name    string
+		resolve func(string, string) (string, error)
+	}{
+		{"settle", settleSlug},
+		{"lookup", lookupSlug},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			project := t.TempDir()
+			dir := filepath.Join(project, "features", "steps", ".kogen-slug-identities")
+			if err := os.MkdirAll(dir, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, first), []byte("another-owner"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			got, err := tc.resolve(project, raw)
+			if err != nil || got != want {
+				t.Fatalf("got %q, %v; want %q, nil", got, err, want)
+			}
+		})
+	}
+}

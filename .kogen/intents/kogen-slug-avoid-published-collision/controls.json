@@ -1,0 +1,61 @@
+{
+  "correct": {
+    "files": {
+      "cli/slug.go": {
+        "patch": "--- a/cli/slug.go\n+++ b/cli/slug.go\n@@ -136,6 +136,14 @@\n \t}\n \tfor attempt := 0; ; attempt++ {\n \t\tslug := shortenedSlug(raw, attempt)\n+\t\tpublished := filepath.Join(project, \"features\", \"steps\", \".kogen-slug-identities\", slug)\n+\t\tif info, err := os.Stat(published); err == nil {\n+\t\t\tif !info.IsDir() {\n+\t\t\t\tcontinue\n+\t\t\t}\n+\t\t} else if !os.IsNotExist(err) {\n+\t\t\treturn \"\", err\n+\t\t}\n \t\tname := filepath.Join(dir, slug)\n \t\towner, err := os.ReadFile(name)\n \t\tif err == nil {\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "Settlement ignores published occupancy",
+      "scenario": "Settlement skips a published candidate owned by another slug",
+      "step": "Then kogen-slug-avoid-published-collision: settleSlug returns the candidate at attempt 1 without error",
+      "files": {
+        "cli/slug.go": {
+          "patch": "--- a/cli/slug.go\n+++ b/cli/slug.go\n@@ -136,13 +136,15 @@\n \t}\n \tfor attempt := 0; ; attempt++ {\n \t\tslug := shortenedSlug(raw, attempt)\n-\t\tpublished := filepath.Join(project, \"features\", \"steps\", \".kogen-slug-identities\", slug)\n-\t\tif info, err := os.Stat(published); err == nil {\n-\t\t\tif !info.IsDir() {\n-\t\t\t\tcontinue\n+\t\tif !reserve {\n+\t\t\tpublished := filepath.Join(project, \"features\", \"steps\", \".kogen-slug-identities\", slug)\n+\t\t\tif info, err := os.Stat(published); err == nil {\n+\t\t\t\tif !info.IsDir() {\n+\t\t\t\t\tcontinue\n+\t\t\t\t}\n+\t\t\t} else if !os.IsNotExist(err) {\n+\t\t\t\treturn \"\", err\n \t\t\t}\n-\t\t} else if !os.IsNotExist(err) {\n-\t\t\treturn \"\", err\n \t\t}\n \t\tname := filepath.Join(dir, slug)\n \t\towner, err := os.ReadFile(name)\n"
+        }
+      }
+    },
+    {
+      "name": "Lookup ignores published occupancy",
+      "scenario": "Lookup skips a published candidate owned by another slug",
+      "step": "Then kogen-slug-avoid-published-collision: lookupSlug returns the candidate at attempt 1 without error",
+      "files": {
+        "cli/slug.go": {
+          "patch": "--- a/cli/slug.go\n+++ b/cli/slug.go\n@@ -136,13 +136,15 @@\n \t}\n \tfor attempt := 0; ; attempt++ {\n \t\tslug := shortenedSlug(raw, attempt)\n-\t\tpublished := filepath.Join(project, \"features\", \"steps\", \".kogen-slug-identities\", slug)\n-\t\tif info, err := os.Stat(published); err == nil {\n-\t\t\tif !info.IsDir() {\n-\t\t\t\tcontinue\n+\t\tif reserve {\n+\t\t\tpublished := filepath.Join(project, \"features\", \"steps\", \".kogen-slug-identities\", slug)\n+\t\t\tif info, err := os.Stat(published); err == nil {\n+\t\t\t\tif !info.IsDir() {\n+\t\t\t\t\tcontinue\n+\t\t\t\t}\n+\t\t\t} else if !os.IsNotExist(err) {\n+\t\t\t\treturn \"\", err\n \t\t\t}\n-\t\t} else if !os.IsNotExist(err) {\n-\t\t\treturn \"\", err\n \t\t}\n \t\tname := filepath.Join(dir, slug)\n \t\towner, err := os.ReadFile(name)\n"
+        }
+      }
+    },
+    {
+      "name": "Settlement ignores a matching published owner",
+      "scenario": "Settlement reuses the candidate published for the same slug",
+      "step": "Then kogen-slug-avoid-published-collision: settleSlug returns the candidate at attempt 0 without error",
+      "files": {
+        "cli/slug.go": {
+          "patch": "--- a/cli/slug.go\n+++ b/cli/slug.go\n@@ -125,7 +125,7 @@\n \t}\n \tif slug, found, err := ownedSlug(project, raw); err != nil {\n \t\treturn \"\", err\n-\t} else if found {\n+\t} else if found && !reserve {\n \t\treturn slug, nil\n \t}\n \tdir := filepath.Join(project, \".kogen\", \"local\", \"slug-identities\")\n"
+        }
+      }
+    },
+    {
+      "name": "Lookup ignores a matching published owner",
+      "scenario": "Lookup reuses the candidate published for the same slug",
+      "step": "Then kogen-slug-avoid-published-collision: lookupSlug returns the candidate at attempt 0 without error",
+      "files": {
+        "cli/slug.go": {
+          "patch": "--- a/cli/slug.go\n+++ b/cli/slug.go\n@@ -125,7 +125,7 @@\n \t}\n \tif slug, found, err := ownedSlug(project, raw); err != nil {\n \t\treturn \"\", err\n-\t} else if found {\n+\t} else if found && reserve {\n \t\treturn slug, nil\n \t}\n \tdir := filepath.Join(project, \".kogen\", \"local\", \"slug-identities\")\n"
+        }
+      }
+    },
+    {
+      "name": "Stop after two attempts",
+      "scenario": "Settlement continues after two published collisions",
+      "step": "Then kogen-slug-avoid-published-collision: settleSlug returns the candidate at attempt 2 without error",
+      "files": {
+        "cli/slug.go": {
+          "patch": "--- a/cli/slug.go\n+++ b/cli/slug.go\n@@ -135,6 +135,9 @@\n \t\t}\n \t}\n \tfor attempt := 0; ; attempt++ {\n+\t\tif attempt == 2 {\n+\t\t\treturn \"\", fmt.Errorf(\"slug candidates exhausted after two attempts\")\n+\t\t}\n \t\tslug := shortenedSlug(raw, attempt)\n \t\tpublished := filepath.Join(project, \"features\", \"steps\", \".kogen-slug-identities\", slug)\n \t\tif info, err := os.Stat(published); err == nil {\n"
+        }
+      }
+    }
+  ]
+}
