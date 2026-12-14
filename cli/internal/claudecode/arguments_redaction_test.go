@@ -38,3 +38,20 @@ func TestRedactUserProxyCredentials(t *testing.T) {
 		})
 	}
 }
+
+func TestRedactDottedNames(t *testing.T) {
+	tests := []struct{ name, input, want string }{
+		{"combined", `curl --auth.token mysecretvalue123 -d '{"api.key": "anothersecret456"}'`, `curl --auth.token [redacted] -d '{"api.key": "[redacted]"}'`},
+		{"api key flag", `curl --api.key examplevalue`, `curl --api.key [redacted]`},
+		{"unquoted pair", `auth.token: examplevalue`, `auth.token: [redacted]`},
+		{"nonsecret flag", `--log.level info`, `--log.level info`},
+		{"nonsecret pair", `"app.name": "demo"`, `"app.name": "demo"`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := redactSecrets(tc.input, nil); got != tc.want {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
