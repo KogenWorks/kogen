@@ -79,7 +79,7 @@ models:
 - `build`: the role that implements the Intent.
 - `review`: the independent reviewer; it starts its own conversation.
 - `provider`: `chatgpt`, `supergrok`, `opencode-go`, `anthropic`, `openai-compatible` or `messages-compatible` (experimental); omitted means `chatgpt`. `claude-code` is an `executor`, not a `provider`, and QwenCloud is an `openai-compatible` host; [providers.md](providers.md) compares them all.
-- `executor`: `native` (the default) or `claude-code`, which runs Kogen's pinned Claude Code; it takes no `provider`.
+- `executor`: `native` (the default) or an external executor. Omit `provider` and `base_url` for external roles. Use `claude-code` for Kogen's pinned Claude Code. For experimental Antigravity support, install and sign in to `agy` on the host and set any of Shape, Build or Review to `{executor: antigravity, model: gemini-4-neon, effort: high}`. Kogen checks that the command exists. Authentication and model availability are checked by agy at runtime. Feedback uses the same conversation within a live session. Restart recovery is unsupported.
 - `model`: any nonempty name; Kogen sends it unchanged.
 - `effort`: any nonempty value; for `anthropic` and `claude-code` it is `low`, `medium`, `high`, `xhigh` or `max`.
 - `base_url`: the host of an `openai-compatible` or `messages-compatible` role.

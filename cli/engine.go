@@ -11,6 +11,7 @@ import (
 	"github.com/KogenAI/kogen-build/build"
 	"github.com/KogenAI/kogen-coordinator/project"
 	"github.com/KogenAI/kogen-executor/executor"
+	"github.com/KogenAI/kogen-executor/executor/antigravity"
 	"github.com/KogenAI/kogen-loop/provider"
 	"github.com/KogenAI/kogen-loop/sys"
 	"github.com/KogenAI/kogen-setup/setup"
@@ -32,9 +33,12 @@ type engineJob struct {
 }
 
 // externalExecutor is the program's external build executors (docs/executor-contract.md):
-// Claude Code, Kogen's own pinned runtime on the saved token, with this binary's hidden hook subcommand as its
+// Antigravity uses the installed agy. Claude Code uses Kogen's pinned runtime on the saved token, with this binary's hidden hook subcommand as its
 // write-prevention hook. Any other executor name is refused when the configuration is read.
 func externalExecutor(role project.Role) (executor.Executor, error) {
+	if role.Executor == project.ExecutorAntigravity {
+		return antigravity.New(), nil
+	}
 	if role.Executor != project.ExecutorClaudeCode {
 		return nil, executor.Fail(executor.ReasonUnavailable, "executor "+role.Executor+" is not available in this program")
 	}

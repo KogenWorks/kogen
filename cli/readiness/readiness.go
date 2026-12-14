@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -179,10 +180,14 @@ func checkModels(root string, in Input) Check {
 	}
 	var problems, fixes, names []string
 	seen := map[string]bool{}
-	needClaude := false
+	needClaude, needAgy := false, false
 	for _, nr := range roles {
 		names = append(names, nr.name)
-		if nr.role.External() {
+		if nr.role.Executor == project.ExecutorAntigravity {
+			needAgy = true
+			continue
+		}
+		if nr.role.Executor == project.ExecutorClaudeCode {
 			needClaude = true
 			continue
 		}
@@ -200,6 +205,12 @@ func checkModels(root string, in Input) Check {
 			seen[info.Name] = true
 		}
 	}
+	if needAgy {
+		if _, err := exec.LookPath("agy"); err != nil {
+			problems = append(problems, "antigravity: agy missing from PATH")
+			fixes = append(fixes, "install agy and sign in on this host")
+		}
+	}
 	if needClaude {
 		p, f := checkClaude(in)
 		problems = append(problems, p...)
@@ -207,6 +218,9 @@ func checkModels(root string, in Input) Check {
 	}
 	if len(problems) > 0 {
 		return fail("models", strings.Join(problems, "; "), dedupe(fixes)...)
+	}
+	if needAgy {
+		return ok("models", strings.Join(names, ", ")+" configured (agy found, account unverified)")
 	}
 	return ok("models", strings.Join(names, ", ")+" ready")
 }

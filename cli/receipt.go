@@ -31,6 +31,9 @@ func (r *claudeCodeReceipts) external(role project.Role) (executor.Executor, err
 	if err != nil {
 		return nil, err
 	}
+	if role.Executor != project.ExecutorClaudeCode {
+		return e, nil
+	}
 	return receiptExecutor{Executor: e, receipts: r}, nil
 }
 

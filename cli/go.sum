@@ -58,6 +58,8 @@ github.com/KogenAI/kogen-coordinator v0.0.0-20261209010117-37cf8849aacc h1:zei+i
 github.com/KogenAI/kogen-coordinator v0.0.0-20261209010117-37cf8849aacc/go.mod h1:SR9BBvnCfFrNHnL7J3D9lCicIubivffh21/q/4TXIFk=
 github.com/KogenAI/kogen-coordinator v0.0.0-20261210135458-b61799af5ffe h1:LnccChdeQcrhEv701lQPzRjHkePihpWcb6Y6C8KsL3w=
 github.com/KogenAI/kogen-coordinator v0.0.0-20261210135458-b61799af5ffe/go.mod h1:SR9BBvnCfFrNHnL7J3D9lCicIubivffh21/q/4TXIFk=
+github.com/KogenAI/kogen-coordinator v0.0.0-20261214073647-ce49d036f5ef h1:VJVxf6S3dbXp7Pvg1ttHTn6UxlgtkllAGLZYoLv/65I=
+github.com/KogenAI/kogen-coordinator v0.0.0-20261214073647-ce49d036f5ef/go.mod h1:SR9BBvnCfFrNHnL7J3D9lCicIubivffh21/q/4TXIFk=
 github.com/KogenAI/kogen-executor v0.0.0-20261203143043-bf08f6b8cf13 h1:9KC6MI6bQXRPRMDWc3+xy5Edx2r6odFFvy9/qRJhkpE=
 github.com/KogenAI/kogen-executor v0.0.0-20261203143043-bf08f6b8cf13/go.mod h1:1aw+rhdSBMEagexTyXdL7aRCYZO9Vj1zTx4c88AI+hE=
 github.com/KogenAI/kogen-executor v0.0.0-20261204221752-a3d29c8fdf35 h1:/HWt2ZpBpxVJe7FY9oHEuc9eHz+vNl2LTY/JGlKfZww=
@@ -72,6 +74,8 @@ github.com/KogenAI/kogen-executor v0.0.0-20261210154340-52c7379caeb8 h1:uvnUXP9b
 github.com/KogenAI/kogen-executor v0.0.0-20261210154340-52c7379caeb8/go.mod h1:1aw+rhdSBMEagexTyXdL7aRCYZO9Vj1zTx4c88AI+hE=
 github.com/KogenAI/kogen-executor v0.0.0-20261211144712-e442e450d5b9 h1:Rv3gxcD3mb/w+0Fphotc3WsuHCoIhcQZqISHVMLROEo=
 github.com/KogenAI/kogen-executor v0.0.0-20261211144712-e442e450d5b9/go.mod h1:1aw+rhdSBMEagexTyXdL7aRCYZO9Vj1zTx4c88AI+hE=
+github.com/KogenAI/kogen-executor v0.0.0-20261214073648-ba213b9c42a5 h1:6BqS/gAKRsgF5dQc3p7KPCgkLrehf5xYofRjjq9rKKU=
+github.com/KogenAI/kogen-executor v0.0.0-20261214073648-ba213b9c42a5/go.mod h1:1aw+rhdSBMEagexTyXdL7aRCYZO9Vj1zTx4c88AI+hE=
 github.com/KogenAI/kogen-review v0.0.0-20261204072240-79983059b6e7 h1:u6YjPPoP6r26AsZZpAX7MolY9sQ4nkDXXFakLn9wi7g=
 github.com/KogenAI/kogen-review v0.0.0-20261204072240-79983059b6e7/go.mod h1:YLmmnKXgutXlKe9QvAxja/wiXim9r1kByzbBb/MzyjE=
 github.com/KogenAI/kogen-review v0.0.0-20261204214416-9a7271584b45 h1:TtrB7MkoS7jPpdlrKfucoV8KKfwITpOpdSjSBFb4j4c=
