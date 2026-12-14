@@ -32,7 +32,7 @@ type engineJob struct {
 	diagnostic  *build.Diagnostic
 }
 
-// externalExecutor is the program's external build executors (docs/executor-contract.md):
+// externalExecutor is the program's external build executors (docs/configuration.md):
 // Antigravity uses the installed agy. Claude Code uses Kogen's pinned runtime on the saved token, with this binary's hidden hook subcommand as its
 // write-prevention hook. Any other executor name is refused when the configuration is read.
 func externalExecutor(role project.Role) (executor.Executor, error) {

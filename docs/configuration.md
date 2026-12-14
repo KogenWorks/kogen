@@ -79,7 +79,7 @@ models:
 - `build`: the role that implements the Intent.
 - `review`: the independent reviewer; it starts its own conversation.
 - `provider`: `chatgpt`, `supergrok`, `opencode-go`, `anthropic`, `openai-compatible` or `messages-compatible` (experimental); omitted means `chatgpt`. `claude-code` is an `executor`, not a `provider`, and QwenCloud is an `openai-compatible` host; [providers.md](providers.md) compares them all.
-- `executor`: `native` (the default) or an external executor. Omit `provider` and `base_url` for external roles. Use `claude-code` for Kogen's pinned Claude Code. For experimental Antigravity support, install and sign in to `agy` on the host and set any of Shape, Build or Review to `{executor: antigravity, model: gemini-4-neon, effort: high}`. Kogen checks that the command exists. Authentication and model availability are checked by agy at runtime. Feedback uses the same conversation within a live session. Restart recovery is unsupported.
+- `executor`: `native` (the default) or an external executor. Omit `provider` and `base_url` for external roles. Use `claude-code` for Kogen's pinned Claude Code. For experimental Antigravity support, install and sign in to `agy` on the host and set any of Shape, Build or Review to `{executor: antigravity, model: gemini-4-neon, effort: high}`. Kogen checks that the command exists. Authentication and model availability are checked by agy at runtime. Feedback uses the same conversation within a live session. Pending Shape questions can also continue across CLI invocations with the original saved Antigravity conversation. Use the same checkout, slug, model, guidance and executor version. Supply the numbered answers to Shape. A missing conversation or uncertain previous send stops the command. This does not enable general Build restart recovery.
 - `model`: any nonempty name; Kogen sends it unchanged.
 - `effort`: any nonempty value; for `anthropic` and `claude-code` it is `low`, `medium`, `high`, `xhigh` or `max`.
 - `base_url`: the host of an `openai-compatible` or `messages-compatible` role.
@@ -115,3 +115,36 @@ A role in the local file replaces the whole role: here `shape` and `review` stay
 ## Where the rest is
 
 Provider details, executor behaviour, prompt caching and ready lineups are in `spec/reference/` of the Kogen repository.
+## Dispatcher-provided product knowledge (experimental)
+
+An authorized dispatcher can supply accepted Studio decisions, approved artwork
+and local Canon guidance. Ordinary standalone commands need no additional files.
+
+Use a dedicated checkout with `/.kogen/local/` ignored and untracked. For each
+new Shape request create a private JSON file outside the checkout. Set
+`KOGEN_KNOWLEDGE_JOB` to its absolute path. For Studio jobs also set
+`KOGEN_STUDIO_TOKEN_FILE` to an absolute path to a separate private file
+outside the checkout. Both files must be readable only by their owner. Kogen
+removes these two variables before invoking project commands and executors.
+
+The dispatcher generates the following fields.
+
+- `root` is the real checkout path, `slug` the Intent slug, and `id` a new
+  unique run identifier.
+- For Studio, supply the trusted `server`, `workspace`, `product` and
+  `decisions` as an array of exact accepted `id` and `revision` pairs.
+  Include the applicable approvals and permissions for the intended use.
+- For artwork, supply `assets` with the exact source, digest and approving
+  revision. See the [Coordinator requirements](https://github.com/KogenWorks/kogen-coordinator/blob/a1dd303bd008680687833aa1a9cc3f9c65d5ca76/knowledge/README.md).
+  An empty array delivers no artwork.
+- Set `canon` to true to run `kogen-canon` from the host PATH. A Canon-only
+  job omits Studio fields.
+
+Keep the job and adjacent `.receipt` private and unchanged through answers,
+approval, Build and resume. The receipt contains request text. Each role
+reads its own brief in `.kogen/local/knowledge/`. The manifest and original
+asset bytes live under `.kogen/local/runs/knowledge-<id>/`. Stay in the same
+checkout. Restore access for a transient read error. For a changed decision
+or altered snapshot start a new job in a fresh checkout and approve again.
+The command refuses a changed receipt or mismatched approval. The dispatcher
+must verify the product and select the intended inputs before invoking Kogen.
