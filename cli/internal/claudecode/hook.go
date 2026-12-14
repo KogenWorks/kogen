@@ -144,7 +144,7 @@ func resolveReal(p string) string {
 			return p
 		}
 		if !filepath.IsAbs(t) {
-			t = filepath.Join(filepath.Dir(existing), t)
+			t = filepath.Join(resolveReal(filepath.Dir(existing)), t)
 		}
 		p = filepath.Join(t, rest)
 	}
