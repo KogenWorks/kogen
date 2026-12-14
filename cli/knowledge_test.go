@@ -76,8 +76,25 @@ func TestKnowledgeDispatch(t *testing.T) {
 	broken, _ := json.Marshal(incomplete)
 	writeKnowledgeFixture(t, path+".receipt", string(broken))
 	run(path, false)
-	writeKnowledgeFixture(t, path+".receipt", string(receipt))
 	inv.command = "approve"
+	for _, tc := range []struct {
+		name string
+		data string
+	}{
+		{"unknown field", strings.TrimSuffix(string(receipt), "}") + `,"extra":"unexpected"}`},
+		{"trailing object", string(receipt) + " {}"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			writeKnowledgeFixture(t, path+".receipt", tc.data)
+			done, err := prepareKnowledge(context.Background(), &job, path, "")
+			if done != nil || err == nil || err.Error() != "knowledge receipt does not match the dispatch" {
+				t.Fatalf("completion present=%v error=%v; expected nil completion and knowledge receipt does not match the dispatch", done != nil, err)
+			}
+		})
+	}
+	writeKnowledgeFixture(t, path+".receipt", string(receipt))
+	run(path, true)
+	writeKnowledgeFixture(t, path+".receipt", string(receipt)+" \n\t")
 	run(path, true)
 	inv.command = "build"
 	run(path, false)

@@ -147,7 +147,9 @@ func prepareKnowledge(ctx context.Context, job *engineJob, path, tokenPath strin
 	if _, err := os.Lstat(receiptPath); err == nil {
 		b, e := externalInput(receiptPath, root)
 		rec = knowledgeReceipt{}
-		if e != nil || json.Unmarshal(b, &rec) != nil || rec.Task == "" || rec.Job != key || len(rec.Digest) != 64 {
+		receiptDecoder := json.NewDecoder(bytes.NewReader(b))
+		receiptDecoder.DisallowUnknownFields()
+		if e != nil || receiptDecoder.Decode(&rec) != nil || receiptDecoder.Decode(new(any)) != io.EOF || rec.Task == "" || rec.Job != key || len(rec.Digest) != 64 {
 			return nil, errors.New("knowledge receipt does not match the dispatch")
 		}
 		req.Resume = true

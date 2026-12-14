@@ -1,0 +1,61 @@
+{
+  "correct": {
+    "files": {
+      "cli/knowledge.go": {
+        "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -147,7 +147,9 @@\n \tif _, err := os.Lstat(receiptPath); err == nil {\n \t\tb, e := externalInput(receiptPath, root)\n \t\trec = knowledgeReceipt{}\n-\t\tif e != nil || json.Unmarshal(b, &rec) != nil || rec.Task == \"\" || rec.Job != key || len(rec.Digest) != 64 {\n+\t\tdec := json.NewDecoder(bytes.NewReader(b))\n+\t\tdec.DisallowUnknownFields()\n+\t\tif e != nil || dec.Decode(&rec) != nil || dec.Decode(new(any)) != io.EOF || rec.Task == \"\" || rec.Job != key || len(rec.Digest) != 64 {\n \t\t\treturn nil, errors.New(\"knowledge receipt does not match the dispatch\")\n \t\t}\n \t\treq.Resume = true\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "Allow unknown receipt fields",
+      "scenario": "Reject an unknown receipt field",
+      "step": "Then kogen-knowledge-receipt-reject-unknown-fields: approve with a saved receipt modified by adding member \"\\\"extra\\\":\\\"unexpected\\\"\" returns \"knowledge receipt does not match the dispatch\"",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -148,7 +148,6 @@\n \t\tb, e := externalInput(receiptPath, root)\n \t\trec = knowledgeReceipt{}\n \t\tdec := json.NewDecoder(bytes.NewReader(b))\n-\t\tdec.DisallowUnknownFields()\n \t\tif e != nil || dec.Decode(&rec) != nil || dec.Decode(new(any)) != io.EOF || rec.Task == \"\" || rec.Job != key || len(rec.Digest) != 64 {\n \t\t\treturn nil, errors.New(\"knowledge receipt does not match the dispatch\")\n \t\t}\n"
+        }
+      }
+    },
+    {
+      "name": "Ignore content after receipt",
+      "scenario": "Reject trailing JSON after the receipt",
+      "step": "Then kogen-knowledge-receipt-reject-unknown-fields: approve with a saved receipt modified by appending \"{}\" returns \"knowledge receipt does not match the dispatch\"",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -149,7 +149,7 @@\n \t\trec = knowledgeReceipt{}\n \t\tdec := json.NewDecoder(bytes.NewReader(b))\n \t\tdec.DisallowUnknownFields()\n-\t\tif e != nil || dec.Decode(&rec) != nil || dec.Decode(new(any)) != io.EOF || rec.Task == \"\" || rec.Job != key || len(rec.Digest) != 64 {\n+\t\tif e != nil || dec.Decode(&rec) != nil || rec.Task == \"\" || rec.Job != key || len(rec.Digest) != 64 {\n \t\t\treturn nil, errors.New(\"knowledge receipt does not match the dispatch\")\n \t\t}\n \t\treq.Resume = true\n"
+        }
+      }
+    },
+    {
+      "name": "Reject valid receipt on approve",
+      "scenario": "Accept a saved receipt on approve",
+      "step": "Then kogen-knowledge-receipt-reject-unknown-fields: approve with an unmodified saved receipt succeeds",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -149,7 +149,7 @@\n \t\trec = knowledgeReceipt{}\n \t\tdec := json.NewDecoder(bytes.NewReader(b))\n \t\tdec.DisallowUnknownFields()\n-\t\tif e != nil || dec.Decode(&rec) != nil || dec.Decode(new(any)) != io.EOF || rec.Task == \"\" || rec.Job != key || len(rec.Digest) != 64 {\n+\t\tif cmd == \"approve\" || e != nil || dec.Decode(&rec) != nil || dec.Decode(new(any)) != io.EOF || rec.Task == \"\" || rec.Job != key || len(rec.Digest) != 64 {\n \t\t\treturn nil, errors.New(\"knowledge receipt does not match the dispatch\")\n \t\t}\n \t\treq.Resume = true\n"
+        }
+      }
+    },
+    {
+      "name": "Reject valid receipt on build",
+      "scenario": "Accept a saved receipt on build",
+      "step": "Then kogen-knowledge-receipt-reject-unknown-fields: build with an unmodified saved receipt succeeds",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -149,7 +149,7 @@\n \t\trec = knowledgeReceipt{}\n \t\tdec := json.NewDecoder(bytes.NewReader(b))\n \t\tdec.DisallowUnknownFields()\n-\t\tif e != nil || dec.Decode(&rec) != nil || dec.Decode(new(any)) != io.EOF || rec.Task == \"\" || rec.Job != key || len(rec.Digest) != 64 {\n+\t\tif cmd == \"build\" || e != nil || dec.Decode(&rec) != nil || dec.Decode(new(any)) != io.EOF || rec.Task == \"\" || rec.Job != key || len(rec.Digest) != 64 {\n \t\t\treturn nil, errors.New(\"knowledge receipt does not match the dispatch\")\n \t\t}\n \t\treq.Resume = true\n"
+        }
+      }
+    },
+    {
+      "name": "Reject valid receipt on resume",
+      "scenario": "Accept a saved receipt on resume",
+      "step": "Then kogen-knowledge-receipt-reject-unknown-fields: resume with an unmodified saved receipt succeeds",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -149,7 +149,7 @@\n \t\trec = knowledgeReceipt{}\n \t\tdec := json.NewDecoder(bytes.NewReader(b))\n \t\tdec.DisallowUnknownFields()\n-\t\tif e != nil || dec.Decode(&rec) != nil || dec.Decode(new(any)) != io.EOF || rec.Task == \"\" || rec.Job != key || len(rec.Digest) != 64 {\n+\t\tif cmd == \"resume\" || e != nil || dec.Decode(&rec) != nil || dec.Decode(new(any)) != io.EOF || rec.Task == \"\" || rec.Job != key || len(rec.Digest) != 64 {\n \t\t\treturn nil, errors.New(\"knowledge receipt does not match the dispatch\")\n \t\t}\n \t\treq.Resume = true\n"
+        }
+      }
+    }
+  ]
+}
