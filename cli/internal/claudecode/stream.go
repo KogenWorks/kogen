@@ -58,6 +58,7 @@ type roundRun struct {
 	compactions int
 	result      map[string]any // the result event, once seen
 
+	orgDenied      bool // an assistant event carried error oauth_org_not_allowed
 	authFailed     bool // an assistant event carried error authentication_failed
 	overloaded     bool
 	rateLimited    bool
@@ -187,13 +188,14 @@ func (r *roundRun) lineReceived(b, received []byte) error {
 			r.ignore(typ, sub)
 		}
 	case "assistant":
-		if e, _ := ev["error"].(string); e == "authentication_failed" {
+		switch ev["error"] {
+		case "oauth_org_not_allowed":
+			r.orgDenied = true
+		case "authentication_failed":
 			r.authFailed = true
-		}
-		if e, _ := ev["error"].(string); e == "overloaded" {
+		case "overloaded":
 			r.overloaded = true
-		}
-		if e, _ := ev["error"].(string); e == "rate_limit" {
+		case "rate_limit":
 			r.rateLimited = true
 		}
 		r.toolUses(ev)
@@ -665,6 +667,10 @@ func (r *roundRun) finish(exit int, killed bool, stderrPath string) (executor.Ro
 		return executor.RoundResult{}, executor.Fail(executor.ReasonProtocol, "the result has no boolean is_error flag")
 	}
 	terminal, _ := res["terminal_reason"].(string)
+	// An explicit organization restriction must never trigger a transient retry.
+	if isErr && r.orgDenied {
+		return executor.RoundResult{}, executor.Fail(executor.ReasonAuthRefused, "The organization disabled Claude subscription access for Claude Code (oauth_org_not_allowed). Ask the organization administrator to review access.")
+	}
 	// A Cloudflare challenge also reads "Failed to authenticate", but it blocks the network
 	// path, not the sign-in: classify it before the auth check.
 	if isErr && cloudflareBlocked(res) {
