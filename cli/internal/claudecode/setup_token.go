@@ -1,7 +1,6 @@
 package claudecode
 
 import (
-	"bytes"
 	"context"
 	"io"
 	"os"
@@ -101,20 +100,43 @@ func (s *tokenScreen) Write(p []byte) (int, error) {
 	}
 	data := append(s.held, p...)
 	s.held = nil
-	if i := bytes.Index(data, []byte(tokenMarker)); i >= 0 {
-		s.cut = true
-		s.out.Write(data[:i])
-		return len(p), nil
-	}
-	keep := 0
-	for n := min(len(data), len(tokenMarker)-1); n > 0; n-- {
-		if string(data[len(data)-n:]) == tokenMarker[:n] {
-			keep = n
-			break
+	start, matched := -1, 0
+	for i := 0; i < len(data); {
+		if data[i] == '\x1b' {
+			n := escapeLength(data[i:])
+			if n == 0 {
+				if start < 0 {
+					start = i
+				}
+				break
+			}
+			i += n
+			continue
 		}
+		if data[i] == tokenMarker[matched] {
+			if matched == 0 {
+				start = i
+			}
+			matched++
+			if matched == len(tokenMarker) {
+				s.cut = true
+				s.out.Write(data[:start])
+				return len(p), nil
+			}
+		} else {
+			matched = 0
+			start = -1
+			if data[i] == tokenMarker[0] {
+				start, matched = i, 1
+			}
+		}
+		i++
 	}
-	s.out.Write(data[:len(data)-keep])
-	s.held = append([]byte(nil), data[len(data)-keep:]...)
+	if start < 0 {
+		start = len(data)
+	}
+	s.out.Write(data[:start])
+	s.held = append([]byte(nil), data[start:]...)
 	return len(p), nil
 }
 
@@ -128,7 +150,38 @@ func (s *tokenScreen) flush() {
 	s.held = nil
 }
 
-var terminalEscapes = regexp.MustCompile("\x1b\\[[0-?]*[ -/]*[@-~]|\x1b\\][^\x07\x1b]*(?:\x07|\x1b\\\\)")
+// escapeLength returns the length of a complete 7-bit ANSI escape, or zero if incomplete.
+func escapeLength(p []byte) int {
+	if len(p) < 2 {
+		return 0
+	}
+	switch p[1] {
+	case '[':
+		for i := 2; i < len(p); i++ {
+			if p[i] >= 0x40 && p[i] <= 0x7e {
+				return i + 1
+			}
+		}
+	case ']', 'P', 'X', '^', '_':
+		for i := 2; i < len(p); i++ {
+			if p[1] == ']' && p[i] == '\x07' {
+				return i + 1
+			}
+			if p[i] == '\x1b' && i+1 < len(p) && p[i+1] == '\\' {
+				return i + 2
+			}
+		}
+	default:
+		for i := 1; i < len(p); i++ {
+			if p[i] < 0x20 || p[i] > 0x2f {
+				return i + 1
+			}
+		}
+	}
+	return 0
+}
+
+var terminalEscapes = regexp.MustCompile("\x1b\\[[0-?]*[ -/]*[@-~]|\x1b\\][^\x07\x1b]*(?:\x07|\x1b\\\\)|\x1b[PX^_](?s:.*?)\x1b\\\\|\x1b[ -/]+[0-~]")
 var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 // parseSetupToken is the token on the success screen in the runtime's standard output: the

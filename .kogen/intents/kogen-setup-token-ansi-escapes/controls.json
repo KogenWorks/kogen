@@ -1,0 +1,61 @@
+{
+  "correct": {
+    "files": {
+      "cli/internal/claudecode/setup_token.go": {
+        "patch": "--- a/cli/internal/claudecode/setup_token.go\n+++ b/cli/internal/claudecode/setup_token.go\n@@ -100,21 +100,22 @@\n \t\treturn len(p), nil\n \t}\n \tdata := append(s.held, p...)\n-\ts.held = nil\n-\tif i := bytes.Index(data, []byte(tokenMarker)); i >= 0 {\n+\ttext, positions, scanned := visibleSetupOutput(data)\n+\tif i := bytes.Index(text, []byte(tokenMarker)); i >= 0 {\n \t\ts.cut = true\n-\t\ts.out.Write(data[:i])\n+\t\ts.held = nil\n+\t\ts.out.Write(data[:positions[i]])\n \t\treturn len(p), nil\n \t}\n-\tkeep := 0\n-\tfor n := min(len(data), len(tokenMarker)-1); n > 0; n-- {\n-\t\tif string(data[len(data)-n:]) == tokenMarker[:n] {\n-\t\t\tkeep = n\n-\t\t\tbreak\n-\t\t}\n-\t}\n-\ts.out.Write(data[:len(data)-keep])\n-\ts.held = append([]byte(nil), data[len(data)-keep:]...)\n+\tkeepAt := scanned\n+\tfor n := min(len(text), len(tokenMarker)-1); n > 0; n-- {\n+\t\tif string(text[len(text)-n:]) == tokenMarker[:n] {\n+\t\t\tkeepAt = positions[len(text)-n]\n+\t\t\tbreak\n+\t\t}\n+\t}\n+\ts.out.Write(data[:keepAt])\n+\ts.held = data[keepAt:]\n \treturn len(p), nil\n }\n \n@@ -128,7 +129,69 @@\n \ts.held = nil\n }\n \n-var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)\")\n+// visibleSetupOutput maps non-escape bytes to their positions in the raw output.\n+func visibleSetupOutput(data []byte) (text []byte, positions []int, scanned int) {\n+\tfor scanned < len(data) {\n+\t\tif data[scanned] == '\\x1b' {\n+\t\t\tn := setupEscapeLength(data[scanned:])\n+\t\t\tif n < 0 {\n+\t\t\t\treturn text, positions, scanned\n+\t\t\t}\n+\t\t\tif n > 0 {\n+\t\t\t\tscanned += n\n+\t\t\t\tcontinue\n+\t\t\t}\n+\t\t}\n+\t\ttext = append(text, data[scanned])\n+\t\tpositions = append(positions, scanned)\n+\t\tscanned++\n+\t}\n+\treturn text, positions, scanned\n+}\n+\n+// setupEscapeLength returns -1 for an incomplete escape and 0 for an invalid start.\n+func setupEscapeLength(data []byte) int {\n+\tif len(data) < 2 {\n+\t\treturn -1\n+\t}\n+\ti := 1\n+\tswitch data[i] {\n+\tcase '[', ']', 'P', 'X', '^', '_':\n+\t\tif data[i] == '[' {\n+\t\t\ti++\n+\t\t\tfor i < len(data) && data[i] >= '0' && data[i] <= '?' {\n+\t\t\t\ti++\n+\t\t\t}\n+\t\t\treturn setupEscapeFinal(data, i, '@')\n+\t\t}\n+\t\tfor j := 2; j < len(data); j++ {\n+\t\t\tif data[i] == ']' && data[j] == '\\a' {\n+\t\t\t\treturn j + 1\n+\t\t\t}\n+\t\t\tif data[j] == '\\x1b' && j+1 < len(data) && data[j+1] == '\\\\' {\n+\t\t\t\treturn j + 2\n+\t\t\t}\n+\t\t}\n+\t\treturn -1\n+\tdefault:\n+\t\treturn setupEscapeFinal(data, i, '0')\n+\t}\n+}\n+\n+func setupEscapeFinal(data []byte, i int, first byte) int {\n+\tfor i < len(data) && data[i] >= ' ' && data[i] <= '/' {\n+\t\ti++\n+\t}\n+\tif i == len(data) {\n+\t\treturn -1\n+\t}\n+\tif data[i] >= first && data[i] <= '~' {\n+\t\treturn i + 1\n+\t}\n+\treturn 0\n+}\n+\n+var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]\")\n var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)\n \n // parseSetupToken is the token on the success screen in the runtime's standard output: the\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "Searches the raw bytes",
+      "scenario": "The token screen receives the marker with escape sequences inserted between its characters, including when the marker spans multiple writes. Outcome: The output ends before `Your OAuth token` and contains no following fake OAuth token; this rejects implementations that detect only an uninterrupted raw-byte marker or only detect it within one write.",
+      "step": "Then kogen-setup-token-ansi-escapes: the token screen forwards exactly the expected output for each sequence of writes",
+      "files": {
+        "cli/internal/claudecode/setup_token.go": {
+          "patch": "--- a/cli/internal/claudecode/setup_token.go\n+++ b/cli/internal/claudecode/setup_token.go\n@@ -100,22 +100,21 @@\n \t\treturn len(p), nil\n \t}\n \tdata := append(s.held, p...)\n-\ttext, positions, scanned := visibleSetupOutput(data)\n-\tif i := bytes.Index(text, []byte(tokenMarker)); i >= 0 {\n+\ts.held = nil\n+\tif i := bytes.Index(data, []byte(tokenMarker)); i >= 0 {\n \t\ts.cut = true\n-\t\ts.held = nil\n-\t\ts.out.Write(data[:positions[i]])\n+\t\ts.out.Write(data[:i])\n \t\treturn len(p), nil\n \t}\n-\tkeepAt := scanned\n-\tfor n := min(len(text), len(tokenMarker)-1); n > 0; n-- {\n-\t\tif string(text[len(text)-n:]) == tokenMarker[:n] {\n-\t\t\tkeepAt = positions[len(text)-n]\n-\t\t\tbreak\n-\t\t}\n-\t}\n-\ts.out.Write(data[:keepAt])\n-\ts.held = data[keepAt:]\n+\tkeep := 0\n+\tfor n := min(len(data), len(tokenMarker)-1); n > 0; n-- {\n+\t\tif string(data[len(data)-n:]) == tokenMarker[:n] {\n+\t\t\tkeep = n\n+\t\t\tbreak\n+\t\t}\n+\t}\n+\ts.out.Write(data[:len(data)-keep])\n+\ts.held = append([]byte(nil), data[len(data)-keep:]...)\n \treturn len(p), nil\n }\n \n"
+        }
+      }
+    },
+    {
+      "name": "Looks for a visible marker in only one write",
+      "scenario": "The token screen receives the marker with escape sequences inserted between its characters, including when the marker spans multiple writes. Outcome: The output ends before `Your OAuth token` and contains no following fake OAuth token; this rejects implementations that detect only an uninterrupted raw-byte marker or only detect it within one write.",
+      "step": "Then kogen-setup-token-ansi-escapes: the token screen forwards exactly the expected output for each sequence of writes",
+      "files": {
+        "cli/internal/claudecode/setup_token.go": {
+          "patch": "--- a/cli/internal/claudecode/setup_token.go\n+++ b/cli/internal/claudecode/setup_token.go\n@@ -99,23 +99,13 @@\n \tif s.cut {\n \t\treturn len(p), nil\n \t}\n-\tdata := append(s.held, p...)\n-\ttext, positions, scanned := visibleSetupOutput(data)\n+\ttext, positions, _ := visibleSetupOutput(p)\n \tif i := bytes.Index(text, []byte(tokenMarker)); i >= 0 {\n \t\ts.cut = true\n-\t\ts.held = nil\n-\t\ts.out.Write(data[:positions[i]])\n-\t\treturn len(p), nil\n-\t}\n-\tkeepAt := scanned\n-\tfor n := min(len(text), len(tokenMarker)-1); n > 0; n-- {\n-\t\tif string(text[len(text)-n:]) == tokenMarker[:n] {\n-\t\t\tkeepAt = positions[len(text)-n]\n-\t\t\tbreak\n-\t\t}\n-\t}\n-\ts.out.Write(data[:keepAt])\n-\ts.held = data[keepAt:]\n+\t\ts.out.Write(p[:positions[i]])\n+\t} else {\n+\t\ts.out.Write(p)\n+\t}\n \treturn len(p), nil\n }\n \n"
+        }
+      }
+    },
+    {
+      "name": "Leaves ANSI nF escapes in the parsed token",
+      "scenario": "Token parsing receives a setup message containing ANSI nF escapes and DCS or APC control strings terminated by ST. Outcome: Parsing returns the intact, trimmed fake OAuth token; this rejects implementations that leave these sequences in the parsed text or remove adjacent token characters.",
+      "step": "Then kogen-setup-token-ansi-escapes: the parser returns exactly the expected token for each setup message",
+      "files": {
+        "cli/internal/claudecode/setup_token.go": {
+          "patch": "--- a/cli/internal/claudecode/setup_token.go\n+++ b/cli/internal/claudecode/setup_token.go\n@@ -191,7 +191,7 @@\n \treturn 0\n }\n \n-var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]\")\n+var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\\")\n var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)\n \n // parseSetupToken is the token on the success screen in the runtime's standard output: the\n"
+        }
+      }
+    },
+    {
+      "name": "Leaves ST-terminated control strings in the parsed token",
+      "scenario": "Token parsing receives a setup message containing ANSI nF escapes and DCS or APC control strings terminated by ST. Outcome: Parsing returns the intact, trimmed fake OAuth token; this rejects implementations that leave these sequences in the parsed text or remove adjacent token characters.",
+      "step": "Then kogen-setup-token-ansi-escapes: the parser returns exactly the expected token for each setup message",
+      "files": {
+        "cli/internal/claudecode/setup_token.go": {
+          "patch": "--- a/cli/internal/claudecode/setup_token.go\n+++ b/cli/internal/claudecode/setup_token.go\n@@ -191,7 +191,7 @@\n \treturn 0\n }\n \n-var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]\")\n+var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[ -/]+[0-~]\")\n var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)\n \n // parseSetupToken is the token on the success screen in the runtime's standard output: the\n"
+        }
+      }
+    },
+    {
+      "name": "Removes a token character next to the nF escape",
+      "scenario": "Token parsing receives a setup message containing ANSI nF escapes and DCS or APC control strings terminated by ST. Outcome: Parsing returns the intact, trimmed fake OAuth token; this rejects implementations that leave these sequences in the parsed text or remove adjacent token characters.",
+      "step": "Then kogen-setup-token-ansi-escapes: the parser returns exactly the expected token for each setup message",
+      "files": {
+        "cli/internal/claudecode/setup_token.go": {
+          "patch": "--- a/cli/internal/claudecode/setup_token.go\n+++ b/cli/internal/claudecode/setup_token.go\n@@ -191,7 +191,7 @@\n \treturn 0\n }\n \n-var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]\")\n+var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~][A-Za-z]?\")\n var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)\n \n // parseSetupToken is the token on the success screen in the runtime's standard output: the\n"
+        }
+      }
+    }
+  ]
+}
