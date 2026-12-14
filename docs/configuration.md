@@ -135,15 +135,18 @@ The dispatcher generates the following fields.
   `decisions` as an array of exact accepted `id` and `revision` pairs.
   Include the applicable approvals and permissions for the intended use.
 - For artwork, supply `assets` with the exact source, digest and approving
-  revision. See the [Coordinator requirements](https://github.com/KogenWorks/kogen-coordinator/blob/a1dd303bd008680687833aa1a9cc3f9c65d5ca76/knowledge/README.md).
-  An empty array delivers no artwork.
+  revision. See the [Coordinator requirements](https://github.com/KogenWorks/kogen-coordinator/blob/fe1e68a4da54d7a6b0963ea0217260b529f08e38/knowledge/README.md).
+  An empty array delivers no artwork. For a selected lockup referenced
+  through a Studio identity guide, include the exact guide ID and revision
+  as the asset's `identity` pin. The accepted decision and selected asset
+  must cite the same Figma node. The guide must link the asset revision.
 - Set `canon` to true to run `kogen-canon` from the host PATH. A Canon-only
   job omits Studio fields.
 
 Keep the job and adjacent `.receipt` private and unchanged through answers,
 approval, Build and resume. The receipt contains request text. Each role
 reads its own brief in `.kogen/local/knowledge/`. The manifest and original
-asset bytes live under `.kogen/local/runs/knowledge-<id>/`. Stay in the same
+asset bytes live under `.kogen/local/knowledge-snapshots/knowledge-<id>/`. Stay in the same
 checkout. Restore access for a transient read error. For a changed decision
 or altered snapshot start a new job in a fresh checkout and approve again.
 The command refuses a changed receipt or mismatched approval. The dispatcher

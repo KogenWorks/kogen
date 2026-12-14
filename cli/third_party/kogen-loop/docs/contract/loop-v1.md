@@ -636,11 +636,15 @@ Exception: a plain fetch (no `offset`, no `find`) returns exactly the body bytes
 starts with the supplied input; `Resume` checks the goal first and, if needed, starts a
 fresh conversation containing `Intent`, `Diff` and the unmet items. After every model
 turn the goal is checked, and its complete unmet list is returned as user feedback.
-Only an empty list reaches the goal; the `stuck` tool reports a reason and affected
-files or scenarios instead. `GoalResult` reports the outcome, last unmet list, stuck
-report, input, turns and conversations. Errors propagate unchanged.
+Only an empty list reaches the goal. Neither finish nor stuck is advertised.
+An unsolicited call cannot bypass verification. GoalResult reports the outcome,
+last unmet list, input, turns and conversations. Errors propagate unchanged.
 
-For tool-call turns, unchanged tree fingerprints and unmet lists escalate from naming
-the next item to a fresh conversation, then to the supplied stronger role if available,
-and finally to an unchanged outcome. Changes reset the count; text-only turns do not
-advance it. `Tree`, `Diff`, `Intent` and optional `Stronger` are supplied by the caller.
+The first failed observation establishes a baseline. Reads on an unchanged
+tree never advance the edit counter. When edits fail to reduce the best
+unmet count, the second such edit starts a fresh conversation, the third
+uses the optional stronger role once and the fourth returns unchanged.
+A new best resets the counter. On an unchanged failing tree, a message
+or exit claim without another tool action gets a prompt to act. Repeating
+that inaction with identical failures returns unchanged. Resume starts
+from a fresh observation of the current tree and goal.
