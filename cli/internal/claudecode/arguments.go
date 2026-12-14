@@ -38,10 +38,9 @@ var nonsecretLast = map[string]bool{
 }
 
 func isNameSeparator(r rune) bool { return r == '_' || r == '-' || r == '.' }
-
-func isUpperByte(c byte) bool { return c >= 'A' && c <= 'Z' }
-func isLowerByte(c byte) bool { return c >= 'a' && c <= 'z' }
-func isDigitByte(c byte) bool { return c >= '0' && c <= '9' }
+func isUpperByte(c byte) bool     { return c >= 'A' && c <= 'Z' }
+func isLowerByte(c byte) bool     { return c >= 'a' && c <= 'z' }
+func isDigitByte(c byte) bool     { return c >= '0' && c <= '9' }
 
 // splitCamel splits w before an uppercase letter that follows a lowercase letter or a digit, and
 // before an uppercase letter that is followed by a lowercase letter and preceded by an uppercase one.
@@ -120,7 +119,7 @@ const argValue = `\$'(?:\\.|[^'\\])*'|\\"(?:\\.|[^"\\])*\\"|\\'(?:\\.|[^'\\])*\\
 var (
 	reHeader     = regexp.MustCompile(`(?i)(?:^|\s)(?:-H|--header)\s+(?:"[A-Za-z0-9_-]+:[^"\r\n]*"|'[A-Za-z0-9_-]+:[^'\r\n]*')`)
 	rePair       = regexp.MustCompile(`(?i)(["']?[A-Za-z0-9_-]+["']?)(\s*:\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\[redacted\][^\s,;}\]"']*|[^\s,;}\]"']+)`)
-	reBasicAuth  = regexp.MustCompile(`(^|\s)(?:-u|--user)\s+(?:"[^"\s:]+:(?:\\.|[^"\\])*"|'[^'\s:]+:[^']*'|[^\s:'"]+:[^\s'";&|()<>]+)`)
+	reBasicAuth  = regexp.MustCompile(`(^|\s)(?:'(?:-u|-U|--proxy-user|--user=)=?[^'\s:]*:[^']*'|"(?:-u|-U|--proxy-user|--user=)=?[^"\s:]*:(?:\\.|[^"\\])*"|(?:-u|--user=|-U(?:\s+|=)?|--proxy-user(?:\s+|=)?)(?:"[^"\s:]*:(?:\\.|[^"\\])*"|'[^'\s:]*:[^']*'|[^\s:'"]*:[^\s'";&|()<>]*)|(?:-u|--user)\s+(?:"[^"\s:]+:(?:\\.|[^"\\])*"|'[^'\s:]+:[^']*'|[^\s:'"]+:[^\s'";&|()<>]+))`)
 	rePrivateKey = regexp.MustCompile(`(?s)-----BEGIN[A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END[A-Z0-9 ]*PRIVATE KEY-----|\z)`)
 	reURLAuth    = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.\-]*://[^\s:/@]*:)[^\s/@]+(@)`)
 	reAuthHeader = regexp.MustCompile(`(?i)(Authorization:\s*[A-Za-z]+\s+)[^\s'"]+`)
@@ -294,7 +293,6 @@ func redactCookies(s string) string {
 	b.WriteString(s[last:])
 	return b.String()
 }
-
 func isNameByte(c byte) bool {
 	return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-'
 }
@@ -311,11 +309,7 @@ func replaceMatches(re *regexp.Regexp, s string, fn func(s string, m []int) stri
 	b.WriteString(s[last:])
 	return b.String()
 }
-
-func sha256Hex(b []byte) string {
-	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:])
-}
+func sha256Hex(b []byte) string { sum := sha256.Sum256(b); return hex.EncodeToString(sum[:]) }
 
 // boundString keeps a string of at most 4096 bytes and replaces a longer one by its size, hash
 // and a head cut back to a rune start.

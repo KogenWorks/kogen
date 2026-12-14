@@ -1,0 +1,40 @@
+package claudecode
+
+import "testing"
+
+func TestRedactUserProxyCredentials(t *testing.T) {
+	tests := []struct{ name, input, want string }{
+		{"attached user", "curl -uuser:pass", "curl -uuser:[redacted]"},
+		{"quoted user", `curl -u'user:two words'`, `curl -u'user:[redacted]'`},
+		{"joined quoted user", `curl '-uuser:two words'`, `curl '-uuser:[redacted]'`},
+		{"equals user", `curl --user=user:pass`, `curl --user=user:[redacted]`},
+		{"quoted equals user", `curl --user="user:two words"`, `curl --user="user:[redacted]"`},
+		{"joined equals user", `curl "--user=user:two words"`, `curl "--user=user:[redacted]"`},
+		{"separate proxy short", `curl -U user:pass`, `curl -U user:[redacted]`},
+		{"quoted separate proxy short", `curl -U 'user:two words'`, `curl -U 'user:[redacted]'`},
+		{"attached proxy short", `curl -Uuser:pass:tail`, `curl -Uuser:[redacted]`},
+		{"quoted attached proxy short", `curl -U"user:two words"`, `curl -U"user:[redacted]"`},
+		{"joined proxy short", `curl '-Uuser:two words'`, `curl '-Uuser:[redacted]'`},
+		{"equals proxy short", `curl -U=user:pass`, `curl -U=user:[redacted]`},
+		{"quoted equals proxy short", `curl -U='user:two words'`, `curl -U='user:[redacted]'`},
+		{"separate proxy long", `curl --proxy-user user:pass`, `curl --proxy-user user:[redacted]`},
+		{"quoted separate proxy long", `curl --proxy-user "user:two words"`, `curl --proxy-user "user:[redacted]"`},
+		{"attached proxy long", `curl --proxy-useruser:pass`, `curl --proxy-useruser:[redacted]`},
+		{"quoted attached proxy long", `curl --proxy-user'user:two words'`, `curl --proxy-user'user:[redacted]'`},
+		{"joined proxy long", `curl '--proxy-useruser:two words'`, `curl '--proxy-useruser:[redacted]'`},
+		{"equals proxy long", `curl --proxy-user=user:pass`, `curl --proxy-user=user:[redacted]`},
+		{"quoted equals proxy long", `curl --proxy-user="user:two words"`, `curl --proxy-user="user:[redacted]"`},
+		{"joined equals proxy long", `curl "--proxy-user=user:two words"`, `curl "--proxy-user=user:[redacted]"`},
+		{"escaped quote joined proxy", `curl "-Uuser:pa\"ss word" tail`, `curl "-Uuser:[redacted]" tail`},
+		{"empty password", `curl -Uuser: -ufoo:pass`, `curl -Uuser:[redacted] -ufoo:[redacted]`},
+		{"empty username", `curl -U:pass`, `curl -U:[redacted]`},
+		{"nonsecret option", `curl --user-agent='client:version' --verbose`, `curl --user-agent='client:version' --verbose`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := redactSecrets(tc.input, nil); got != tc.want {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

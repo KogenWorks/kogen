@@ -1,0 +1,81 @@
+{
+  "correct": {
+    "files": {
+      "cli/internal/claudecode/arguments.go": {
+        "patch": "--- a/cli/internal/claudecode/arguments.go\n+++ b/cli/internal/claudecode/arguments.go\n@@ -120,7 +120,7 @@\n var (\n \treHeader     = regexp.MustCompile(`(?i)(?:^|\\s)(?:-H|--header)\\s+(?:\"[A-Za-z0-9_-]+:[^\"\\r\\n]*\"|'[A-Za-z0-9_-]+:[^'\\r\\n]*')`)\n \trePair       = regexp.MustCompile(`(?i)([\"']?[A-Za-z0-9_-]+[\"']?)(\\s*:\\s*)(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\[redacted\\][^\\s,;}\\]\"']*|[^\\s,;}\\]\"']+)`)\n-\treBasicAuth  = regexp.MustCompile(`(^|\\s)(?:-u|--user)\\s+(?:\"[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'[^'\\s:]+:[^']*'|[^\\s:'\"]+:[^\\s'\";&|()<>]+)`)\n+\treBasicAuth  = regexp.MustCompile(`(^|\\s)(?:(?:-u(?:=|\\s*)|-U(?:=|\\s*)|--user(?:=|\\s+)|--proxy-user(?:=|\\s*))(?:\"[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'[^'\\s:]+:[^']*'|[^\\s:'\";\\x60&|()<>]+:[^\\s'\";\\x60&|()<>]+)|\"(?:-[uU]|--user=|--proxy-user=?)[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'(?:-[uU]|--user=|--proxy-user=?)[^'\\s:]+:[^']*')`)\n \trePrivateKey = regexp.MustCompile(`(?s)-----BEGIN[A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END[A-Z0-9 ]*PRIVATE KEY-----|\\z)`)\n \treURLAuth    = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.\\-]*://[^\\s:/@]*:)[^\\s/@]+(@)`)\n \treAuthHeader = regexp.MustCompile(`(?i)(Authorization:\\s*[A-Za-z]+\\s+)[^\\s'\"]+`)\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "Keep leaking directly attached user passwords",
+      "scenario": "Keep command text while hiding user and proxy passwords",
+      "step": "Then kogen-redact-user-and-proxy-flags: Bash tool argument summaries contain exactly the following commands",
+      "files": {
+        "cli/internal/claudecode/arguments.go": {
+          "patch": "--- a/cli/internal/claudecode/arguments.go\n+++ b/cli/internal/claudecode/arguments.go\n@@ -120,7 +120,7 @@\n var (\n \treHeader     = regexp.MustCompile(`(?i)(?:^|\\s)(?:-H|--header)\\s+(?:\"[A-Za-z0-9_-]+:[^\"\\r\\n]*\"|'[A-Za-z0-9_-]+:[^'\\r\\n]*')`)\n \trePair       = regexp.MustCompile(`(?i)([\"']?[A-Za-z0-9_-]+[\"']?)(\\s*:\\s*)(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\[redacted\\][^\\s,;}\\]\"']*|[^\\s,;}\\]\"']+)`)\n-\treBasicAuth  = regexp.MustCompile(`(^|\\s)(?:(?:-u(?:=|\\s*)|-U(?:=|\\s*)|--user(?:=|\\s+)|--proxy-user(?:=|\\s*))(?:\"[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'[^'\\s:]+:[^']*'|[^\\s:'\";\\x60&|()<>]+:[^\\s'\";\\x60&|()<>]+)|\"(?:-[uU]|--user=|--proxy-user=?)[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'(?:-[uU]|--user=|--proxy-user=?)[^'\\s:]+:[^']*')`)\n+\treBasicAuth  = regexp.MustCompile(`(^|\\s)(?:(?:-u\\s+|-U(?:=|\\s*)|--user(?:=|\\s+)|--proxy-user(?:=|\\s*))(?:\"[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'[^'\\s:]+:[^']*'|[^\\s:'\";\\x60&|()<>]+:[^\\s'\";\\x60&|()<>]+)|\"(?:-U|--user=|--proxy-user=?)[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'(?:-U|--user=|--proxy-user=?)[^'\\s:]+:[^']*')`)\n \trePrivateKey = regexp.MustCompile(`(?s)-----BEGIN[A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END[A-Z0-9 ]*PRIVATE KEY-----|\\z)`)\n \treURLAuth    = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.\\-]*://[^\\s:/@]*:)[^\\s/@]+(@)`)\n \treAuthHeader = regexp.MustCompile(`(?i)(Authorization:\\s*[A-Za-z]+\\s+)[^\\s'\"]+`)\n"
+        }
+      }
+    },
+    {
+      "name": "Keep leaking equals-form user passwords",
+      "scenario": "Keep command text while hiding user and proxy passwords",
+      "step": "Then kogen-redact-user-and-proxy-flags: Bash tool argument summaries contain exactly the following commands",
+      "files": {
+        "cli/internal/claudecode/arguments.go": {
+          "patch": "--- a/cli/internal/claudecode/arguments.go\n+++ b/cli/internal/claudecode/arguments.go\n@@ -120,7 +120,7 @@\n var (\n \treHeader     = regexp.MustCompile(`(?i)(?:^|\\s)(?:-H|--header)\\s+(?:\"[A-Za-z0-9_-]+:[^\"\\r\\n]*\"|'[A-Za-z0-9_-]+:[^'\\r\\n]*')`)\n \trePair       = regexp.MustCompile(`(?i)([\"']?[A-Za-z0-9_-]+[\"']?)(\\s*:\\s*)(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\[redacted\\][^\\s,;}\\]\"']*|[^\\s,;}\\]\"']+)`)\n-\treBasicAuth  = regexp.MustCompile(`(^|\\s)(?:(?:-u(?:=|\\s*)|-U(?:=|\\s*)|--user(?:=|\\s+)|--proxy-user(?:=|\\s*))(?:\"[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'[^'\\s:]+:[^']*'|[^\\s:'\";\\x60&|()<>]+:[^\\s'\";\\x60&|()<>]+)|\"(?:-[uU]|--user=|--proxy-user=?)[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'(?:-[uU]|--user=|--proxy-user=?)[^'\\s:]+:[^']*')`)\n+\treBasicAuth  = regexp.MustCompile(`(^|\\s)(?:(?:-u(?:=|\\s*)|-U(?:=|\\s*)|--user\\s+|--proxy-user(?:=|\\s*))(?:\"[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'[^'\\s:]+:[^']*'|[^\\s:'\";\\x60&|()<>]+:[^\\s'\";\\x60&|()<>]+)|\"(?:-[uU]|--proxy-user=?)[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'(?:-[uU]|--proxy-user=?)[^'\\s:]+:[^']*')`)\n \trePrivateKey = regexp.MustCompile(`(?s)-----BEGIN[A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END[A-Z0-9 ]*PRIVATE KEY-----|\\z)`)\n \treURLAuth    = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.\\-]*://[^\\s:/@]*:)[^\\s/@]+(@)`)\n \treAuthHeader = regexp.MustCompile(`(?i)(Authorization:\\s*[A-Za-z]+\\s+)[^\\s'\"]+`)\n"
+        }
+      }
+    },
+    {
+      "name": "Ignore proxy credential flags",
+      "scenario": "Keep command text while hiding user and proxy passwords",
+      "step": "Then kogen-redact-user-and-proxy-flags: Bash tool argument summaries contain exactly the following commands",
+      "files": {
+        "cli/internal/claudecode/arguments.go": {
+          "patch": "--- a/cli/internal/claudecode/arguments.go\n+++ b/cli/internal/claudecode/arguments.go\n@@ -120,7 +120,7 @@\n var (\n \treHeader     = regexp.MustCompile(`(?i)(?:^|\\s)(?:-H|--header)\\s+(?:\"[A-Za-z0-9_-]+:[^\"\\r\\n]*\"|'[A-Za-z0-9_-]+:[^'\\r\\n]*')`)\n \trePair       = regexp.MustCompile(`(?i)([\"']?[A-Za-z0-9_-]+[\"']?)(\\s*:\\s*)(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\[redacted\\][^\\s,;}\\]\"']*|[^\\s,;}\\]\"']+)`)\n-\treBasicAuth  = regexp.MustCompile(`(^|\\s)(?:(?:-u(?:=|\\s*)|-U(?:=|\\s*)|--user(?:=|\\s+)|--proxy-user(?:=|\\s*))(?:\"[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'[^'\\s:]+:[^']*'|[^\\s:'\";\\x60&|()<>]+:[^\\s'\";\\x60&|()<>]+)|\"(?:-[uU]|--user=|--proxy-user=?)[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'(?:-[uU]|--user=|--proxy-user=?)[^'\\s:]+:[^']*')`)\n+\treBasicAuth  = regexp.MustCompile(`(^|\\s)(?:(?:-u(?:=|\\s*)|--user(?:=|\\s+))(?:\"[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'[^'\\s:]+:[^']*'|[^\\s:'\";\\x60&|()<>]+:[^\\s'\";\\x60&|()<>]+)|\"(?:-u|--user=)[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'(?:-u|--user=)[^'\\s:]+:[^']*')`)\n \trePrivateKey = regexp.MustCompile(`(?s)-----BEGIN[A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END[A-Z0-9 ]*PRIVATE KEY-----|\\z)`)\n \treURLAuth    = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.\\-]*://[^\\s:/@]*:)[^\\s/@]+(@)`)\n \treAuthHeader = regexp.MustCompile(`(?i)(Authorization:\\s*[A-Za-z]+\\s+)[^\\s'\"]+`)\n"
+        }
+      }
+    },
+    {
+      "name": "Stop redacting existing Authorization headers",
+      "scenario": "Keep command text while hiding user and proxy passwords",
+      "step": "Then kogen-redact-user-and-proxy-flags: Bash tool argument summaries contain exactly the following commands",
+      "files": {
+        "cli/internal/claudecode/arguments.go": {
+          "patch": "--- a/cli/internal/claudecode/arguments.go\n+++ b/cli/internal/claudecode/arguments.go\n@@ -156,7 +156,7 @@\n \t}\n \ts = rePrivateKey.ReplaceAllLiteralString(s, redactMark)\n \ts = reURLAuth.ReplaceAllString(s, \"${1}\"+redactMark+\"${2}\")\n-\ts = replaceMatches(reHeader, s, func(s string, m []int) string {\n+\ts = replaceMatches(regexp.MustCompile(`^a^`), s, func(s string, m []int) string {\n \t\tmatch := s[m[0]:m[1]]\n \t\tcolon := strings.IndexByte(match, ':')\n \t\tquote := strings.IndexAny(match, \"\\\"'\")\n@@ -172,7 +172,6 @@\n \t\treturn match[:start] + redactMark + match[len(match)-1:]\n \t})\n \ts = redactCookies(s)\n-\ts = reAuthHeader.ReplaceAllString(s, \"${1}\"+redactMark)\n \ts = replaceMatches(reBasicAuth, s, func(s string, m []int) string {\n \t\tmatch := s[m[0]:m[1]]\n \t\tcolon := strings.IndexByte(match, ':')\n"
+        }
+      }
+    },
+    {
+      "name": "Stop redacting separated short user credentials",
+      "scenario": "Keep command text while hiding user and proxy passwords",
+      "step": "Then kogen-redact-user-and-proxy-flags: Bash tool argument summaries contain exactly the following commands",
+      "files": {
+        "cli/internal/claudecode/arguments.go": {
+          "patch": "--- a/cli/internal/claudecode/arguments.go\n+++ b/cli/internal/claudecode/arguments.go\n@@ -120,7 +120,7 @@\n var (\n \treHeader     = regexp.MustCompile(`(?i)(?:^|\\s)(?:-H|--header)\\s+(?:\"[A-Za-z0-9_-]+:[^\"\\r\\n]*\"|'[A-Za-z0-9_-]+:[^'\\r\\n]*')`)\n \trePair       = regexp.MustCompile(`(?i)([\"']?[A-Za-z0-9_-]+[\"']?)(\\s*:\\s*)(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\[redacted\\][^\\s,;}\\]\"']*|[^\\s,;}\\]\"']+)`)\n-\treBasicAuth  = regexp.MustCompile(`(^|\\s)(?:(?:-u(?:=|\\s*)|-U(?:=|\\s*)|--user(?:=|\\s+)|--proxy-user(?:=|\\s*))(?:\"[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'[^'\\s:]+:[^']*'|[^\\s:'\";\\x60&|()<>]+:[^\\s'\";\\x60&|()<>]+)|\"(?:-[uU]|--user=|--proxy-user=?)[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'(?:-[uU]|--user=|--proxy-user=?)[^'\\s:]+:[^']*')`)\n+\treBasicAuth  = regexp.MustCompile(`(^|\\s)(?:(?:-u=?|-U(?:=|\\s*)|--user(?:=|\\s+)|--proxy-user(?:=|\\s*))(?:\"[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'[^'\\s:]+:[^']*'|[^\\s:'\";\\x60&|()<>]+:[^\\s'\";\\x60&|()<>]+)|\"(?:-[uU]|--user=|--proxy-user=?)[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'(?:-[uU]|--user=|--proxy-user=?)[^'\\s:]+:[^']*')`)\n \trePrivateKey = regexp.MustCompile(`(?s)-----BEGIN[A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END[A-Z0-9 ]*PRIVATE KEY-----|\\z)`)\n \treURLAuth    = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.\\-]*://[^\\s:/@]*:)[^\\s/@]+(@)`)\n \treAuthHeader = regexp.MustCompile(`(?i)(Authorization:\\s*[A-Za-z]+\\s+)[^\\s'\"]+`)\n"
+        }
+      }
+    },
+    {
+      "name": "Stop redacting existing URL passwords",
+      "scenario": "Keep command text while hiding user and proxy passwords",
+      "step": "Then kogen-redact-user-and-proxy-flags: Bash tool argument summaries contain exactly the following commands",
+      "files": {
+        "cli/internal/claudecode/arguments.go": {
+          "patch": "--- a/cli/internal/claudecode/arguments.go\n+++ b/cli/internal/claudecode/arguments.go\n@@ -155,7 +155,6 @@\n \t\ts = strings.ReplaceAll(s, v, redactMark)\n \t}\n \ts = rePrivateKey.ReplaceAllLiteralString(s, redactMark)\n-\ts = reURLAuth.ReplaceAllString(s, \"${1}\"+redactMark+\"${2}\")\n \ts = replaceMatches(reHeader, s, func(s string, m []int) string {\n \t\tmatch := s[m[0]:m[1]]\n \t\tcolon := strings.IndexByte(match, ':')\n"
+        }
+      }
+    },
+    {
+      "name": "Redact non-secret user agent option values",
+      "scenario": "Keep command text while hiding user and proxy passwords",
+      "step": "Then kogen-redact-user-and-proxy-flags: Bash tool argument summaries contain exactly the following commands",
+      "files": {
+        "cli/internal/claudecode/arguments.go": {
+          "patch": "--- a/cli/internal/claudecode/arguments.go\n+++ b/cli/internal/claudecode/arguments.go\n@@ -241,7 +241,7 @@\n \t\t\tcontinue\n \t\t}\n \t\tm := reAssignValue.FindStringIndex(s[i+1:])\n-\t\tif m == nil || !secretNamed(s[j:i], s[i+1:i+1+m[1]]) {\n+\t\tif m == nil || !(secretNamed(s[j:i], s[i+1:i+1+m[1]]) || s[j:i] == \"--user-agent\") {\n \t\t\tcontinue\n \t\t}\n \t\tb.WriteString(s[last : i+1])\n"
+        }
+      }
+    }
+  ]
+}
