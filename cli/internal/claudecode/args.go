@@ -1,54 +1,25 @@
 package claudecode
 
 import (
-	"strconv"
 	"strings"
-)
 
-// Constraints is the entire task framing Kogen gives Claude Code besides the task itself
-// (docs/executor-contract.md E8): it is round 1's prompt preface and, verbatim, the
-// --append-system-prompt text. It prescribes no workflow, tools or subagents and does not copy
-// Kogen's native builder prompt.
-const Constraints = "You are implementing one requested feature in this Git checkout, the current directory. " +
-	"Kogen will independently run the configured checks, an independent review and the single commit.\n" +
-	"Do not commit, push, switch branches, stash or rewrite Git state.\n" +
-	"Do not edit the protected paths named in the task: edits to them are refused, and any change to them is detected and stops the Build.\n" +
-	"If observed evidence demonstrates that current protected files contradict the approved behavior or contain a fixture defect, report a blocker in the blocker field of your structured final result, with their exact protected paths, a concrete reason and observed command/step/error evidence. " +
-	"Do not change production semantics solely to accommodate a demonstrated bad fixture. " +
-	"A valid report stops as BUILDER-REPORTED build_blocked with candidate/index/approval preserved; it is not independently proven and grants no protected edits, automatic refinement or approval. " +
-	"Plain blocked text does not stop the Build.\n" +
-	"Scheduled wakeups are unavailable; await commands and their completion within the current round.\n" +
-	"When you believe the work is complete, stop and summarize what you changed."
+	component "github.com/KogenAI/kogen-executor/executor/claudecode"
+)
 
 // wakeupTool is the Claude Code tool no role may use: a scheduled wakeup would continue
 // the work after the round's result, which the strict stream protocol refuses. Commands are awaited
 // within the round instead.
 const wakeupTool = "ScheduleWakeup"
 
-// ShapeConstraints and ReviewConstraints frame the other two roles the same way: the entire
-// framing besides the task itself, round 1's preface and the --append-system-prompt text.
-const ShapeConstraints = "You are shaping one requested feature in this Git checkout, the current directory: you inspect it and propose the Intent files.\n" +
-	"Kogen validates, checks and publishes your proposal; you cannot approve it, build it or commit it.\n" +
-	"This checkout is read-only for you. Do not edit, create or delete any file, do not touch the Git index, and do not commit, push, switch branches, stash or rewrite Git state, including the files you propose: submit them instead.\n" +
-	"Scheduled wakeups are unavailable; await commands and their completion within the current round.\n" +
-	"Finish with the structured submission the schema requires, as your final result."
-
-const ReviewConstraints = "You are the independent reviewer of one candidate in this Git checkout, the current directory. " +
-	"Kogen will independently run the configured checks and the single commit.\n" +
-	"You may repair concrete defects within the approved Intent. Do not commit, push, switch branches, stash or rewrite Git state.\n" +
-	"Do not edit the protected paths named in the task: edits to them are refused, and any change to them is detected and stops the Build.\n" +
-	"Scheduled wakeups are unavailable; await commands and their completion within the current round.\n" +
-	"Finish with the structured review verdict the schema requires, as your final result."
-
 // constraintsFor is the framing of a role.
 func constraintsFor(role string) string {
 	switch role {
 	case "shape":
-		return ShapeConstraints
+		return component.ShapeConstraints
 	case "review":
-		return ReviewConstraints
+		return component.ReviewConstraints
 	}
-	return Constraints
+	return component.Constraints
 }
 
 // feedbackPreface precedes Kogen's verification feedback in rounds after the first.
@@ -178,10 +149,9 @@ func roundArgs(sessionID string, n int, model, effort, settingsPath string) []st
 		"--settings", settingsPath, "--setting-sources", "",
 		"--strict-mcp-config", "--mcp-config", `{"mcpServers":{}}`,
 		"--no-chrome",
-		"--max-turns", strconv.Itoa(maxTurns),
 	)
 	if n == 1 {
-		args = append(args, "--append-system-prompt", Constraints)
+		args = append(args, "--append-system-prompt", component.Constraints)
 	}
 	return args
 }

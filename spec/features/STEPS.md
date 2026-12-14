@@ -329,6 +329,7 @@ One JavaScript regular expression per line.
 ^fake claude role "([^"]*)" invocation (\d+) received a prompt containing "([^"]*)"$
 ^fake claude role "([^"]*)" invocation (\d+) received a prompt not containing "([^"]*)"$
 ^fake claude role "([^"]*)" invocation (\d+) resumed the session of its invocation (\d+)$
+^fake claude role "([^"]*)" invocation (\d+) started a session of its own$
 ^the fake claude roles used (\d+) distinct sessions$
 ^the Build role of the run log has (\d+) executor rounds? with a claim containing "([^"]*)"$
 ^the run log shows an independent review executor round$

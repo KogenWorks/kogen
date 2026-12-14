@@ -136,6 +136,11 @@ Feature: Claude Code serves a complete independent lineup
     When the caller runs "kogen intent build is-even"
     Then the exit code is 1
     And stdout contains "candidate/review_invalid"
+    # Invocation 1 served the missing-verdict build. The malformed build starts at 2.
+    And fake claude role "review" invocation 2 started a session of its own
+    And fake claude role "review" invocation 3 resumed the session of its invocation 2
+    And fake claude role "review" invocation 4 started a session of its own
+    And fake claude role "review" invocation 5 resumed the session of its invocation 4
     And HEAD is unchanged
     And the fake ChatGPT server received 0 requests
 
