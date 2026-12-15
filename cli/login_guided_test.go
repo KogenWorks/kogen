@@ -148,6 +148,27 @@ func TestWithBuildRoleKeepsTheOtherRoles(t *testing.T) {
 	}
 }
 
+func TestWithBuildRoleBOM(t *testing.T) {
+	shape := "models:\n  shape:\n    provider: chatgpt\n    model: gpt-6.1-sol\n    effort: low\n"
+	oldBuild := "  build:\n    provider: chatgpt\n    model: gpt-6.1-terra\n    effort: high\n"
+	review := "  review:\n    provider: chatgpt\n    model: gpt-6.1-terra\n    effort: medium\n"
+	build := "  build:\n    provider: openai-compatible\n    model: qwen4-max\n    effort: high\n    base_url: https://token-plan.maas.qwencloudapi.com/compatible-mode/v1\n"
+	for _, tc := range []struct{ name, input, want string }{
+		{"replace", "\uFEFF" + shape + oldBuild + review, shape + build + review},
+		{"insert", "\uFEFF" + shape + review, shape + review + build},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := withBuildRole(tc.input, tokenURL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.want {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestLoginWithoutProviderIsRefusedOffATerminal(t *testing.T) {
 	old := interactiveLogin
 	t.Cleanup(func() { interactiveLogin = old })

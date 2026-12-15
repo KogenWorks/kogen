@@ -219,6 +219,7 @@ func readSecretLine(s *sys.Session, in provider.Input, lines *bufio.Reader) (str
 // withBuildRole returns the lineup file text with its build role set to the QwenCloud role at
 // baseURL; every other line, the shape and review roles included, stays as it is.
 func withBuildRole(text, baseURL string) (string, error) {
+	text = strings.TrimPrefix(text, "\uFEFF")
 	lines := strings.Split(text, "\n")
 	if text == "" {
 		lines = nil
