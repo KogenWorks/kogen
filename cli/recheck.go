@@ -2,9 +2,11 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -63,11 +65,18 @@ func recheck(ctx context.Context, s *sys.Session, root, slug, gate string) (int,
 	}
 	defer f.Close()
 	var current, selected []recheckEvent
-	scan := bufio.NewScanner(f)
-	scan.Buffer(make([]byte, 4096), 16*1024*1024)
-	for scan.Scan() {
+	reader := bufio.NewReader(f)
+	for {
+		line, readErr := reader.ReadBytes('\n')
+		if readErr != nil && readErr != io.EOF {
+			return fail("recheck_unavailable", "incomplete retained custody", 3)
+		}
+		if len(line) == 0 && readErr == io.EOF {
+			break
+		}
+		line = bytes.Trim(line, " \t\r\n")
 		var e recheckEvent
-		if json.Unmarshal(scan.Bytes(), &e) != nil {
+		if len(line) == 0 || line[0] != '{' || json.Unmarshal(line, &e) != nil {
 			return fail("recheck_unavailable", "unreadable retained custody", 3)
 		}
 		current = append(current, e)
@@ -75,8 +84,11 @@ func recheck(ctx context.Context, s *sys.Session, root, slug, gate string) (int,
 			selected = current
 			current = nil
 		}
+		if readErr == io.EOF {
+			break
+		}
 	}
-	if scan.Err() != nil || len(current) > 0 || len(selected) == 0 {
+	if len(current) > 0 || len(selected) == 0 {
 		return fail("recheck_unavailable", "incomplete retained custody", 3)
 	}
 	var static *recheckEvent

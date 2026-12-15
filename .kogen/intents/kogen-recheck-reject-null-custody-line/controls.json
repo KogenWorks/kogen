@@ -1,0 +1,61 @@
+{
+  "correct": {
+    "files": {
+      "cli/recheck.go": {
+        "patch": "--- a/cli/recheck.go\n+++ b/cli/recheck.go\n@@ -5,6 +5,7 @@\n \t\"context\"\n \t\"encoding/json\"\n \t\"fmt\"\n+\t\"io\"\n \t\"os\"\n \t\"path/filepath\"\n \t\"strings\"\n@@ -63,20 +64,26 @@\n \t}\n \tdefer f.Close()\n \tvar current, selected []recheckEvent\n-\tscan := bufio.NewScanner(f)\n-\tscan.Buffer(make([]byte, 4096), 16*1024*1024)\n-\tfor scan.Scan() {\n-\t\tvar e recheckEvent\n-\t\tif json.Unmarshal(scan.Bytes(), &e) != nil {\n+\treader := bufio.NewReader(f)\n+\tfor {\n+\t\tline, err := reader.ReadBytes('\\n')\n+\t\tif err != nil && err != io.EOF {\n+\t\t\treturn fail(\"recheck_unavailable\", \"incomplete retained custody\", 3)\n+\t\t}\n+\t\tif len(line) == 0 {\n+\t\t\tbreak\n+\t\t}\n+\t\tvar e *recheckEvent\n+\t\tif json.Unmarshal(line, &e) != nil || e == nil {\n \t\t\treturn fail(\"recheck_unavailable\", \"unreadable retained custody\", 3)\n \t\t}\n-\t\tcurrent = append(current, e)\n+\t\tcurrent = append(current, *e)\n \t\tif e.Event == \"session_end\" {\n \t\t\tselected = current\n \t\t\tcurrent = nil\n \t\t}\n \t}\n-\tif scan.Err() != nil || len(current) > 0 || len(selected) == 0 {\n+\tif len(current) > 0 || len(selected) == 0 {\n \t\treturn fail(\"recheck_unavailable\", \"incomplete retained custody\", 3)\n \t}\n \tvar static *recheckEvent\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "Decode JSON null as an empty event",
+      "scenario": "Reject null before the retained session events",
+      "step": "Then kogen-recheck-reject-null-custody-line: recheck exits 3 with intent/recheck_unavailable and detail \"unreadable retained custody\"",
+      "files": {
+        "cli/recheck.go": {
+          "patch": "--- a/cli/recheck.go\n+++ b/cli/recheck.go\n@@ -73,11 +73,11 @@\n \t\tif len(line) == 0 {\n \t\t\tbreak\n \t\t}\n-\t\tvar e *recheckEvent\n-\t\tif json.Unmarshal(line, &e) != nil || e == nil {\n+\t\tvar e recheckEvent\n+\t\tif json.Unmarshal(line, &e) != nil {\n \t\t\treturn fail(\"recheck_unavailable\", \"unreadable retained custody\", 3)\n \t\t}\n-\t\tcurrent = append(current, *e)\n+\t\tcurrent = append(current, e)\n \t\tif e.Event == \"session_end\" {\n \t\t\tselected = current\n \t\t\tcurrent = nil\n"
+        }
+      }
+    },
+    {
+      "name": "Skip empty lines instead of rejecting them",
+      "scenario": "Reject a blank line between the retained session events",
+      "step": "Then kogen-recheck-reject-null-custody-line: recheck exits 3 with intent/recheck_unavailable and detail \"unreadable retained custody\"",
+      "files": {
+        "cli/recheck.go": {
+          "patch": "--- a/cli/recheck.go\n+++ b/cli/recheck.go\n@@ -73,6 +73,9 @@\n \t\tif len(line) == 0 {\n \t\t\tbreak\n \t\t}\n+\t\tif len(line) == 1 && line[0] == '\\n' {\n+\t\t\tcontinue\n+\t\t}\n \t\tvar e *recheckEvent\n \t\tif json.Unmarshal(line, &e) != nil || e == nil {\n \t\t\treturn fail(\"recheck_unavailable\", \"unreadable retained custody\", 3)\n"
+        }
+      }
+    },
+    {
+      "name": "Reject padded JSON objects",
+      "scenario": "Retain the diagnostic for object-only custody",
+      "step": "Then kogen-recheck-reject-null-custody-line: recheck exits 3 with intent/recheck_unavailable and detail \"contract_review is unavailable for model-free recheck; retained findings are not a new verdict\"",
+      "files": {
+        "cli/recheck.go": {
+          "patch": "--- a/cli/recheck.go\n+++ b/cli/recheck.go\n@@ -74,7 +74,7 @@\n \t\t\tbreak\n \t\t}\n \t\tvar e *recheckEvent\n-\t\tif json.Unmarshal(line, &e) != nil || e == nil {\n+\t\tif json.Unmarshal(line, &e) != nil || e == nil || line[0] != '{' {\n \t\t\treturn fail(\"recheck_unavailable\", \"unreadable retained custody\", 3)\n \t\t}\n \t\tcurrent = append(current, *e)\n"
+        }
+      }
+    },
+    {
+      "name": "Require an event name on every JSON object",
+      "scenario": "Retain the diagnostic for object-only custody",
+      "step": "Then kogen-recheck-reject-null-custody-line: recheck exits 3 with intent/recheck_unavailable and detail \"contract_review is unavailable for model-free recheck; retained findings are not a new verdict\"",
+      "files": {
+        "cli/recheck.go": {
+          "patch": "--- a/cli/recheck.go\n+++ b/cli/recheck.go\n@@ -74,7 +74,7 @@\n \t\t\tbreak\n \t\t}\n \t\tvar e *recheckEvent\n-\t\tif json.Unmarshal(line, &e) != nil || e == nil {\n+\t\tif json.Unmarshal(line, &e) != nil || e == nil || e.Event == \"\" {\n \t\t\treturn fail(\"recheck_unavailable\", \"unreadable retained custody\", 3)\n \t\t}\n \t\tcurrent = append(current, *e)\n"
+        }
+      }
+    },
+    {
+      "name": "Retain the scanner token ceiling",
+      "scenario": "Reject a null line larger than the former scanner capacity",
+      "step": "Then kogen-recheck-reject-null-custody-line: recheck exits 3 with intent/recheck_unavailable and detail \"unreadable retained custody\"",
+      "files": {
+        "cli/recheck.go": {
+          "patch": "--- a/cli/recheck.go\n+++ b/cli/recheck.go\n@@ -5,7 +5,6 @@\n \t\"context\"\n \t\"encoding/json\"\n \t\"fmt\"\n-\t\"io\"\n \t\"os\"\n \t\"path/filepath\"\n \t\"strings\"\n@@ -64,17 +63,11 @@\n \t}\n \tdefer f.Close()\n \tvar current, selected []recheckEvent\n-\treader := bufio.NewReader(f)\n-\tfor {\n-\t\tline, err := reader.ReadBytes('\\n')\n-\t\tif err != nil && err != io.EOF {\n-\t\t\treturn fail(\"recheck_unavailable\", \"incomplete retained custody\", 3)\n-\t\t}\n-\t\tif len(line) == 0 {\n-\t\t\tbreak\n-\t\t}\n+\tscan := bufio.NewScanner(f)\n+\tscan.Buffer(make([]byte, 4096), 16*1024*1024)\n+\tfor scan.Scan() {\n \t\tvar e *recheckEvent\n-\t\tif json.Unmarshal(line, &e) != nil || e == nil {\n+\t\tif json.Unmarshal(scan.Bytes(), &e) != nil || e == nil {\n \t\t\treturn fail(\"recheck_unavailable\", \"unreadable retained custody\", 3)\n \t\t}\n \t\tcurrent = append(current, *e)\n@@ -83,7 +76,7 @@\n \t\t\tcurrent = nil\n \t\t}\n \t}\n-\tif len(current) > 0 || len(selected) == 0 {\n+\tif scan.Err() != nil || len(current) > 0 || len(selected) == 0 {\n \t\treturn fail(\"recheck_unavailable\", \"incomplete retained custody\", 3)\n \t}\n \tvar static *recheckEvent\n"
+        }
+      }
+    }
+  ]
+}
