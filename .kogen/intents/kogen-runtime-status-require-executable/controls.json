@@ -1,0 +1,61 @@
+{
+  "correct": {
+    "files": {
+      "cli/native.go": {
+        "patch": "--- a/cli/native.go\n+++ b/cli/native.go\n@@ -84,7 +84,7 @@\n // version, otherwise the pin) without running it.\n func runtimeStatus(home string) string {\n \tversion, path := claudecode.Active(home)\n-\tif st, err := os.Stat(path); err == nil && st.Mode().IsRegular() {\n+\tif st, err := os.Stat(path); err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o111 != 0 {\n \t\treturn \"claude-code runtime: Claude Code \" + version + \" installed (\" + path + \")\"\n \t}\n \treturn \"claude-code runtime: Claude Code \" + version + \" not installed\"\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "Accept a regular file without execute bits",
+      "scenario": "A 0644 runtime is not installed",
+      "step": "Then kogen-runtime-status-require-executable: the runtime status line is \"claude-code runtime: Claude Code 2.1.318 not installed\"",
+      "files": {
+        "cli/native.go": {
+          "patch": "--- a/cli/native.go\n+++ b/cli/native.go\n@@ -84,7 +84,7 @@\n // version, otherwise the pin) without running it.\n func runtimeStatus(home string) string {\n \tversion, path := claudecode.Active(home)\n-\tif st, err := os.Stat(path); err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o111 != 0 {\n+\tif st, err := os.Stat(path); err == nil && st.Mode().IsRegular() {\n \t\treturn \"claude-code runtime: Claude Code \" + version + \" installed (\" + path + \")\"\n \t}\n \treturn \"claude-code runtime: Claude Code \" + version + \" not installed\"\n"
+        }
+      }
+    },
+    {
+      "name": "Require the other-user execute bit",
+      "scenario": "A 0700 runtime is installed",
+      "step": "Then kogen-runtime-status-require-executable: the runtime status line is \"claude-code runtime: Claude Code 2.1.318 installed (<path>)\"",
+      "files": {
+        "cli/native.go": {
+          "patch": "--- a/cli/native.go\n+++ b/cli/native.go\n@@ -84,7 +84,7 @@\n // version, otherwise the pin) without running it.\n func runtimeStatus(home string) string {\n \tversion, path := claudecode.Active(home)\n-\tif st, err := os.Stat(path); err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o111 != 0 {\n+\tif st, err := os.Stat(path); err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o001 != 0 {\n \t\treturn \"claude-code runtime: Claude Code \" + version + \" installed (\" + path + \")\"\n \t}\n \treturn \"claude-code runtime: Claude Code \" + version + \" not installed\"\n"
+        }
+      }
+    },
+    {
+      "name": "Reject executable runtimes with group or other permissions",
+      "scenario": "A 0755 runtime is installed",
+      "step": "Then kogen-runtime-status-require-executable: the runtime status line is \"claude-code runtime: Claude Code 2.1.318 installed (<path>)\"",
+      "files": {
+        "cli/native.go": {
+          "patch": "--- a/cli/native.go\n+++ b/cli/native.go\n@@ -84,7 +84,7 @@\n // version, otherwise the pin) without running it.\n func runtimeStatus(home string) string {\n \tversion, path := claudecode.Active(home)\n-\tif st, err := os.Stat(path); err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o111 != 0 {\n+\tif st, err := os.Stat(path); err == nil && st.Mode().IsRegular() && st.Mode().Perm() == 0o700 {\n \t\treturn \"claude-code runtime: Claude Code \" + version + \" installed (\" + path + \")\"\n \t}\n \treturn \"claude-code runtime: Claude Code \" + version + \" not installed\"\n"
+        }
+      }
+    },
+    {
+      "name": "Report a missing runtime as installed",
+      "scenario": "A missing runtime is not installed",
+      "step": "Then kogen-runtime-status-require-executable: the runtime status line is \"claude-code runtime: Claude Code 2.1.318 not installed\"",
+      "files": {
+        "cli/native.go": {
+          "patch": "--- a/cli/native.go\n+++ b/cli/native.go\n@@ -84,7 +84,7 @@\n // version, otherwise the pin) without running it.\n func runtimeStatus(home string) string {\n \tversion, path := claudecode.Active(home)\n-\tif st, err := os.Stat(path); err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o111 != 0 {\n+\tif st, err := os.Stat(path); errors.Is(err, os.ErrNotExist) || err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o111 != 0 {\n \t\treturn \"claude-code runtime: Claude Code \" + version + \" installed (\" + path + \")\"\n \t}\n \treturn \"claude-code runtime: Claude Code \" + version + \" not installed\"\n"
+        }
+      }
+    },
+    {
+      "name": "Accept an executable directory",
+      "scenario": "A directory is not an installed runtime",
+      "step": "Then kogen-runtime-status-require-executable: the runtime status line is \"claude-code runtime: Claude Code 2.1.318 not installed\"",
+      "files": {
+        "cli/native.go": {
+          "patch": "--- a/cli/native.go\n+++ b/cli/native.go\n@@ -84,7 +84,7 @@\n // version, otherwise the pin) without running it.\n func runtimeStatus(home string) string {\n \tversion, path := claudecode.Active(home)\n-\tif st, err := os.Stat(path); err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o111 != 0 {\n+\tif st, err := os.Stat(path); err == nil && st.Mode().Perm()&0o111 != 0 {\n \t\treturn \"claude-code runtime: Claude Code \" + version + \" installed (\" + path + \")\"\n \t}\n \treturn \"claude-code runtime: Claude Code \" + version + \" not installed\"\n"
+        }
+      }
+    }
+  ]
+}

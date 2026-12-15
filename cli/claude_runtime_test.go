@@ -92,6 +92,18 @@ func TestProviderListRuntimeLine(t *testing.T) {
 			t.Fatalf("%q", lines)
 		}
 	})
+	t.Run("a non-executable runtime is not installed", func(t *testing.T) {
+		home := t.TempDir()
+		path := installRuntimeFile(t, home)
+		if err := os.Chmod(path, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		lines := list(home)
+		want := "claude-code runtime: Claude Code 2.1.318 not installed"
+		if i := runtimeLine(lines); i < 0 || lines[i] != want {
+			t.Fatalf("got %q, want %q", lines, want)
+		}
+	})
 	t.Run("a directory in place of the executable is not installed", func(t *testing.T) {
 		home := t.TempDir()
 		if err := os.MkdirAll(claudecode.RuntimePath(home), 0o700); err != nil {

@@ -84,7 +84,7 @@ func runNative(inv *invocation, root string) (code int, ok bool) {
 // version, otherwise the pin) without running it.
 func runtimeStatus(home string) string {
 	version, path := claudecode.Active(home)
-	if st, err := os.Stat(path); err == nil && st.Mode().IsRegular() {
+	if st, err := os.Stat(path); err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o111 != 0 {
 		return "claude-code runtime: Claude Code " + version + " installed (" + path + ")"
 	}
 	return "claude-code runtime: Claude Code " + version + " not installed"
