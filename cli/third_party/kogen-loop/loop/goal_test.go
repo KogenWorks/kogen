@@ -3,6 +3,7 @@ package loop
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -120,7 +121,6 @@ func TestGoalProgress(t *testing.T) {
 		reached bool
 	}{
 		{"reading", []string{"read", "read", "read", "read", "read", "write"}, "aaaaab", true},
-		{"edits separated by reads", []string{"read", "write", "write", "read", "read", "write", "write"}, "abcccde", false},
 		{"no action", []string{"read", "text", "text", "text", "text"}, "aaaaa", false},
 		{"unsolicited exits", []string{"stuck", "finish", "read", "write"}, "aaab", true},
 	} {
@@ -168,7 +168,7 @@ func TestGoalRecoveryBoundaries(t *testing.T) {
 		conversations int
 	}{
 		{"ordered failures restart inactivity", []string{"text", "text", "text", "text", "text", "text", "text"}, []string{"a", "a", "a", "a", "a", "a", "a"}, [][]string{{"A", "B"}, {"A", "B"}, {"B", "A"}, {"B", "A"}, {"B", "A"}, {"B", "A"}, {"B", "A"}}, 2},
-		{"edit conversation does not restore recovery", []string{"text", "text", "text", "text", "text", "text", "text"}, []string{"a", "a", "a", "b", "c", "c", "c"}, [][]string{{"A"}, {"A"}, {"A"}, {"A"}, {"A"}, {"A"}, {"A"}}, 3},
+		{"edit conversation does not restore recovery", []string{"text", "text", "text", "text", "text", "text", "text", "text"}, []string{"a", "a", "a", "b", "a", "b", "a", "b"}, [][]string{{"A"}, {"A"}, {"A"}, {"A"}, {"A"}, {"A"}, {"A"}, {"A"}}, 3},
 		{"exit claims do not act", []string{"text", "finish", "stuck", "finish", "stuck"}, []string{"a", "a", "a", "a", "a"}, [][]string{{"A"}, {"A"}, {"A"}, {"A"}, {"A"}}, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -194,5 +194,43 @@ func TestGoalRecoveryBoundaries(t *testing.T) {
 				t.Fatalf("result %+v, error %v", result, err)
 			}
 		})
+	}
+}
+
+func TestGoalNewStatesNeverStall(t *testing.T) {
+	for _, turn := range []string{"write_file", "shell"} {
+		t.Run(turn, func(t *testing.T) {
+			const turns = 10
+			rq := &scriptRequester{}
+			for range turns {
+				rq.script = append(rq.script, call(turn))
+			}
+			n := 0
+			g := GoalLoop{Requester: rq, Goal: func(context.Context) ([]string, error) {
+				n++
+				if n == turns {
+					return nil, nil
+				}
+				return []string{"open"}, nil
+			}, Tree: func(context.Context) (string, error) { return fmt.Sprint("tree", n), nil }, Diff: func(context.Context) (string, error) { return "", nil }}
+			got, err := g.Run(context.Background(), nil)
+			if err != nil || got.Outcome != GoalReached || got.Turns != turns || got.Conversations != 1 {
+				t.Fatalf("%+v err=%v", got, err)
+			}
+		})
+	}
+}
+
+func TestGoalOscillationStalls(t *testing.T) {
+	rq := &scriptRequester{}
+	trees := "ababab"
+	for range trees {
+		rq.script = append(rq.script, call("write_file"))
+	}
+	n := 0
+	g := GoalLoop{Requester: rq, Goal: func(context.Context) ([]string, error) { n++; return []string{"open"}, nil }, Tree: func(context.Context) (string, error) { return string(trees[n-1]), nil }, Diff: func(context.Context) (string, error) { return "", nil }}
+	got, err := g.Run(context.Background(), nil)
+	if err != nil || got.Outcome != GoalUnchanged || got.Turns != 6 || got.Conversations != 2 {
+		t.Fatalf("%+v err=%v", got, err)
 	}
 }

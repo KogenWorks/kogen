@@ -56,11 +56,12 @@ func (e *env) noProgress(t *testing.T, flag string) string {
 	f := e.prov
 	f.then(
 		f.calls("write_file", map[string]any{"path": "app.txt", "content": "started\n"},
-			"shell", map[string]any{"command": "touch '" + flag + "'"},
-			"finish", map[string]any{"summary": "first round"}),
+			"shell", map[string]any{"command": "touch '" + flag + "'"}),
 		says("The pass remains red; I made no correction."),
 		says("Still nothing to add."),
-		says("Nothing more."))
+		says("Nothing more."),
+		says("No change from me."),
+		says("Nothing further."))
 	a := e.build()
 	if a.exit != 1 {
 		t.Fatalf("exit %d, err %v\n%s", a.exit, a.err, a.shown())

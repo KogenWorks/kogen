@@ -112,7 +112,10 @@ func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree
 	stop := errors.New("goal conversation complete")
 	var action bool
 	var writes []string
-	seenWrites := map[string]bool{}
+	seen := map[string]bool{}
+	if baseline {
+		seen[tree+"\x00"+strings.Join(previous, "\x00")] = true
+	}
 	rq := &goalRequester{requester: g.Requester, turns: &result.Turns}
 	check := func(ctx context.Context, in []any) error {
 		result.Input = in
@@ -129,24 +132,15 @@ func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree
 			return err
 		}
 		edited := baseline && tree != currentTree
-		sameState := baseline && !edited && slices.Equal(previous, unmet)
-		if !sameState {
-			clear(seenWrites)
-		}
-		repeated := false
-		if !edited {
-			for _, args := range writes {
-				if sameState && seenWrites[args] {
-					repeated = true
-				}
-				seenWrites[args] = true
-			}
-		}
+		key := currentTree + "\x00" + strings.Join(unmet, "\x00")
+		known := seen[key]
+		seen[key] = true
+		nothingNew := known && (edited || len(writes) > 0)
 		writes = nil
 		progress := !baseline || len(unmet) < best
 		if progress {
 			best, stalled = len(unmet), 0
-		} else if edited || repeated {
+		} else if nothingNew {
 			stalled++
 		}
 		tree, baseline = currentTree, true
@@ -172,7 +166,7 @@ func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree
 			return stop
 		}
 		idle = inactive
-		if (edited || repeated) && (stalled == 2 || stalled == 3 && g.Stronger != nil && !strongerUsed) {
+		if nothingNew && (stalled == 2 || stalled == 3 && g.Stronger != nil && !strongerUsed) {
 			if stalled == 3 {
 				rd.Role = *g.Stronger
 				strongerUsed = true

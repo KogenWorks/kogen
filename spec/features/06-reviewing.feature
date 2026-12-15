@@ -37,7 +37,7 @@ Feature: Reviewing
     And the review request retains bounded complete pinned source evidence
     And the review request does not contain the builder's conversation, tool calls or tool results
     And no builder request was sent after review began
-    And the Build records 1 review stage and 1 verification pass
+    And the Build records 1 review stage and 3 verification passes
     And HEAD has 1 new commit
 
   @REV-2 @REV-4

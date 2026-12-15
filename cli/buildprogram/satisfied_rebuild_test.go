@@ -55,7 +55,7 @@ func satisfiedRebuild(t *testing.T, staged bool) {
 	stagedIndex := e.gitOut("ls-files", "--stage")
 	e.credentials()
 	f := e.prov
-	f.then(f.calls("finish", map[string]any{"summary": "already implemented"}), submit(f, "approve"))
+	f.then(prose("Already implemented."), submit(f, "approve"))
 	code, out = e.cli(bin, "intent", "build", testSlug)
 	if code != 0 {
 		t.Fatalf("build exit %d: %s", code, out)

@@ -488,7 +488,8 @@ class FakeServers {
     if (name === 'build-local-windows' && ['build', 'review'].includes(record.kind) && ordinal <= (record.kind === "review" ? 14 : 5)) {
       // Each response stays under the loop's 131072-byte visible-output bound, counting the argument JSON.
       return { items: [message(`UNFINISHED: ${record.kind} preserve current candidate and exact checks`),
-        functionCall('write_file', { path: '.kogen/local/window-fixture', content: 'x'.repeat(130000) }, `window_${record.kind}_${ordinal}`)] };
+        functionCall('write_file', { path: '.kogen/local/window-fixture', content: 'x'.repeat(130000) }, `window_${record.kind}_${ordinal}`),
+        ...(record.kind === 'build' ? [functionCall('write_file', { path: 'calc.py', content: `# working draft ${ordinal}\n` }, `window_draft_${ordinal}`)] : [])] };
     }
 
     if (record.kind === 'init') return this.initResponse(name, ordinal);
@@ -713,8 +714,8 @@ class FakeServers {
       const list = correct.map(file => file.path === 'calc.py' ? { ...file, content: '# unformatted\n' + file.content } : file);
       return calls(list);
     }
-    if (name === 'build-wrong-then-repair' && !/Verification pass \d+ is not green\./.test(record.text)) return calls(wrong);
-    if (name === 'build-wrong-forever') return calls(wrong);
+    if (name === 'build-wrong-then-repair' && !record.text.includes('Goal not reached. Unmet items:')) return calls(wrong);
+    if (name === 'build-wrong-forever') return calls(wrong.map(file => file.path === 'calc.py' ? { ...file, content: `${file.content}# attempt ${ordinal}\n` } : file));
     return calls(correct);
   }
 

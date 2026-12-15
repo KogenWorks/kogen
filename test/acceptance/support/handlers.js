@@ -330,6 +330,34 @@ function configureSigning(world, missing) {
 }
 
 // Ends on the awaited request or on the kogen process ending, never on a wall-clock limit.
+const GOAL_FEEDBACK = 'Goal not reached. Unmet items:';
+
+function goalFeedbackRequests(world) {
+  const builds = world.server.requests.filter(request => request.kind === 'build');
+  return builds.slice(1)
+    .map((request, index) => ({ request, added: inputItemsAddedAfter(builds[index], request) }))
+    .filter(candidate => flatten(candidate.added).some(text => text.split(/\r?\n/).some(line => line.trim().startsWith(GOAL_FEEDBACK))));
+}
+
+async function waitForGoalFeedback(world, n) {
+  const find = () => (goalFeedbackRequests(world).length >= n ? goalFeedbackRequests(world)[n - 1] : undefined);
+  const missing = detail => assert.fail(`the fake ChatGPT server did not send goal feedback ${n} ${detail}`);
+  let found = find();
+  if (found) return found;
+  const record = world.currentProcess;
+  if (!record) missing('and no kogen command is running');
+  let ended = false;
+  record.done.then(() => { ended = true; });
+  while (!ended) {
+    await Promise.race([record.done, new Promise(resolve => setTimeout(resolve, 25))]);
+    found = find();
+    if (found) return found;
+  }
+  found = find();
+  if (found) return found;
+  return missing(`before the kogen command ended (exit code ${record.code})`);
+}
+
 async function waitForServerRequest(world, text) {
   const find = () => world.server.requests.find(request => request.text.includes(text));
   const missing = detail => assert.fail(`the fake ChatGPT server did not receive the request "${text}" ${detail}`);
@@ -648,13 +676,10 @@ function afterRequestAssertions(world, label, args) {
   if (label.includes('after verification pass ')) {
     const pass = Number(args[0]);
     const wanted = args[1];
-    const builds = world.server.requests.filter(request => request.kind === 'build');
-    const marker = `Verification pass ${pass} is not green.`;
-    const candidates = builds.slice(1).map((request, index) => ({ request, added: inputItemsAddedAfter(builds[index], request) }));
-    const request = candidates.find(candidate => flatten(candidate.added).some(text => text.split(/\r?\n/).some(line => line.trim().startsWith(marker))));
-    assert.ok(request, `no new builder input contained the exact feedback marker ${marker}`);
+    const request = goalFeedbackRequests(world)[pass - 1];
+    assert.ok(request, `no new builder input contained goal feedback ${pass}`);
     const newText = flatten(request.added);
-    assert.ok(newText.some(text => text.includes(wanted)), `builder input added after pass ${pass} did not contain ${JSON.stringify(wanted)}; feedback item: ${JSON.stringify(newText.find(text => text.includes(marker)) || '')}`);
+    assert.ok(newText.some(text => text.includes(wanted)), `builder input added after pass ${pass} did not contain ${JSON.stringify(wanted)}; feedback item: ${JSON.stringify(newText.find(text => text.includes(GOAL_FEEDBACK)) || '')}`);
     return;
   }
   assert.fail(`request feedback assertion is not implemented: ${label}`);
@@ -1692,7 +1717,7 @@ async function dispatchAssertions(world, label, args, attachment) {
   }
   if (label.startsWith('the fake ChatGPT server has sent the feedback of verification pass ')) {
     const n = Number(args[0]);
-    await waitForServerRequest(world, `Verification pass ${n} is not green.`);
+    await waitForGoalFeedback(world, n);
     return;
   }
 

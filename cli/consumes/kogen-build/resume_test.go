@@ -30,7 +30,7 @@ func TestResumeContinuesAStoppedBuildAndLandsWithExitZero(t *testing.T) {
 	equal(t, "HEAD", e.head(), start)
 	before := len(e.prov.requests())
 
-	e.prov.replace(e.prov.calls("finish", map[string]any{"summary": "done"}), e.prov.submitReview("approve"))
+	e.prov.replace(says("Done."), e.prov.submitReview("approve"))
 	r := e.resume(id)
 	if r.exit != 0 || r.err != nil {
 		t.Fatalf("exit %d err %v\n%s", r.exit, r.err, r.out)

@@ -31,7 +31,7 @@ func strandRepaired() string { return strandFile() + "reviewer edit\n" }
 
 // strandBuilder is the builder's one response: a candidate whose pinned source needs many parts.
 func strandBuilder(f *fakeProvider) handler {
-	return f.calls("write_file", map[string]any{"path": "app.txt", "content": strandFile()}, "finish", map[string]any{"summary": "done"})
+	return f.calls("write_file", map[string]any{"path": "app.txt", "content": strandFile()})
 }
 
 // strandParts reads the pinned part files <runs dir>/review-source/<review>-<tree>/<n>.json that

@@ -15,7 +15,7 @@ import (
 // landScript writes the candidate and finishes; the independent review then approves.
 func (e *env) landScript() {
 	f := e.prov
-	f.then(f.calls("write_file", map[string]any{"path": "app.txt", "content": "candidate\n"}, "finish", map[string]any{"summary": "done"}))
+	f.then(f.calls("write_file", map[string]any{"path": "app.txt", "content": "candidate\n"}))
 	f.then(f.submitReview("approve"))
 }
 

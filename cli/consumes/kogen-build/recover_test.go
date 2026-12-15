@@ -27,8 +27,7 @@ func (e *env) blocked(t *testing.T, flag string) string {
 	f := e.prov
 	f.then(
 		f.calls("write_file", map[string]any{"path": "app.txt", "content": "candidate\n"},
-			"shell", map[string]any{"command": "touch '" + flag + "'"},
-			"finish", map[string]any{"summary": "done"}),
+			"shell", map[string]any{"command": "touch '" + flag + "'"}),
 		f.calls("report_blocker", map[string]any{
 			"paths":    []any{".kogen/intents/fixture/acceptance.feature"},
 			"reason":   "The fixture requires the same value to equal A and B.",
