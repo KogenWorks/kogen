@@ -86,14 +86,10 @@ func New(opts Options) executor.Executor {
 }
 
 type adapter struct {
-	opts               Options
-	goos, goarch       string
-	killGrace          time.Duration
-	streamCap          int64
-	downloadIdle       time.Duration
-	downloadHeader     time.Duration
-	downloadRetryDelay time.Duration
-	sync               func(*os.File) error
+	opts         Options
+	goos, goarch string
+	killGrace    time.Duration
+	streamCap    int64
 
 	versionMu     sync.Mutex
 	versionKnown  bool

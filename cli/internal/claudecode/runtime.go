@@ -39,19 +39,8 @@ const downloadHeaderTimeout = 30 * time.Second
 const downloadAttempts = 3
 const downloadRetryDelay = 100 * time.Millisecond
 
-func (a *adapter) setDownloadRetryDelayForTest(d time.Duration) { a.downloadRetryDelay = d }
-
-func (a *adapter) setDownloadIdleTimeoutForTest(d time.Duration) { a.downloadIdle = d }
-
-func (a *adapter) setDownloadHeaderTimeoutForTest(d time.Duration) { a.downloadHeader = d }
-
-func (a *adapter) setSyncForTest(sync func(*os.File) error) { a.sync = sync }
-
 // syncFile flushes f to stable storage.
 func (a *adapter) syncFile(f *os.File) error {
-	if a.sync != nil {
-		return a.sync(f)
-	}
 	return f.Sync()
 }
 
@@ -86,11 +75,7 @@ func (a *adapter) flushFile(path string) error {
 // "the server did not answer" when the complete response headers do not arrive within the
 // header bound. A cancellation from the caller's ctx is never reported as that failure.
 func (a *adapter) doBounded(ctx context.Context, cancel context.CancelFunc, req *http.Request) (*http.Response, error) {
-	bound := a.downloadHeader
-	if bound == 0 {
-		bound = downloadHeaderTimeout
-	}
-	timer := time.AfterFunc(bound, cancel)
+	timer := time.AfterFunc(downloadHeaderTimeout, cancel)
 	resp, err := http.DefaultClient.Do(req)
 	// A timer that already fired has cancelled, or is about to cancel, the request.
 	if !timer.Stop() && ctx.Err() == nil {
@@ -469,11 +454,7 @@ func (a *adapter) installLocked(ctx context.Context, version string, candidate b
 			return unavailable(fmt.Sprintf("%s; %d attempts", err.(*sys.Error).Detail, downloadAttempts))
 		}
 		fmt.Fprintf(a.stderr(), "kogen: download attempt %d failed: %s; retry after pause\n", attempt, err)
-		delay := a.downloadRetryDelay
-		if delay == 0 {
-			delay = downloadRetryDelay
-		}
-		timer := time.NewTimer(time.Duration(attempt) * delay)
+		timer := time.NewTimer(time.Duration(attempt) * downloadRetryDelay)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
@@ -542,11 +523,7 @@ func (a *adapter) downloadBinary(ctx context.Context, version, source, file stri
 	if err != nil {
 		return "", false, localWriteFailure("create", file, err)
 	}
-	idle := a.downloadIdle
-	if idle == 0 {
-		idle = downloadIdleTimeout
-	}
-	reader := newIdleReader(resp.Body, idle, cancel)
+	reader := newIdleReader(resp.Body, downloadIdleTimeout, cancel)
 	hash := sha256.New()
 	writer := &downloadWriter{w: io.MultiWriter(out, hash)}
 	n, copyErr := io.Copy(writer, io.LimitReader(reader, want.size+1))
