@@ -121,7 +121,7 @@ func TestGoalProgress(t *testing.T) {
 	}{
 		{"reading", []string{"read", "read", "read", "read", "read", "write"}, "aaaaab", true},
 		{"edits separated by reads", []string{"read", "write", "write", "read", "read", "write", "write"}, "abcccde", false},
-		{"no action", []string{"read", "text", "text"}, "aaa", false},
+		{"no action", []string{"read", "text", "text", "text", "text"}, "aaaaa", false},
 		{"unsolicited exits", []string{"stuck", "finish", "read", "write"}, "aaab", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -151,6 +151,47 @@ func TestGoalProgress(t *testing.T) {
 			}
 			if !tc.reached && !reflect.DeepEqual(got.Unmet, []string{"open"}) {
 				t.Fatal(got.Unmet)
+			}
+			if tc.name == "no action" && got.Conversations != 2 {
+				t.Fatalf("conversations got %d want 2", got.Conversations)
+			}
+		})
+	}
+}
+
+func TestGoalRecoveryBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		turns         []string
+		trees         []string
+		failures      [][]string
+		conversations int
+	}{
+		{"ordered failures restart inactivity", []string{"text", "text", "text", "text", "text", "text", "text"}, []string{"a", "a", "a", "a", "a", "a", "a"}, [][]string{{"A", "B"}, {"A", "B"}, {"B", "A"}, {"B", "A"}, {"B", "A"}, {"B", "A"}, {"B", "A"}}, 2},
+		{"edit conversation does not restore recovery", []string{"text", "text", "text", "text", "text", "text", "text"}, []string{"a", "a", "a", "b", "c", "c", "c"}, [][]string{{"A"}, {"A"}, {"A"}, {"A"}, {"A"}, {"A"}, {"A"}}, 3},
+		{"exit claims do not act", []string{"text", "finish", "stuck", "finish", "stuck"}, []string{"a", "a", "a", "a", "a"}, [][]string{{"A"}, {"A"}, {"A"}, {"A"}, {"A"}}, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rq := &scriptRequester{}
+			for _, turn := range tc.turns {
+				if turn == "text" {
+					rq.script = append(rq.script, prose("done"))
+				} else {
+					rq.script = append(rq.script, call(turn))
+				}
+			}
+			n := 0
+			g := GoalLoop{Requester: rq, Intent: "intent", Goal: func(context.Context) ([]string, error) {
+				if n >= len(tc.failures) {
+					t.Fatal("unexpected goal check")
+				}
+				v := tc.failures[n]
+				n++
+				return v, nil
+			}, Tree: func(context.Context) (string, error) { return tc.trees[n-1], nil }, Diff: func(context.Context) (string, error) { return "diff", nil }}
+			result, err := g.Run(context.Background(), []any{userMsg("start")})
+			if err != nil || result.Outcome != GoalUnchanged || result.Turns != len(tc.turns) || result.Conversations != tc.conversations || !reflect.DeepEqual(result.Unmet, tc.failures[len(tc.failures)-1]) {
+				t.Fatalf("result %+v, error %v", result, err)
 			}
 		})
 	}

@@ -51,9 +51,6 @@ func fun(name, description string, props map[string]any, required ...string) map
 
 func str() map[string]any     { return map[string]any{"type": "string"} }
 func integer() map[string]any { return map[string]any{"type": "integer"} }
-func strList() map[string]any {
-	return map[string]any{"type": "array", "items": str()}
-}
 
 // pathAndContent is the {path, content} object of the file lists.
 func pathAndContent(minItems bool) map[string]any {

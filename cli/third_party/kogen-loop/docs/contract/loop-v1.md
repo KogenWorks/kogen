@@ -644,7 +644,15 @@ The first failed observation establishes a baseline. Reads on an unchanged
 tree never advance the edit counter. When edits fail to reduce the best
 unmet count, the second such edit starts a fresh conversation, the third
 uses the optional stronger role once and the fourth returns unchanged.
-A new best resets the counter. On an unchanged failing tree, a message
-or exit claim without another tool action gets a prompt to act. Repeating
-that inaction with identical failures returns unchanged. Resume starts
-from a fresh observation of the current tree and goal.
+A new best resets the counter. With no tool action, tree change or change to
+the ordered failures, the first inactive turn gets a prompt to act. A second
+consecutive inactive turn starts one fresh recovery conversation with the current
+Intent, diff and complete unmet list, retaining the failing baseline but resetting
+the inactive streak. A further pair of inactive turns returns `GoalUnchanged`
+with the latest ordered unmet list; no second inactivity recovery is allowed in
+the same invocation, including after actions or edit-driven conversations. Finish
+and stuck alone do not count as actions. An empty goal immediately returns
+`GoalReached`. Turns and conversations accumulate across fresh conversations;
+the caller context, requester, owner and hooks remain in effect. Resume checks
+the goal first and, if still unmet, starts its own invocation from a fresh
+observation of the current tree and goal.
