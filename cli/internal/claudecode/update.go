@@ -371,8 +371,9 @@ func (a *adapter) lookupLatest(ctx context.Context) (version, why string) {
 	}
 	answer := strings.TrimSpace(string(body))
 	if _, ok := parseVersion(answer); !ok {
-		if len(answer) > 40 {
-			answer = answer[:40] + "..."
+		runes := []rune(answer)
+		if len(runes) > 40 {
+			answer = string(runes[:40]) + "..."
 		}
 		return "", "malformed answer: " + source + " did not answer a version like 2.1.319: " + strconv.Quote(answer)
 	}

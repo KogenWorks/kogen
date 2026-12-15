@@ -1,0 +1,71 @@
+{
+  "correct": {
+    "files": {
+      "cli/internal/claudecode/update.go": {
+        "patch": "--- a/cli/internal/claudecode/update.go\n+++ b/cli/internal/claudecode/update.go\n@@ -371,8 +371,13 @@\n \t}\n \tanswer := strings.TrimSpace(string(body))\n \tif _, ok := parseVersion(answer); !ok {\n-\t\tif len(answer) > 40 {\n-\t\t\tanswer = answer[:40] + \"...\"\n+\t\tn := 0\n+\t\tfor i := range answer {\n+\t\t\tif n == 40 {\n+\t\t\t\tanswer = answer[:i] + \"...\"\n+\t\t\t\tbreak\n+\t\t\t}\n+\t\t\tn++\n \t\t}\n \t\treturn \"\", \"malformed answer: \" + source + \" did not answer a version like 2.1.319: \" + strconv.Quote(answer)\n \t}\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "Cut at 40 bytes instead of 40 runes",
+      "scenario": "Quote malformed latest responses at the rune boundary and accept versions",
+      "step": "Then kogen-claudecode-update-utf8-truncate: the lookup returns exactly the specified version or refusal for each response",
+      "files": {
+        "cli/internal/claudecode/update.go": {
+          "patch": "--- a/cli/internal/claudecode/update.go\n+++ b/cli/internal/claudecode/update.go\n@@ -371,13 +371,8 @@\n \t}\n \tanswer := strings.TrimSpace(string(body))\n \tif _, ok := parseVersion(answer); !ok {\n-\t\tn := 0\n-\t\tfor i := range answer {\n-\t\t\tif n == 40 {\n-\t\t\t\tanswer = answer[:i] + \"...\"\n-\t\t\t\tbreak\n-\t\t\t}\n-\t\t\tn++\n+\t\tif len(answer) > 40 {\n+\t\t\tanswer = answer[:40] + \"...\"\n \t\t}\n \t\treturn \"\", \"malformed answer: \" + source + \" did not answer a version like 2.1.319: \" + strconv.Quote(answer)\n \t}\n"
+        }
+      }
+    },
+    {
+      "name": "Truncate at 39 runes instead of 40",
+      "scenario": "Quote malformed latest responses at the rune boundary and accept versions",
+      "step": "Then kogen-claudecode-update-utf8-truncate: the lookup returns exactly the specified version or refusal for each response",
+      "files": {
+        "cli/internal/claudecode/update.go": {
+          "patch": "--- a/cli/internal/claudecode/update.go\n+++ b/cli/internal/claudecode/update.go\n@@ -373,7 +373,7 @@\n \tif _, ok := parseVersion(answer); !ok {\n \t\tn := 0\n \t\tfor i := range answer {\n-\t\t\tif n == 40 {\n+\t\t\tif n == 39 {\n \t\t\t\tanswer = answer[:i] + \"...\"\n \t\t\t\tbreak\n \t\t\t}\n"
+        }
+      }
+    },
+    {
+      "name": "Do not truncate ASCII responses longer than 40 runes",
+      "scenario": "Quote malformed latest responses at the rune boundary and accept versions",
+      "step": "Then kogen-claudecode-update-utf8-truncate: the lookup returns exactly the specified version or refusal for each response",
+      "files": {
+        "cli/internal/claudecode/update.go": {
+          "patch": "--- a/cli/internal/claudecode/update.go\n+++ b/cli/internal/claudecode/update.go\n@@ -373,7 +373,7 @@\n \tif _, ok := parseVersion(answer); !ok {\n \t\tn := 0\n \t\tfor i := range answer {\n-\t\t\tif n == 40 {\n+\t\t\tif n == 40 && len(answer) > len([]rune(answer)) {\n \t\t\t\tanswer = answer[:i] + \"...\"\n \t\t\t\tbreak\n \t\t\t}\n"
+        }
+      }
+    },
+    {
+      "name": "Omit the ellipsis after truncation",
+      "scenario": "Quote malformed latest responses at the rune boundary and accept versions",
+      "step": "Then kogen-claudecode-update-utf8-truncate: the lookup returns exactly the specified version or refusal for each response",
+      "files": {
+        "cli/internal/claudecode/update.go": {
+          "patch": "--- a/cli/internal/claudecode/update.go\n+++ b/cli/internal/claudecode/update.go\n@@ -374,7 +374,7 @@\n \t\tn := 0\n \t\tfor i := range answer {\n \t\t\tif n == 40 {\n-\t\t\t\tanswer = answer[:i] + \"...\"\n+\t\t\t\tanswer = answer[:i]\n \t\t\t\tbreak\n \t\t\t}\n \t\t\tn++\n"
+        }
+      }
+    },
+    {
+      "name": "Do not trim the malformed answer before quoting it",
+      "scenario": "Quote malformed latest responses at the rune boundary and accept versions",
+      "step": "Then kogen-claudecode-update-utf8-truncate: the lookup returns exactly the specified version or refusal for each response",
+      "files": {
+        "cli/internal/claudecode/update.go": {
+          "patch": "--- a/cli/internal/claudecode/update.go\n+++ b/cli/internal/claudecode/update.go\n@@ -371,6 +371,7 @@\n \t}\n \tanswer := strings.TrimSpace(string(body))\n \tif _, ok := parseVersion(answer); !ok {\n+\t\tanswer = string(body)\n \t\tn := 0\n \t\tfor i := range answer {\n \t\t\tif n == 40 {\n"
+        }
+      }
+    },
+    {
+      "name": "Refuse valid version responses as malformed",
+      "scenario": "Quote malformed latest responses at the rune boundary and accept versions",
+      "step": "Then kogen-claudecode-update-utf8-truncate: the lookup returns exactly the specified version or refusal for each response",
+      "files": {
+        "cli/internal/claudecode/update.go": {
+          "patch": "--- a/cli/internal/claudecode/update.go\n+++ b/cli/internal/claudecode/update.go\n@@ -370,7 +370,7 @@\n \t\treturn \"\", \"unreachable: \" + source + \": \" + err.Error()\n \t}\n \tanswer := strings.TrimSpace(string(body))\n-\tif _, ok := parseVersion(answer); !ok {\n+\tif _, ok := parseVersion(answer); !ok || strings.Contains(answer, \".\") {\n \t\tn := 0\n \t\tfor i := range answer {\n \t\t\tif n == 40 {\n"
+        }
+      }
+    }
+  ]
+}

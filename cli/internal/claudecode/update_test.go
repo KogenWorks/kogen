@@ -1,12 +1,48 @@
 package claudecode
 
 import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
 )
+
+func TestLookupLatestResponses(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, snippet, version string
+	}{
+		{"reported split", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaééé", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé...", ""},
+		{"40 multibyte", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaé", ""},
+		{"39 ascii", "  012345678901234567890123456789012345678\n", "012345678901234567890123456789012345678", ""},
+		{"40 ascii", "  0123456789012345678901234567890123456789\n", "0123456789012345678901234567890123456789", ""},
+		{"41 ascii", "0123456789012345678901234567890123456789X", "0123456789012345678901234567890123456789...", ""},
+		{"version", "  2.1.319\n", "", "2.1.319"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodGet || r.URL.Path != "/latest" {
+					t.Errorf("got request %s %s, want GET /latest", r.Method, r.URL.Path)
+				}
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			defer server.Close()
+			t.Setenv(SeamEnv, server.URL)
+			gotVersion, gotWhy := (&adapter{}).lookupLatest(context.Background())
+			wantWhy := ""
+			if tc.version == "" {
+				wantWhy = "malformed answer: " + server.URL + "/latest did not answer a version like 2.1.319: \"" + tc.snippet + "\""
+			}
+			if gotVersion != tc.version || gotWhy != wantWhy {
+				t.Errorf("lookupLatest() = (%q, %q), want (%q, %q)", gotVersion, gotWhy, tc.version, wantWhy)
+			}
+		})
+	}
+}
 
 func TestNewerComparesNumbers(t *testing.T) {
 	for _, c := range []struct {
