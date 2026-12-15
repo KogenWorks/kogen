@@ -1,0 +1,81 @@
+{
+  "correct": {
+    "files": {
+      "cli/help.go": {
+        "patch": "--- a/cli/help.go\n+++ b/cli/help.go\n@@ -105,7 +105,7 @@\n \t\t}\n \t\tif strings.HasPrefix(a, \"-\") && a != \"-\" {\n \t\t\tname, _, eq := strings.Cut(strings.TrimPrefix(a, \"--\"), \"=\")\n-\t\t\tif !strings.HasPrefix(a, \"--\") || !allowed[name] {\n+\t\t\tif !strings.HasPrefix(a, \"--\") || !allowed[name] || eq && (name == \"json\" || name == \"lineage\") {\n \t\t\t\tfmt.Printf(\"kogen %s: unknown option '%s'\\n\", path, a)\n \t\t\t\treturn true, 2\n \t\t\t}\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "Assigned JSON is still accepted",
+      "scenario": "Assigned booleans are rejected by command help",
+      "step": "Then kogen-help-reject-bool-flag-values: these invocations produce the specified results",
+      "files": {
+        "cli/help.go": {
+          "patch": "--- a/cli/help.go\n+++ b/cli/help.go\n@@ -105,7 +105,7 @@\n \t\t}\n \t\tif strings.HasPrefix(a, \"-\") && a != \"-\" {\n \t\t\tname, _, eq := strings.Cut(strings.TrimPrefix(a, \"--\"), \"=\")\n-\t\t\tif !strings.HasPrefix(a, \"--\") || !allowed[name] || eq && (name == \"json\" || name == \"lineage\") {\n+\t\t\tif !strings.HasPrefix(a, \"--\") || !allowed[name] || eq && (name == \"lineage\") {\n \t\t\t\tfmt.Printf(\"kogen %s: unknown option '%s'\\n\", path, a)\n \t\t\t\treturn true, 2\n \t\t\t}\n"
+        }
+      }
+    },
+    {
+      "name": "Assigned lineage is still accepted",
+      "scenario": "Assigned booleans are rejected by command help",
+      "step": "Then kogen-help-reject-bool-flag-values: these invocations produce the specified results",
+      "files": {
+        "cli/help.go": {
+          "patch": "--- a/cli/help.go\n+++ b/cli/help.go\n@@ -105,7 +105,7 @@\n \t\t}\n \t\tif strings.HasPrefix(a, \"-\") && a != \"-\" {\n \t\t\tname, _, eq := strings.Cut(strings.TrimPrefix(a, \"--\"), \"=\")\n-\t\t\tif !strings.HasPrefix(a, \"--\") || !allowed[name] || eq && (name == \"json\" || name == \"lineage\") {\n+\t\t\tif !strings.HasPrefix(a, \"--\") || !allowed[name] || eq && (name == \"json\") {\n \t\t\t\tfmt.Printf(\"kogen %s: unknown option '%s'\\n\", path, a)\n \t\t\t\treturn true, 2\n \t\t\t}\n"
+        }
+      }
+    },
+    {
+      "name": "An empty assignment is still accepted",
+      "scenario": "Assigned booleans are rejected by command help",
+      "step": "Then kogen-help-reject-bool-flag-values: these invocations produce the specified results",
+      "files": {
+        "cli/help.go": {
+          "patch": "--- a/cli/help.go\n+++ b/cli/help.go\n@@ -104,8 +104,8 @@\n \t\t\tcontinue\n \t\t}\n \t\tif strings.HasPrefix(a, \"-\") && a != \"-\" {\n-\t\t\tname, _, eq := strings.Cut(strings.TrimPrefix(a, \"--\"), \"=\")\n-\t\t\tif !strings.HasPrefix(a, \"--\") || !allowed[name] || eq && (name == \"json\" || name == \"lineage\") {\n+\t\t\tname, value, eq := strings.Cut(strings.TrimPrefix(a, \"--\"), \"=\")\n+\t\t\tif !strings.HasPrefix(a, \"--\") || !allowed[name] || eq && value != \"\" && (name == \"json\" || name == \"lineage\") {\n \t\t\t\tfmt.Printf(\"kogen %s: unknown option '%s'\\n\", path, a)\n \t\t\t\treturn true, 2\n \t\t\t}\n"
+        }
+      }
+    },
+    {
+      "name": "The diagnostic drops the assigned value",
+      "scenario": "Assigned booleans are rejected by command help",
+      "step": "Then kogen-help-reject-bool-flag-values: these invocations produce the specified results",
+      "files": {
+        "cli/help.go": {
+          "patch": "--- a/cli/help.go\n+++ b/cli/help.go\n@@ -106,7 +106,7 @@\n \t\tif strings.HasPrefix(a, \"-\") && a != \"-\" {\n \t\t\tname, _, eq := strings.Cut(strings.TrimPrefix(a, \"--\"), \"=\")\n \t\t\tif !strings.HasPrefix(a, \"--\") || !allowed[name] || eq && (name == \"json\" || name == \"lineage\") {\n-\t\t\t\tfmt.Printf(\"kogen %s: unknown option '%s'\\n\", path, a)\n+\t\t\t\tfmt.Printf(\"kogen %s: unknown option '%s'\\n\", path, strings.SplitN(a, \"=\", 2)[0])\n \t\t\t\treturn true, 2\n \t\t\t}\n \t\t\tif !eq && name != \"json\" && name != \"lineage\" && i+1 < len(rest) {\n"
+        }
+      }
+    },
+    {
+      "name": "Bare boolean flags are also rejected",
+      "scenario": "Supported help invocations keep their command pages",
+      "step": "Then kogen-help-reject-bool-flag-values: these invocations produce the specified results",
+      "files": {
+        "cli/help.go": {
+          "patch": "--- a/cli/help.go\n+++ b/cli/help.go\n@@ -105,7 +105,7 @@\n \t\t}\n \t\tif strings.HasPrefix(a, \"-\") && a != \"-\" {\n \t\t\tname, _, eq := strings.Cut(strings.TrimPrefix(a, \"--\"), \"=\")\n-\t\t\tif !strings.HasPrefix(a, \"--\") || !allowed[name] || eq && (name == \"json\" || name == \"lineage\") {\n+\t\t\tif !strings.HasPrefix(a, \"--\") || !allowed[name] || (name == \"json\" || name == \"lineage\") {\n \t\t\t\tfmt.Printf(\"kogen %s: unknown option '%s'\\n\", path, a)\n \t\t\t\treturn true, 2\n \t\t\t}\n"
+        }
+      }
+    },
+    {
+      "name": "Value-taking assignments are also rejected",
+      "scenario": "Supported help invocations keep their command pages",
+      "step": "Then kogen-help-reject-bool-flag-values: these invocations produce the specified results",
+      "files": {
+        "cli/help.go": {
+          "patch": "--- a/cli/help.go\n+++ b/cli/help.go\n@@ -105,7 +105,7 @@\n \t\t}\n \t\tif strings.HasPrefix(a, \"-\") && a != \"-\" {\n \t\t\tname, _, eq := strings.Cut(strings.TrimPrefix(a, \"--\"), \"=\")\n-\t\t\tif !strings.HasPrefix(a, \"--\") || !allowed[name] || eq && (name == \"json\" || name == \"lineage\") {\n+\t\t\tif !strings.HasPrefix(a, \"--\") || !allowed[name] || eq {\n \t\t\t\tfmt.Printf(\"kogen %s: unknown option '%s'\\n\", path, a)\n \t\t\t\treturn true, 2\n \t\t\t}\n"
+        }
+      }
+    },
+    {
+      "name": "Assigned booleans after the terminator are rejected",
+      "scenario": "Supported help invocations keep their command pages",
+      "step": "Then kogen-help-reject-bool-flag-values: these invocations produce the specified results",
+      "files": {
+        "cli/help.go": {
+          "patch": "--- a/cli/help.go\n+++ b/cli/help.go\n@@ -93,7 +93,7 @@\n \tend = false\n \tfor i := 0; i < len(rest); i++ {\n \t\ta := rest[i]\n-\t\tif end {\n+\t\tif end && a != \"--json=1\" {\n \t\t\tcontinue\n \t\t}\n \t\tif a == \"--\" {\n"
+        }
+      }
+    }
+  ]
+}

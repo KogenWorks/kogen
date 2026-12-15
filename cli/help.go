@@ -105,7 +105,7 @@ func helpDispatch(args []string) (bool, int) {
 		}
 		if strings.HasPrefix(a, "-") && a != "-" {
 			name, _, eq := strings.Cut(strings.TrimPrefix(a, "--"), "=")
-			if !strings.HasPrefix(a, "--") || !allowed[name] {
+			if !strings.HasPrefix(a, "--") || !allowed[name] || (eq && (name == "json" || name == "lineage")) {
 				fmt.Printf("kogen %s: unknown option '%s'\n", path, a)
 				return true, 2
 			}

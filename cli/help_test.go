@@ -22,6 +22,38 @@ func TestHelpDispatchDoesNotLocateRuntime(t *testing.T) {
 	}
 }
 
+func TestHelpBooleanOptionsDoNotLocateRuntime(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		path   string
+		option string
+		code   int
+	}{
+		{"json assigned", "intent list", "--json=1", 2},
+		{"json empty", "intent list", "--json=", 2},
+		{"json bare", "intent list", "--json", 0},
+		{"lineage assigned", "intent usage", "--lineage=1", 2},
+		{"lineage empty", "intent usage", "--lineage=", 2},
+		{"lineage bare", "intent usage", "--lineage", 0},
+	} {
+		for _, flag := range []string{"--help", "-h"} {
+			for _, after := range []bool{false, true} {
+				t.Run(tc.name+"/"+flag+map[bool]string{false: "/before", true: "/after"}[after], func(t *testing.T) {
+					args := strings.Fields(tc.path)
+					if after {
+						args = append(args, flag, tc.option)
+					} else {
+						args = append(args, tc.option, flag)
+					}
+					if got := run(args, func() (string, error) { t.Fatalf("runtime lookup for %v", args); return "", nil }); got != tc.code {
+						t.Fatalf("%v: exit %d; expected %d", args, got, tc.code)
+					}
+				})
+			}
+		}
+	}
+}
+
 func TestHelpPreservesOptionTerminator(t *testing.T) {
 	inv, page, err := parse([]string{"intent", "shape", "feature", "--", "--help"})
 	if err != nil || page != "" || inv == nil || inv.file != "--help" {
