@@ -44,7 +44,7 @@ type Session struct {
 	cancelled string
 	done      chan struct{}
 	ctx       context.Context
-	stop      context.CancelFunc
+	stop      context.CancelCauseFunc
 }
 
 // New returns a Session for this process's environment and working directory.
@@ -57,7 +57,7 @@ func New() *Session {
 
 // NewWith returns a Session with an explicit environment and directory.
 func NewWith(env []string, cwd string) *Session {
-	ctx, stop := context.WithCancel(context.Background())
+	ctx, stop := context.WithCancelCause(context.Background())
 	return &Session{Stdout: io.Discard, Stderr: io.Discard, Env: env, Cwd: cwd, groups: map[int]bool{}, finished: map[int]bool{}, lifelines: map[int]*os.File{}, done: make(chan struct{}), ctx: ctx, stop: stop}
 }
 
@@ -127,7 +127,7 @@ func (s *Session) Interrupt(signal string) bool {
 	s.cancelled = signal
 	groups := s.groupList()
 	close(s.done)
-	s.stop()
+	s.stop(&Interrupted{signal})
 	s.mu.Unlock()
 	go Terminate(groups)
 	return true

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/KogenAI/kogen-loop/provider"
+	"github.com/KogenAI/kogen-loop/sys"
 	"github.com/KogenAI/kogen-loop/tools"
 )
 
@@ -261,5 +262,32 @@ func TestMissingGoal(t *testing.T) {
 	}
 	if _, err := g.Resume(context.Background()); err != missingGoal {
 		t.Fatal(err)
+	}
+}
+
+type interruptRequester struct{ s *sys.Session }
+
+func (r interruptRequester) Request(ctx context.Context, _ Request) (*provider.Response, []any, error) {
+	r.s.Interrupt("SIGINT")
+	return nil, nil, ctx.Err()
+}
+
+func TestGoalInterrupt(t *testing.T) {
+	s := sys.New()
+	g := GoalLoop{Requester: interruptRequester{s}, Goal: func(context.Context) ([]string, error) {
+		t.Fatal("checked goal after interrupt")
+		return nil, nil
+	}}
+	for _, stage := range []string{"during request", "before run", "before resume"} {
+		var err error
+		if stage == "before resume" {
+			_, err = g.Resume(s.Context())
+		} else {
+			_, err = g.Run(s.Context(), nil)
+		}
+		var in *sys.Interrupted
+		if !errors.As(err, &in) || in.ExitCode() != 130 {
+			t.Errorf("%s: got %v (%T), want SIGINT exit 130", stage, err, err)
+		}
 	}
 }

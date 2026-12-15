@@ -64,7 +64,17 @@ func (g *GoalLoop) Run(ctx context.Context, input []any) (GoalResult, error) {
 
 var missingGoal = errors.New("loop: caller must set GoalLoop.Goal")
 
-func (g *GoalLoop) Resume(ctx context.Context) (GoalResult, error) {
+func preserveInterrupt(ctx context.Context, err *error) {
+	if errors.Is(*err, context.Canceled) {
+		var in *sys.Interrupted
+		if errors.As(context.Cause(ctx), &in) {
+			*err = in
+		}
+	}
+}
+
+func (g *GoalLoop) Resume(ctx context.Context) (_ GoalResult, err error) {
+	defer preserveInterrupt(ctx, &err)
 	if g.Goal == nil {
 		return GoalResult{}, missingGoal
 	}
@@ -89,7 +99,8 @@ func (g *GoalLoop) Resume(ctx context.Context) (GoalResult, error) {
 	return g.run(ctx, input, slices.Clone(unmet), tree, true, nil)
 }
 
-func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree string, baseline bool, last *Result) (GoalResult, error) {
+func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree string, baseline bool, last *Result) (_ GoalResult, err error) {
+	defer preserveInterrupt(ctx, &err)
 	if g.Goal == nil {
 		return GoalResult{}, missingGoal
 	}
