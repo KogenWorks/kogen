@@ -210,9 +210,15 @@ type Result struct {
 // DefaultTerminal is the terminal tool name when a Round names none.
 var DefaultTerminal = []string{"finish"}
 
+type observation struct {
+	name, arguments string
+	output          any
+}
+
 type turnResult struct {
 	Result
 	pending       []*tools.Call
+	observations  []observation
 	action, write bool
 }
 
@@ -264,6 +270,7 @@ func turn(ctx context.Context, rd Round, input []any, rq Requester, h Hooks) (tu
 				res.pending = append(res.pending, &calls[i])
 			} else {
 				outs = append(outs, call.Output(results[i]))
+				res.observations = append(res.observations, observation{call.Name, call.Arguments, call.Output(results[i])["output"]})
 			}
 		}
 	}
@@ -325,6 +332,7 @@ func turn(ctx context.Context, rd Round, input []any, rq Requester, h Hooks) (tu
 		}
 		if !isTerminal {
 			outs = append(outs, call.Output(out))
+			res.observations = append(res.observations, observation{call.Name, call.Arguments, call.Output(out)["output"]})
 		}
 	}
 	if err := ctx.Err(); err != nil {

@@ -650,7 +650,7 @@ The first failed observation establishes a baseline. Reads on an unchanged
 tree never advance the edit counter. When edits or writes revisit a known tree and ordered unmet list without reducing the best
 unmet count, the second such edit starts a fresh conversation, the third
 uses the optional stronger role once and the fourth returns unchanged.
-A new best resets the counter. With no tool action, tree change or change to
+A new best resets the counter. Observations are remembered for each tree and ordered failure list across conversations, comparing tool name, argument text and delivered result, independently of call IDs. A read-only batch containing any new observation is activity; reordered known observations are not. Shell and other observational tools count as well as reads. Writes and edits retain their separate stall semantics even in mixed batches. With no new evidence, write or edit, tree change or change to
 the ordered failures, the first inactive turn gets a prompt to act. A second
 consecutive inactive turn starts one fresh recovery conversation with the current
 Intent, diff and complete unmet list, retaining the failing baseline but resetting

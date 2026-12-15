@@ -127,8 +127,11 @@ func TestGoalProgress(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rq := &scriptRequester{}
-			for _, turn := range tc.turns {
+			for i, turn := range tc.turns {
 				items := call(turn)
+				if turn == "read" {
+					items[0]["arguments"] = fmt.Sprintf(`{"path":"%d"}`, i)
+				}
 				if turn == "text" {
 					items = prose("done")
 				}

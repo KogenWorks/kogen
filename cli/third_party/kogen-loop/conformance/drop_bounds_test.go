@@ -54,7 +54,7 @@ func TestDropBoundsDefaultBehavior(t *testing.T) {
 	var want []string
 	for i := 1; i <= repeated; i++ {
 		id := string(rune('a' + i - 1))
-		script = append(script, respond("r"+id, fakeCall(id, "custom", `{"same":true}`)))
+		script = append(script, respond("r"+id, fakeCall(id, "custom", `{"item":"`+id+`"}`)))
 		want = append(want, "call:"+id, "out:"+id, "user")
 	}
 	start := []any{userMessage("go")}

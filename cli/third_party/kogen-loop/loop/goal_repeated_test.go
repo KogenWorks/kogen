@@ -2,6 +2,7 @@ package loop
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -82,8 +83,12 @@ func TestGoalRepeatedWriteObservations(t *testing.T) {
 
 func TestGoalRepeatedWritesThenInvestigationAndRepair(t *testing.T) {
 	rq := &scriptRequester{}
-	for _, turn := range []string{"write_file", "write_file", "write_file", "read_file", "read_file", "read_file", "write_file", "write_file"} {
-		rq.script = append(rq.script, call(turn))
+	for i, turn := range []string{"write_file", "write_file", "write_file", "read_file", "read_file", "read_file", "write_file", "write_file"} {
+		items := call(turn)
+		if turn == "read_file" {
+			items[0]["arguments"] = fmt.Sprintf(`{"path":"%d"}`, i)
+		}
+		rq.script = append(rq.script, items)
 	}
 	n := 0
 	g := GoalLoop{Requester: rq, Goal: func(context.Context) ([]string, error) {

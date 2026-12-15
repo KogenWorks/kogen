@@ -2,6 +2,7 @@ package loop
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"slices"
@@ -124,6 +125,7 @@ func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree
 	recovered := false
 	strongerUsed := false
 	seen := map[string]bool{}
+	observed := map[string]bool{}
 	if baseline {
 		seen[tree+"\x00"+strings.Join(previous, "\x00")] = true
 	}
@@ -167,7 +169,22 @@ func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree
 		}
 		tree, baseline = currentTree, true
 		result.Unmet = slices.Clone(unmet)
-		inactive := !res.action && !edited && slices.Equal(previous, unmet)
+		newEvidence := false
+		for _, obs := range res.observations {
+			if obs.name == FinishTool || obs.name == "stuck" || obs.name == "write_file" || obs.name == "replace_text" {
+				continue
+			}
+			encoded, _ := json.Marshal([]any{currentTree, unmet, obs.name, obs.arguments, obs.output})
+			if !observed[string(encoded)] {
+				newEvidence = true
+			}
+			observed[string(encoded)] = true
+		}
+		mutating := false
+		for _, obs := range res.observations {
+			mutating = mutating || obs.name == "write_file" || obs.name == "replace_text"
+		}
+		inactive := !mutating && !newEvidence && !edited && slices.Equal(previous, unmet)
 		previous = result.Unmet
 
 		if stalled >= 4 {

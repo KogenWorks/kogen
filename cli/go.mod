@@ -6,7 +6,7 @@ require (
 	github.com/KogenAI/kogen-build v0.0.0-20261215173324-9b76868eac14
 	github.com/KogenAI/kogen-coordinator v0.0.0-20261214163701-58c78d64fa5a
 	github.com/KogenAI/kogen-executor v0.0.0-20261215172347-11445071ebd4
-	github.com/KogenAI/kogen-loop v0.0.0-20261215182608-9cd7de2a8726
+	github.com/KogenAI/kogen-loop v0.0.0-20261215191830-7492342de980
 	github.com/KogenAI/kogen-review v0.0.0-20261215183041-e6ac3b3fc590
 	github.com/KogenAI/kogen-setup v0.0.0-20261215032839-3719f31dea90
 	github.com/KogenAI/kogen-shaping v0.0.0-20261215190643-a5b6e7a2c794
