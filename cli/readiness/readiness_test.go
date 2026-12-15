@@ -130,6 +130,29 @@ func TestClaudeChecks(t *testing.T) {
 	})
 }
 
+func TestClaudeAuthStatusInvalidJSON(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status string
+	}{
+		{"null", "null"},
+		{"array", "[]"},
+		{"string", `"text"`},
+		{"number", "42"},
+		{"boolean", "true"},
+		{"trailing token", `{"loggedIn":true,"authMethod":"claude.ai"} null`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			managedClaude(t, home, claudecode.Version+" (Claude Code)", tc.status)
+			problems, fixes := checkClaude(Input{Home: home})
+			if len(problems) != 1 || problems[0] != "claude-code: auth status returned invalid JSON" || len(fixes) != 1 || fixes[0] != "retry kogen init" {
+				t.Fatalf("checkClaude = %q, %q; want invalid JSON and retry kogen init", problems, fixes)
+			}
+		})
+	}
+}
+
 func TestRunClaudeAuthStatusErrors(t *testing.T) {
 	for _, tc := range []struct {
 		name, auth, exit, diagnosis string

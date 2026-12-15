@@ -1,0 +1,13 @@
+{
+  "good": [
+    ["fail models - claude-code: auth status returned invalid JSON\n  fix: retry kogen init\n", "fail models - claude-code: auth status returned invalid JSON\n  fix: retry kogen init\n"],
+    ["ok models - shape, build, review ready\n", "ok models - shape, build, review ready\n"],
+    ["fail models - claude-code: no stored token and no claude.ai subscription sign-in\n  fix: kogen provider login claude-code\n", "fail models - claude-code: no stored token and no claude.ai subscription sign-in\n  fix: kogen provider login claude-code\n"]
+  ],
+  "bad": [
+    ["fail models - claude-code: no stored token and no claude.ai subscription sign-in\n  fix: kogen provider login claude-code\n", "fail models - claude-code: auth status returned invalid JSON\n  fix: retry kogen init\n"],
+    ["fail models - claude-code: auth status returned invalid JSON\n  fix: kogen provider login claude-code\n", "fail models - claude-code: auth status returned invalid JSON\n  fix: retry kogen init\n"],
+    ["ok models - shape, build, review ready\n  fix: retry kogen init\n", "ok models - shape, build, review ready\n"],
+    ["fail models - claude-code: auth status returned invalid JSON\n  fix: retry kogen init\n", "fail models - claude-code: no stored token and no claude.ai subscription sign-in\n  fix: kogen provider login claude-code\n"]
+  ]
+}

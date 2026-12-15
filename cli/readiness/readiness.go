@@ -258,7 +258,7 @@ func checkClaude(in Input) (problems, fixes []string) {
 	if _, stored := provider.ClaudeCodeToken(in.Home); stored {
 		return
 	}
-	var info struct {
+	var info *struct {
 		LoggedIn   bool   `json:"loggedIn"`
 		AuthMethod string `json:"authMethod"`
 	}
@@ -270,7 +270,7 @@ func checkClaude(in Input) (problems, fixes []string) {
 			fixes = append(fixes, "retry kogen init")
 			return
 		}
-		if err := json.Unmarshal(status, &info); err != nil {
+		if err := json.Unmarshal(status, &info); err != nil || info == nil {
 			problems = append(problems, "claude-code: auth status returned invalid JSON")
 			fixes = append(fixes, "retry kogen init")
 			return

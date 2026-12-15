@@ -1,0 +1,71 @@
+{
+  "correct": {
+    "files": {
+      "cli/readiness/readiness.go": {
+        "patch": "--- a/cli/readiness/readiness.go\n+++ b/cli/readiness/readiness.go\n@@ -258,7 +258,7 @@\n \tif _, stored := provider.ClaudeCodeToken(in.Home); stored {\n \t\treturn\n \t}\n-\tvar info struct {\n+\tvar info *struct {\n \t\tLoggedIn   bool   `json:\"loggedIn\"`\n \t\tAuthMethod string `json:\"authMethod\"`\n \t}\n@@ -270,7 +270,7 @@\n \t\t\tfixes = append(fixes, \"retry kogen init\")\n \t\t\treturn\n \t\t}\n-\t\tif err := json.Unmarshal(status, &info); err != nil {\n+\t\tif err := json.Unmarshal(status, &info); err != nil || info == nil {\n \t\t\tproblems = append(problems, \"claude-code: auth status returned invalid JSON\")\n \t\t\tfixes = append(fixes, \"retry kogen init\")\n \t\t\treturn\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "Decode null as an empty auth object",
+      "scenario": "Null is invalid auth status, not a sign-in diagnosis",
+      "step": "Then kogen-claude-readiness-reject-null-json: the complete models report is:",
+      "files": {
+        "cli/readiness/readiness.go": {
+          "patch": "--- a/cli/readiness/readiness.go\n+++ b/cli/readiness/readiness.go\n@@ -258,7 +258,7 @@\n \tif _, stored := provider.ClaudeCodeToken(in.Home); stored {\n \t\treturn\n \t}\n-\tvar info *struct {\n+\tvar info struct {\n \t\tLoggedIn   bool   `json:\"loggedIn\"`\n \t\tAuthMethod string `json:\"authMethod\"`\n \t}\n@@ -270,7 +270,7 @@\n \t\t\tfixes = append(fixes, \"retry kogen init\")\n \t\t\treturn\n \t\t}\n-\t\tif err := json.Unmarshal(status, &info); err != nil || info == nil {\n+\t\tif err := json.Unmarshal(status, &info); err != nil {\n \t\t\tproblems = append(problems, \"claude-code: auth status returned invalid JSON\")\n \t\t\tfixes = append(fixes, \"retry kogen init\")\n \t\t\treturn\n"
+        }
+      }
+    },
+    {
+      "name": "Accept a top-level array instead of rejecting it",
+      "scenario": "Array is invalid auth status",
+      "step": "Then kogen-claude-readiness-reject-null-json: the complete models report is:",
+      "files": {
+        "cli/readiness/readiness.go": {
+          "patch": "--- a/cli/readiness/readiness.go\n+++ b/cli/readiness/readiness.go\n@@ -270,6 +270,9 @@\n \t\t\tfixes = append(fixes, \"retry kogen init\")\n \t\t\treturn\n \t\t}\n+\t\tif strings.TrimSpace(string(status)) == \"[]\" {\n+\t\t\tstatus = []byte(\"{}\")\n+\t\t}\n \t\tif err := json.Unmarshal(status, &info); err != nil || info == nil {\n \t\t\tproblems = append(problems, \"claude-code: auth status returned invalid JSON\")\n \t\t\tfixes = append(fixes, \"retry kogen init\")\n"
+        }
+      }
+    },
+    {
+      "name": "Decode the first object and ignore trailing tokens",
+      "scenario": "An object followed by another token is invalid auth status",
+      "step": "Then kogen-claude-readiness-reject-null-json: the complete models report is:",
+      "files": {
+        "cli/readiness/readiness.go": {
+          "patch": "--- a/cli/readiness/readiness.go\n+++ b/cli/readiness/readiness.go\n@@ -270,7 +270,7 @@\n \t\t\tfixes = append(fixes, \"retry kogen init\")\n \t\t\treturn\n \t\t}\n-\t\tif err := json.Unmarshal(status, &info); err != nil || info == nil {\n+\t\tif err := json.NewDecoder(strings.NewReader(string(status))).Decode(&info); err != nil || info == nil {\n \t\t\tproblems = append(problems, \"claude-code: auth status returned invalid JSON\")\n \t\t\tfixes = append(fixes, \"retry kogen init\")\n \t\t\treturn\n"
+        }
+      }
+    },
+    {
+      "name": "Use the login fix for invalid auth JSON",
+      "scenario": "Null is invalid auth status, not a sign-in diagnosis",
+      "step": "Then kogen-claude-readiness-reject-null-json: the complete models report is:",
+      "files": {
+        "cli/readiness/readiness.go": {
+          "patch": "--- a/cli/readiness/readiness.go\n+++ b/cli/readiness/readiness.go\n@@ -272,7 +272,7 @@\n \t\t}\n \t\tif err := json.Unmarshal(status, &info); err != nil || info == nil {\n \t\t\tproblems = append(problems, \"claude-code: auth status returned invalid JSON\")\n-\t\t\tfixes = append(fixes, \"retry kogen init\")\n+\t\t\tfixes = append(fixes, \"kogen provider login claude-code\")\n \t\t\treturn\n \t\t}\n \t\tsignedIn = info.LoggedIn && info.AuthMethod == \"claude.ai\"\n"
+        }
+      }
+    },
+    {
+      "name": "Stop recognizing a valid Claude subscription",
+      "scenario": "A valid subscription object keeps models ready",
+      "step": "Then kogen-claude-readiness-reject-null-json: the complete models report is:",
+      "files": {
+        "cli/readiness/readiness.go": {
+          "patch": "--- a/cli/readiness/readiness.go\n+++ b/cli/readiness/readiness.go\n@@ -275,7 +275,7 @@\n \t\t\tfixes = append(fixes, \"retry kogen init\")\n \t\t\treturn\n \t\t}\n-\t\tsignedIn = info.LoggedIn && info.AuthMethod == \"claude.ai\"\n+\t\tsignedIn = info.LoggedIn && info.AuthMethod == \"api_key\"\n \t}\n \tif !signedIn {\n \t\tproblems = append(problems, \"claude-code: no stored token and no claude.ai subscription sign-in\")\n"
+        }
+      }
+    },
+    {
+      "name": "Classify a valid logged-out object as invalid",
+      "scenario": "A valid logged-out object keeps the sign-in diagnosis and fix",
+      "step": "Then kogen-claude-readiness-reject-null-json: the complete models report is:",
+      "files": {
+        "cli/readiness/readiness.go": {
+          "patch": "--- a/cli/readiness/readiness.go\n+++ b/cli/readiness/readiness.go\n@@ -270,7 +270,7 @@\n \t\t\tfixes = append(fixes, \"retry kogen init\")\n \t\t\treturn\n \t\t}\n-\t\tif err := json.Unmarshal(status, &info); err != nil || info == nil {\n+\t\tif err := json.Unmarshal(status, &info); err != nil || info == nil || !info.LoggedIn {\n \t\t\tproblems = append(problems, \"claude-code: auth status returned invalid JSON\")\n \t\t\tfixes = append(fixes, \"retry kogen init\")\n \t\t\treturn\n"
+        }
+      }
+    }
+  ]
+}
