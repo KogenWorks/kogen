@@ -1,0 +1,71 @@
+{
+    "correct": {
+        "files": {
+            "cli/internal/claudecode/arguments.go": {
+                "patch": "--- a/cli/internal/claudecode/arguments.go\n+++ b/cli/internal/claudecode/arguments.go\n@@ -117,13 +117,14 @@\n const argValue = `\\$'(?:\\\\.|[^'\\\\])*'|\\\\\"(?:\\\\.|[^\"\\\\])*\\\\\"|\\\\'(?:\\\\.|[^'\\\\])*\\\\'|'[^']*'|\"[^\"]*\"|[^\\s'\"` + \"`\" + `;&|()<>]+`\n \n var (\n-\treHeader     = regexp.MustCompile(`(?i)(?:^|\\s)(?:-H|--header)\\s+(?:\"[A-Za-z0-9_-]+:[^\"\\r\\n]*\"|'[A-Za-z0-9_-]+:[^'\\r\\n]*')`)\n-\trePair       = regexp.MustCompile(`(?i)([\"']?[A-Za-z0-9_.-]+[\"']?)(\\s*:\\s*)(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\[redacted\\][^\\s,;}\\]\"']*|[^\\s,;}\\]\"']+)`)\n-\treBasicAuth  = regexp.MustCompile(`(^|\\s)(?:'(?:-u|-U|--proxy-user|--user=)=?[^'\\s:]*:[^']*'|\"(?:-u|-U|--proxy-user|--user=)=?[^\"\\s:]*:(?:\\\\.|[^\"\\\\])*\"|(?:-u|--user=|-U(?:\\s+|=)?|--proxy-user(?:\\s+|=)?)(?:\"[^\"\\s:]*:(?:\\\\.|[^\"\\\\])*\"|'[^'\\s:]*:[^']*'|[^\\s:'\"]*:[^\\s'\";&|()<>]*)|(?:-u|--user)\\s+(?:\"[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'[^'\\s:]+:[^']*'|[^\\s:'\"]+:[^\\s'\";&|()<>]+))`)\n-\trePrivateKey = regexp.MustCompile(`(?s)-----BEGIN[A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END[A-Z0-9 ]*PRIVATE KEY-----|\\z)`)\n-\treURLAuth    = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.\\-]*://[^\\s:/@]*:)[^\\s/@]+(@)`)\n-\treAuthHeader = regexp.MustCompile(`(?i)(Authorization:\\s*[A-Za-z]+\\s+)[^\\s'\"]+`)\n-\treTokens     = regexp.MustCompile(`\\bgh[pousr]_[A-Za-z0-9]+|\\bgithub_pat_[A-Za-z0-9_]+|\\bsk-[A-Za-z0-9_-]{20,}|\\b(?:AKIA|ASIA)[A-Z0-9]{16}\\b|\\bxox[abprs]-[A-Za-z0-9-]+` +\n+\treAttachedHeader = regexp.MustCompile(`(?:^|\\s)(?:-H|--header=)([A-Za-z0-9_-]+):((?:\\\\[^\\r\\n]|[^\\s\\\\'\"` + \"`\" + `;&|()<>])+)`)\n+\treHeader         = regexp.MustCompile(`(?i)(?:^|\\s)(?:-H|--header)\\s+(?:\"[A-Za-z0-9_-]+:[^\"\\r\\n]*\"|'[A-Za-z0-9_-]+:[^'\\r\\n]*')`)\n+\trePair           = regexp.MustCompile(`(?i)([\"']?[A-Za-z0-9_.-]+[\"']?)(\\s*:\\s*)(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\[redacted\\][^\\s,;}\\]\"']*|[^\\s,;}\\]\"']+)`)\n+\treBasicAuth      = regexp.MustCompile(`(^|\\s)(?:'(?:-u|-U|--proxy-user|--user=)=?[^'\\s:]*:[^']*'|\"(?:-u|-U|--proxy-user|--user=)=?[^\"\\s:]*:(?:\\\\.|[^\"\\\\])*\"|(?:-u|--user=|-U(?:\\s+|=)?|--proxy-user(?:\\s+|=)?)(?:\"[^\"\\s:]*:(?:\\\\.|[^\"\\\\])*\"|'[^'\\s:]*:[^']*'|[^\\s:'\"]*:[^\\s'\";&|()<>]*)|(?:-u|--user)\\s+(?:\"[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'[^'\\s:]+:[^']*'|[^\\s:'\"]+:[^\\s'\";&|()<>]+))`)\n+\trePrivateKey     = regexp.MustCompile(`(?s)-----BEGIN[A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END[A-Z0-9 ]*PRIVATE KEY-----|\\z)`)\n+\treURLAuth        = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.\\-]*://[^\\s:/@]*:)[^\\s/@]+(@)`)\n+\treAuthHeader     = regexp.MustCompile(`(?i)(Authorization:\\s*[A-Za-z]+\\s+)[^\\s'\"]+`)\n+\treTokens         = regexp.MustCompile(`\\bgh[pousr]_[A-Za-z0-9]+|\\bgithub_pat_[A-Za-z0-9_]+|\\bsk-[A-Za-z0-9_-]{20,}|\\b(?:AKIA|ASIA)[A-Z0-9]{16}\\b|\\bxox[abprs]-[A-Za-z0-9-]+` +\n \t\t`|\\b(?:sk_live_|rk_live_|sk_test_)[A-Za-z0-9]{24,}|\\bglpat-[A-Za-z0-9_-]{20,}|\\bnpm_[A-Za-z0-9]{36,}|\\bAIza[A-Za-z0-9_-]{35,}|\\bxapp-[A-Za-z0-9-]+` +\n \t\t`|\\beyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+`)\n \treCookie      = regexp.MustCompile(`(?i)(^|[\\s\"'])((?:Set-)?Cookie:[ \\t]*)`)\n@@ -148,6 +149,11 @@\n \treturn out\n }\n \n+func secretHeader(rawName, value string) bool {\n+\tname := strings.ToUpper(rawName)\n+\treturn name == \"COOKIE\" || name == \"SET-COOKIE\" || strings.Contains(name, \"KEY\") || strings.Contains(name, \"TOKEN\") || strings.Contains(name, \"SECRET\") || strings.Contains(name, \"AUTH\") || secretNamed(rawName, value)\n+}\n+\n // redactSecrets applies the redaction steps after the stored token (rule 2 b to h) to s.\n func redactSecrets(s string, envValues []string) string {\n \tfor _, v := range envValues {\n@@ -155,17 +161,22 @@\n \t}\n \ts = rePrivateKey.ReplaceAllLiteralString(s, redactMark)\n \ts = reURLAuth.ReplaceAllString(s, \"${1}\"+redactMark+\"${2}\")\n+\ts = replaceMatches(reAttachedHeader, s, func(s string, m []int) string {\n+\t\tif !secretHeader(s[m[2]:m[3]], s[m[4]:m[5]]) {\n+\t\t\treturn s[m[0]:m[1]]\n+\t\t}\n+\t\treturn s[m[0]:m[4]] + redactMark\n+\t})\n \ts = replaceMatches(reHeader, s, func(s string, m []int) string {\n \t\tmatch := s[m[0]:m[1]]\n \t\tcolon := strings.IndexByte(match, ':')\n \t\tquote := strings.IndexAny(match, \"\\\"'\")\n \t\trawName := match[quote+1 : colon]\n-\t\tname := strings.ToUpper(rawName)\n \t\tstart := colon + 1\n \t\tfor start < len(match)-1 && (match[start] == ' ' || match[start] == '\\t') {\n \t\t\tstart++\n \t\t}\n-\t\tif name != \"COOKIE\" && name != \"SET-COOKIE\" && !strings.Contains(name, \"KEY\") && !strings.Contains(name, \"TOKEN\") && !strings.Contains(name, \"SECRET\") && !strings.Contains(name, \"AUTH\") && !secretNamed(rawName, match[start:len(match)-1]) {\n+\t\tif !secretHeader(rawName, match[start:len(match)-1]) {\n \t\t\treturn match\n \t\t}\n \t\treturn match[:start] + redactMark + match[len(match)-1:]\n"
+            }
+        }
+    },
+    "wrong": [
+        {
+            "name": "Authorization leak with -H",
+            "scenario": "Redact attached short Authorization",
+            "step": "Then kogen-claudecode-redact-attached-headers: the logged command equals",
+            "files": {
+                "cli/internal/claudecode/arguments.go": {
+                    "patch": "--- a/cli/internal/claudecode/arguments.go\n+++ b/cli/internal/claudecode/arguments.go\n@@ -162,7 +162,7 @@\n \ts = rePrivateKey.ReplaceAllLiteralString(s, redactMark)\n \ts = reURLAuth.ReplaceAllString(s, \"${1}\"+redactMark+\"${2}\")\n \ts = replaceMatches(reAttachedHeader, s, func(s string, m []int) string {\n-\t\tif !secretHeader(s[m[2]:m[3]], s[m[4]:m[5]]) {\n+\t\tif strings.HasPrefix(strings.TrimSpace(s[m[0]:m[2]]), \"-H\") && strings.EqualFold(s[m[2]:m[3]], \"Authorization\") || !secretHeader(s[m[2]:m[3]], s[m[4]:m[5]]) {\n \t\t\treturn s[m[0]:m[1]]\n \t\t}\n \t\treturn s[m[0]:m[4]] + redactMark\n"
+                }
+            }
+        },
+        {
+            "name": "Authorization leak with --header=",
+            "scenario": "Redact equals-attached long Authorization",
+            "step": "Then kogen-claudecode-redact-attached-headers: the logged command equals",
+            "files": {
+                "cli/internal/claudecode/arguments.go": {
+                    "patch": "--- a/cli/internal/claudecode/arguments.go\n+++ b/cli/internal/claudecode/arguments.go\n@@ -162,7 +162,7 @@\n \ts = rePrivateKey.ReplaceAllLiteralString(s, redactMark)\n \ts = reURLAuth.ReplaceAllString(s, \"${1}\"+redactMark+\"${2}\")\n \ts = replaceMatches(reAttachedHeader, s, func(s string, m []int) string {\n-\t\tif !secretHeader(s[m[2]:m[3]], s[m[4]:m[5]]) {\n+\t\tif strings.HasPrefix(strings.TrimSpace(s[m[0]:m[2]]), \"--header=\") && strings.EqualFold(s[m[2]:m[3]], \"Authorization\") || !secretHeader(s[m[2]:m[3]], s[m[4]:m[5]]) {\n \t\t\treturn s[m[0]:m[1]]\n \t\t}\n \t\treturn s[m[0]:m[4]] + redactMark\n"
+                }
+            }
+        },
+        {
+            "name": "Redact only the first part of the API key",
+            "scenario": "Redact the entire attached API key value",
+            "step": "Then kogen-claudecode-redact-attached-headers: the logged command equals",
+            "files": {
+                "cli/internal/claudecode/arguments.go": {
+                    "patch": "--- a/cli/internal/claudecode/arguments.go\n+++ b/cli/internal/claudecode/arguments.go\n@@ -165,6 +165,11 @@\n \t\tif !secretHeader(s[m[2]:m[3]], s[m[4]:m[5]]) {\n \t\t\treturn s[m[0]:m[1]]\n \t\t}\n+\t\tif strings.EqualFold(s[m[2]:m[3]], \"X-Api-Key\") {\n+\t\t\tif i := strings.Index(s[m[4]:m[5]], `\\ `); i >= 0 {\n+\t\t\t\treturn s[m[0]:m[4]] + redactMark + s[m[4]+i+1:m[5]]\n+\t\t\t}\n+\t\t}\n \t\treturn s[m[0]:m[4]] + redactMark\n \t})\n \ts = replaceMatches(reHeader, s, func(s string, m []int) string {\n"
+                }
+            }
+        },
+        {
+            "name": "Redact the public Accept header",
+            "scenario": "Preserve the attached Accept header",
+            "step": "Then kogen-claudecode-redact-attached-headers: the logged command equals",
+            "files": {
+                "cli/internal/claudecode/arguments.go": {
+                    "patch": "--- a/cli/internal/claudecode/arguments.go\n+++ b/cli/internal/claudecode/arguments.go\n@@ -162,7 +162,7 @@\n \ts = rePrivateKey.ReplaceAllLiteralString(s, redactMark)\n \ts = reURLAuth.ReplaceAllString(s, \"${1}\"+redactMark+\"${2}\")\n \ts = replaceMatches(reAttachedHeader, s, func(s string, m []int) string {\n-\t\tif !secretHeader(s[m[2]:m[3]], s[m[4]:m[5]]) {\n+\t\tif !strings.EqualFold(s[m[2]:m[3]], \"Accept\") && !secretHeader(s[m[2]:m[3]], s[m[4]:m[5]]) {\n \t\t\treturn s[m[0]:m[1]]\n \t\t}\n \t\treturn s[m[0]:m[4]] + redactMark\n"
+                }
+            }
+        },
+        {
+            "name": "Redact the public User-Agent header",
+            "scenario": "Preserve the attached User-Agent header and its escaped space",
+            "step": "Then kogen-claudecode-redact-attached-headers: the logged command equals",
+            "files": {
+                "cli/internal/claudecode/arguments.go": {
+                    "patch": "--- a/cli/internal/claudecode/arguments.go\n+++ b/cli/internal/claudecode/arguments.go\n@@ -162,7 +162,7 @@\n \ts = rePrivateKey.ReplaceAllLiteralString(s, redactMark)\n \ts = reURLAuth.ReplaceAllString(s, \"${1}\"+redactMark+\"${2}\")\n \ts = replaceMatches(reAttachedHeader, s, func(s string, m []int) string {\n-\t\tif !secretHeader(s[m[2]:m[3]], s[m[4]:m[5]]) {\n+\t\tif !strings.EqualFold(s[m[2]:m[3]], \"User-Agent\") && !secretHeader(s[m[2]:m[3]], s[m[4]:m[5]]) {\n \t\t\treturn s[m[0]:m[1]]\n \t\t}\n \t\treturn s[m[0]:m[4]] + redactMark\n"
+                }
+            }
+        },
+        {
+            "name": "Consume the next argument along with the attached secret",
+            "scenario": "Redact attached short Authorization",
+            "step": "Then kogen-claudecode-redact-attached-headers: the logged command equals",
+            "files": {
+                "cli/internal/claudecode/arguments.go": {
+                    "patch": "--- a/cli/internal/claudecode/arguments.go\n+++ b/cli/internal/claudecode/arguments.go\n@@ -117,7 +117,7 @@\n const argValue = `\\$'(?:\\\\.|[^'\\\\])*'|\\\\\"(?:\\\\.|[^\"\\\\])*\\\\\"|\\\\'(?:\\\\.|[^'\\\\])*\\\\'|'[^']*'|\"[^\"]*\"|[^\\s'\"` + \"`\" + `;&|()<>]+`\n \n var (\n-\treAttachedHeader = regexp.MustCompile(`(?:^|\\s)(?:-H|--header=)([A-Za-z0-9_-]+):((?:\\\\[^\\r\\n]|[^\\s\\\\'\"` + \"`\" + `;&|()<>])+)`)\n+\treAttachedHeader = regexp.MustCompile(`(?:^|\\s)(?:-H|--header=)([A-Za-z0-9_-]+):((?:\\\\[^\\r\\n]|[^\\s\\\\'\"` + \"`\" + `;&|()<>])+)(?:[ \\t]+[^\\s]+)?`)\n \treHeader         = regexp.MustCompile(`(?i)(?:^|\\s)(?:-H|--header)\\s+(?:\"[A-Za-z0-9_-]+:[^\"\\r\\n]*\"|'[A-Za-z0-9_-]+:[^'\\r\\n]*')`)\n \trePair           = regexp.MustCompile(`(?i)([\"']?[A-Za-z0-9_.-]+[\"']?)(\\s*:\\s*)(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\[redacted\\][^\\s,;}\\]\"']*|[^\\s,;}\\]\"']+)`)\n \treBasicAuth      = regexp.MustCompile(`(^|\\s)(?:'(?:-u|-U|--proxy-user|--user=)=?[^'\\s:]*:[^']*'|\"(?:-u|-U|--proxy-user|--user=)=?[^\"\\s:]*:(?:\\\\.|[^\"\\\\])*\"|(?:-u|--user=|-U(?:\\s+|=)?|--proxy-user(?:\\s+|=)?)(?:\"[^\"\\s:]*:(?:\\\\.|[^\"\\\\])*\"|'[^'\\s:]*:[^']*'|[^\\s:'\"]*:[^\\s'\";&|()<>]*)|(?:-u|--user)\\s+(?:\"[^\"\\s:]+:(?:\\\\.|[^\"\\\\])*\"|'[^'\\s:]+:[^']*'|[^\\s:'\"]+:[^\\s'\";&|()<>]+))`)\n"
+                }
+            }
+        }
+    ]
+}

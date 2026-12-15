@@ -62,3 +62,21 @@ func TestRedactDottedNames(t *testing.T) {
 		})
 	}
 }
+
+func TestRedactAttachedHeaders(t *testing.T) {
+	tests := []struct{ name, input, want string }{
+		{"short authorization", `curl -HAuthorization:Bearer\ topsecret123 https://example.com`, `curl -HAuthorization:[redacted] https://example.com`},
+		{"long authorization", `curl --header=Authorization:Bearer\ topsecret123 https://example.com`, `curl --header=Authorization:[redacted] https://example.com`},
+		{"api key", `curl -HX-Api-Key:first\ second https://example.com`, `curl -HX-Api-Key:[redacted] https://example.com`},
+		{"consecutive secret headers", `curl -HX-Api-Key:first\ second -HX-Token:third\ fourth https://example.com`, `curl -HX-Api-Key:[redacted] -HX-Token:[redacted] https://example.com`},
+		{"accept", `curl -HAccept:application/json https://example.com`, `curl -HAccept:application/json https://example.com`},
+		{"user agent", `curl -HUser-Agent:my\ agent https://example.com`, `curl -HUser-Agent:my\ agent https://example.com`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := redactSecrets(tc.input, nil); got != tc.want {
+				t.Errorf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
