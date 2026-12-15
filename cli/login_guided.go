@@ -220,6 +220,7 @@ func readSecretLine(s *sys.Session, in provider.Input, lines *bufio.Reader) (str
 // baseURL; every other line, the shape and review roles included, stays as it is.
 func withBuildRole(text, baseURL string) (string, error) {
 	text = strings.TrimPrefix(text, "\uFEFF")
+	text = strings.ReplaceAll(text, "\r\n", "\n")
 	lines := strings.Split(text, "\n")
 	if text == "" {
 		lines = nil

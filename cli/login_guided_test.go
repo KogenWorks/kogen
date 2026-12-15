@@ -242,3 +242,29 @@ func TestGuidedQwenCloudDeclinedSaveOffersNoTest(t *testing.T) {
 		t.Fatalf("calls %d err %v out %s", *calls, err, out)
 	}
 }
+func TestWithBuildRoleCRLF(t *testing.T) {
+	const url = "https://example.com/v1"
+	const build = "  build:\n    provider: openai-compatible\n    model: qwen4-max\n    effort: high\n    base_url: https://example.com/v1\n"
+	for _, tc := range []struct{ name, input, want string }{
+		{
+			"insert",
+			"models:\r\n  shape:\r\n    provider: chatgpt\r\n",
+			"models:\n  shape:\n    provider: chatgpt\n" + build,
+		},
+		{
+			"replace",
+			"# lineup\r\nmodels:\r\n  shape:\r\n    provider: chatgpt\r\n  build:\r\n    provider: chatgpt\r\n\r\n  # review\r\n  review:\r\n    provider: chatgpt\r\n",
+			"# lineup\nmodels:\n  shape:\n    provider: chatgpt\n" + build + "\n  # review\n  review:\n    provider: chatgpt\n",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := withBuildRole(tc.input, url)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.want {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
