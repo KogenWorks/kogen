@@ -294,7 +294,7 @@ func redactCookies(s string) string {
 	return b.String()
 }
 func isNameByte(c byte) bool {
-	return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-'
+	return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == '.'
 }
 
 // replaceMatches replaces every match of re in s by fn(s, submatch indexes).

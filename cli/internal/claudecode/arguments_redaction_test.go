@@ -46,6 +46,13 @@ func TestRedactDottedNames(t *testing.T) {
 		{"unquoted pair", `auth.token: examplevalue`, `auth.token: [redacted]`},
 		{"nonsecret flag", `--log.level info`, `--log.level info`},
 		{"nonsecret pair", `"app.name": "demo"`, `"app.name": "demo"`},
+		{"api key assignment", `api.key=secret123456`, `api.key=[redacted]`},
+		{"access key assignment", `access.key=secret123456`, `access.key=[redacted]`},
+		{"private key assignment", `private.key=secret123456`, `private.key=[redacted]`},
+		{"qualified signing key assignment", `auth.signing.key=secret123456`, `auth.signing.key=[redacted]`},
+		{"nested assignment", `--set=api.key=secret123456`, `--set=api.key=[redacted]`},
+		{"exempt assignment", `api.key.path=/tmp/key`, `api.key.path=/tmp/key`},
+		{"nonsecret assignment", `api.version=2`, `api.version=2`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
