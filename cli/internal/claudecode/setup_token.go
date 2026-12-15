@@ -181,7 +181,7 @@ func escapeLength(p []byte) int {
 	return 0
 }
 
-var terminalEscapes = regexp.MustCompile("\x1b\\[[0-?]*[ -/]*[@-~]|\x1b\\][^\x07\x1b]*(?:\x07|\x1b\\\\)|\x1b[PX^_](?s:.*?)\x1b\\\\|\x1b[ -/]+[0-~]")
+var terminalEscapes = regexp.MustCompile("\x1b\\[[0-?]*[ -/]*[@-~]|\x1b\\][^\x07\x1b]*(?:\x07|\x1b\\\\)|\x1b[PX^_](?s:.*?)\x1b\\\\|\x1b[ -/]+[0-~]|\x1b[0-OQ-WY-Z\\\\`-~]")
 var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 // parseSetupToken is the token on the success screen in the runtime's standard output: the

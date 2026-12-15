@@ -1,0 +1,81 @@
+{
+  "correct": {
+    "files": {
+      "cli/internal/claudecode/setup_token.go": {
+        "patch": "--- a/cli/internal/claudecode/setup_token.go\n+++ b/cli/internal/claudecode/setup_token.go\n@@ -182,5 +182,5 @@\n }\n \n-var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]\")\n+var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]|\\x1b[0-OQ-WY-Z\\\\x5c\\\\x60-~]\")\n var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)\n \n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "Strip short escapes only below the marker",
+      "scenario": "Strip short escapes without changing token validation",
+      "step": "Then kogen-setup-token-two-byte-esc-v2: the parser returns the exact token for each setup message",
+      "files": {
+        "cli/internal/claudecode/setup_token.go": {
+          "patch": "--- a/cli/internal/claudecode/setup_token.go\n+++ b/cli/internal/claudecode/setup_token.go\n@@ -182,5 +182,6 @@\n }\n \n-var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]|\\x1b[0-OQ-WY-Z\\\\x5c\\\\x60-~]\")\n+var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]\")\n+var shortTerminalEscapes = regexp.MustCompile(\"\\x1b[0-OQ-WY-Z\\\\x5c\\\\x60-~]\")\n var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)\n \n@@ -190,5 +191,7 @@\n // that is made of ASCII letters, digits, '-' and '_'.\n func parseSetupToken(stdout string) string {\n-\ttext := strings.ReplaceAll(terminalEscapes.ReplaceAllString(stdout, \"\"), \"\\r\", \"\")\n+\tfirst, rest, _ := strings.Cut(stdout, \"\\n\")\n+\trest = shortTerminalEscapes.ReplaceAllString(rest, \"\")\n+\ttext := strings.ReplaceAll(terminalEscapes.ReplaceAllString(first+\"\\n\"+rest, \"\"), \"\\r\", \"\")\n \tlines := strings.Split(text, \"\\n\")\n \tstart := -1\n"
+        }
+      }
+    },
+    {
+      "name": "Strip short escapes only on the marker line",
+      "scenario": "Strip short escapes without changing token validation",
+      "step": "Then kogen-setup-token-two-byte-esc-v2: the parser returns the exact token for each setup message",
+      "files": {
+        "cli/internal/claudecode/setup_token.go": {
+          "patch": "--- a/cli/internal/claudecode/setup_token.go\n+++ b/cli/internal/claudecode/setup_token.go\n@@ -182,5 +182,6 @@\n }\n \n-var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]|\\x1b[0-OQ-WY-Z\\\\x5c\\\\x60-~]\")\n+var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]\")\n+var shortTerminalEscapes = regexp.MustCompile(\"\\x1b[0-OQ-WY-Z\\\\x5c\\\\x60-~]\")\n var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)\n \n@@ -190,5 +191,7 @@\n // that is made of ASCII letters, digits, '-' and '_'.\n func parseSetupToken(stdout string) string {\n-\ttext := strings.ReplaceAll(terminalEscapes.ReplaceAllString(stdout, \"\"), \"\\r\", \"\")\n+\tfirst, rest, _ := strings.Cut(stdout, \"\\n\")\n+\tfirst = shortTerminalEscapes.ReplaceAllString(first, \"\")\n+\ttext := strings.ReplaceAll(terminalEscapes.ReplaceAllString(first+\"\\n\"+rest, \"\"), \"\\r\", \"\")\n \tlines := strings.Split(text, \"\\n\")\n \tstart := -1\n"
+        }
+      }
+    },
+    {
+      "name": "Exclude the lower and upper endpoints",
+      "scenario": "Strip short escapes without changing token validation",
+      "step": "Then kogen-setup-token-two-byte-esc-v2: the parser returns the exact token for each setup message",
+      "files": {
+        "cli/internal/claudecode/setup_token.go": {
+          "patch": "--- a/cli/internal/claudecode/setup_token.go\n+++ b/cli/internal/claudecode/setup_token.go\n@@ -182,5 +182,5 @@\n }\n \n-var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]|\\x1b[0-OQ-WY-Z\\\\x5c\\\\x60-~]\")\n+var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]|\\x1b[1-OQ-WY-Z\\\\x5c\\\\x60-}]\")\n var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)\n \n"
+        }
+      }
+    },
+    {
+      "name": "Strip incomplete longer control introducers as short escapes",
+      "scenario": "Strip short escapes without changing token validation",
+      "step": "Then kogen-setup-token-two-byte-esc-v2: the parser returns the exact token for each setup message",
+      "files": {
+        "cli/internal/claudecode/setup_token.go": {
+          "patch": "--- a/cli/internal/claudecode/setup_token.go\n+++ b/cli/internal/claudecode/setup_token.go\n@@ -182,5 +182,5 @@\n }\n \n-var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]|\\x1b[0-OQ-WY-Z\\\\x5c\\\\x60-~]\")\n+var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]|\\x1b[0-~]\")\n var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)\n \n"
+        }
+      }
+    },
+    {
+      "name": "Do not strip complete OSC controls",
+      "scenario": "Strip short escapes without changing token validation",
+      "step": "Then kogen-setup-token-two-byte-esc-v2: the parser returns the exact token for each setup message",
+      "files": {
+        "cli/internal/claudecode/setup_token.go": {
+          "patch": "--- a/cli/internal/claudecode/setup_token.go\n+++ b/cli/internal/claudecode/setup_token.go\n@@ -182,5 +182,5 @@\n }\n \n-var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]|\\x1b[0-OQ-WY-Z\\\\x5c\\\\x60-~]\")\n+var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]|\\x1b[0-OQ-WY-Z\\\\x5c\\\\x60-~]\")\n var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)\n \n"
+        }
+      }
+    },
+    {
+      "name": "Do not strip complete DCS, SOS, PM or APC control strings",
+      "scenario": "Strip short escapes without changing token validation",
+      "step": "Then kogen-setup-token-two-byte-esc-v2: the parser returns the exact token for each setup message",
+      "files": {
+        "cli/internal/claudecode/setup_token.go": {
+          "patch": "--- a/cli/internal/claudecode/setup_token.go\n+++ b/cli/internal/claudecode/setup_token.go\n@@ -182,5 +182,5 @@\n }\n \n-var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]|\\x1b[0-OQ-WY-Z\\\\x5c\\\\x60-~]\")\n+var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[ -/]+[0-~]|\\x1b[0-OQ-WY-Z\\\\x5c\\\\x60-~]\")\n var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)\n \n"
+        }
+      }
+    },
+    {
+      "name": "Allow invalid token characters",
+      "scenario": "Strip short escapes without changing token validation",
+      "step": "Then kogen-setup-token-two-byte-esc-v2: the parser returns the exact token for each setup message",
+      "files": {
+        "cli/internal/claudecode/setup_token.go": {
+          "patch": "--- a/cli/internal/claudecode/setup_token.go\n+++ b/cli/internal/claudecode/setup_token.go\n@@ -183,5 +183,5 @@\n \n var terminalEscapes = regexp.MustCompile(\"\\x1b\\\\[[0-?]*[ -/]*[@-~]|\\x1b\\\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\\\\\)|\\x1b[PX^_](?s:.*?)\\x1b\\\\\\\\|\\x1b[ -/]+[0-~]|\\x1b[0-OQ-WY-Z\\\\x5c\\\\x60-~]\")\n-var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)\n+var tokenRe = regexp.MustCompile(`^.+$`)\n \n // parseSetupToken is the token on the success screen in the runtime's standard output: the\n"
+        }
+      }
+    }
+  ]
+}

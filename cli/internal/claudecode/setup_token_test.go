@@ -61,6 +61,12 @@ func TestParseSetupToken(t *testing.T) {
 		name, screen, want string
 	}{
 		{"trimmed token", "Open the browser.\nYour OAuth token:\n  fake-token_123 \t\n", "fake-token_123"},
+		{"reported message", "Your \x1b7OAuth token:\n\x1b8sk-ant-oat01-abc_123\x1bM\nStore this token securely\n", "sk-ant-oat01-abc_123"},
+		{"lower endpoint and neighbor", "Your OAuth token:\nfake\x1b0-\x1b1token_123\n", "fake-token_123"},
+		{"upper endpoint and neighbor", "Your OAuth token:\nfake\x1b}-\x1b~token_123\n", "fake-token_123"},
+		{"other short escapes", "Your OAuth token:\nfake\x1bO-\x1bQto\x1bWk\x1bYe\x1bZn\x1b\\_\x1b`123\x1bc\n", "fake-token_123"},
+		{"below final range", "Your OAuth token:\nfake-token_123\x1b/\n", ""},
+		{"above final range", "Your OAuth token:\nfake-token_123\x1b\x7f\n", ""},
 		{"missing marker", "arbitrary-screen-text\n", ""},
 		{"missing token", "Your OAuth token:\n \t\n", ""},
 		{"wrapped token with terminal escapes", "Your OAuth token:\n  fake-\x1b[0m\r\n  token_\x1b[2K\n  123\x1b]0;title\x07\n", "fake-token_123"},
