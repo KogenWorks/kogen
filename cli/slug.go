@@ -15,12 +15,13 @@ const maxIntentSlug = 48
 
 func validateSlug(raw string) error {
 	var problems []string
-	if len(raw) < 3 {
+	runes := []rune(raw)
+	if len(runes) < 3 {
 		problems = append(problems, "minimum length is 3 characters")
 	}
 	var suggestion strings.Builder
 	dash := false
-	for pos, c := range raw {
+	for pos, c := range runes {
 		switch {
 		case c >= 'A' && c <= 'Z':
 			problems = append(problems, fmt.Sprintf("uppercase %q at position %d", c, pos+1))
@@ -37,10 +38,10 @@ func validateSlug(raw string) error {
 				if pos == 0 {
 					problems = append(problems, "leading dash at position 1")
 				}
-				if pos == len(raw)-1 {
+				if pos == len(runes)-1 {
 					problems = append(problems, fmt.Sprintf("trailing dash at position %d", pos+1))
 				}
-				if pos > 0 && raw[pos-1] == '-' {
+				if pos > 0 && runes[pos-1] == '-' {
 					problems = append(problems, fmt.Sprintf("double dash at position %d", pos+1))
 				}
 			}

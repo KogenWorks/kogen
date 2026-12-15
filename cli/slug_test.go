@@ -23,6 +23,10 @@ func TestSlugValidation(t *testing.T) {
 		{"-abc-", "abc", []string{"leading dash at position 1", "trailing dash at position 5"}},
 		{"A_", "axx", []string{"minimum length is 3 characters", "uppercase 'A' at position 1", "invalid character '_' at position 2"}},
 		{"a/b.c", "a-b-c", []string{"invalid character '/' at position 2", "invalid character '.' at position 4"}},
+		{"éé", "xxx", []string{"minimum length is 3 characters", "invalid character 'é' at position 1", "invalid character 'é' at position 2"}},
+		{"aé-", "axx", []string{"invalid character 'é' at position 2", "trailing dash at position 3"}},
+		{"aé--b", "a-b", []string{"invalid character 'é' at position 2", "double dash at position 4"}},
+		{"éA_", "axx", []string{"invalid character 'é' at position 1", "uppercase 'A' at position 2", "invalid character '_' at position 3"}},
 	} {
 		err := validateSlug(tt.raw)
 		if err == nil {
