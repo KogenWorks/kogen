@@ -290,9 +290,9 @@ func TestModelsChecks(t *testing.T) {
 		root := t.TempDir()
 		writeProjectFile(t, root, project.ConfigPath, projectText)
 		writeProjectFile(t, root, project.ModelsPath, "models:\n  shape: {provider: supergrok, model: grok-4.7, effort: high}\n  build: {provider: supergrok, model: grok-4.7, effort: high}\n  review: {provider: supergrok, model: grok-4.7, effort: high}\n")
-		writeProjectFile(t, root, project.LocalModelsPath, "models:\n  build: {provider: opencode-go, model: kimi-k3, effort: high}\n")
+		writeProjectFile(t, root, project.LocalModelsPath, "models:\n  build: {provider: chatgpt, model: gpt-6.1-terra, effort: high}\n")
 		c := checkModels(root, Input{Home: home})
-		want := Check{"models", "fail", "shape: supergrok has no stored login; build: opencode-go has no stored login; review: supergrok has no stored login", "kogen provider login supergrok; kogen provider login opencode-go"}
+		want := Check{"models", "fail", "shape: supergrok has no stored login; build: chatgpt has no stored login; review: supergrok has no stored login", "kogen provider login supergrok; kogen provider login chatgpt"}
 		if c != want {
 			t.Fatalf("%+v", c)
 		}
