@@ -147,3 +147,50 @@ func TestIntentBuildResultAttempt(t *testing.T) {
 		})
 	}
 }
+
+func TestIntentBuildResultCRLF(t *testing.T) {
+	const card = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	const commit = "7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a"
+	for _, tc := range []struct {
+		name, terminal, outcome, line, buildID, commit string
+		exit                                           int
+	}{
+		{"landed", "landed " + approveSlug + " 7a7a7a7a (Build 1a2b3c4d)", "ok", "", "1a2b3c4d", commit, 0},
+		{"failed", "failed " + approveSlug + ": no_progress (Build 1a2b3c4d)", "failed", "failed " + approveSlug + ": no_progress (Build 1a2b3c4d)", "1a2b3c4d", "", 1},
+		{"stopped", "stopped " + approveSlug + ": interrupted (Build 1a2b3c4d)", "stopped", "stopped " + approveSlug + ": interrupted (Build 1a2b3c4d)", "1a2b3c4d", "", 130},
+		{"last", "checks: tests passed", "failed", "checks: tests passed", "", "", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			project := t.TempDir()
+			if tc.commit != "" {
+				dir := filepath.Join(project, ".kogen", "local", "runs", "1a2b3c4d")
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "result.json"), []byte(`{"commit":"`+tc.commit+`"}`), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			output := "Next: kogen intent build " + approveSlug + "\r\nSHA-256: " + card + "\r\n" + tc.terminal + "\r\n"
+			if tc.name == "failed" || tc.name == "stopped" {
+				output += "checks: tests passed\r\n"
+			}
+			var stdout strings.Builder
+			withResult(&invocation{command: "build", slug: approveSlug}, project, func() int {
+				out := seenWriter{&stdout}
+				out.Write([]byte(output))
+				return tc.exit
+			})
+			if stdout.String() != output {
+				t.Errorf("stdout got %q, want %q", stdout.String(), output)
+			}
+			r := readStageResult(t, &approveCLI{Root: project}, "build")
+			for field, want := range map[string]string{"outcome": tc.outcome, "line": tc.line, "build_id": tc.buildID, "commit": tc.commit, "card_sha256": card, "next": "Next: kogen intent build " + approveSlug} {
+				got, _ := r[field].(string)
+				if got != want {
+					t.Errorf("%s got %q, want %q", field, got, want)
+				}
+			}
+		})
+	}
+}

@@ -59,6 +59,7 @@ func (s seenWriter) Write(p []byte) (int, error) {
 }
 
 func noteLine(l string) {
+	l = strings.TrimSuffix(l, "\r")
 	if strings.TrimSpace(l) == "" {
 		return
 	}

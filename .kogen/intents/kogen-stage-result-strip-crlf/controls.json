@@ -1,0 +1,7 @@
+{
+  "correct": {"files": {"cli/result.go": {"patch": "--- a/cli/result.go\n+++ b/cli/result.go\n@@ -59,6 +59,7 @@\n }\n \n func noteLine(l string) {\n+\tl = strings.TrimSuffix(l, \"\\r\")\n \tif strings.TrimSpace(l) == \"\" {\n \t\treturn\n \t}\n"}}},
+  "wrong": [
+    {"name": "Leave CRLF lines unnormalized", "scenario": "Record exact fields regardless of line ending", "step": "Then kogen-stage-result-strip-crlf: every ending produces these exact JSON fields:", "files": {"cli/result.go": {"patch": "--- a/cli/result.go\n+++ b/cli/result.go\n@@ -59,7 +59,6 @@\n }\n \n func noteLine(l string) {\n-\tl = strings.TrimSuffix(l, \"\\r\")\n \tif strings.TrimSpace(l) == \"\" {\n \t\treturn\n \t}\n"}}},
+    {"name": "Only recognize CRLF and discard plain stage lines", "scenario": "Record exact fields regardless of line ending", "step": "Then kogen-stage-result-strip-crlf: every ending produces these exact JSON fields:", "files": {"cli/result.go": {"patch": "--- a/cli/result.go\n+++ b/cli/result.go\n@@ -59,7 +59,10 @@\n }\n \n func noteLine(l string) {\n+\tif !strings.HasSuffix(l, \"\\r\") {\n+\t\treturn\n+\t}\n \tl = strings.TrimSuffix(l, \"\\r\")\n \tif strings.TrimSpace(l) == \"\" {\n \t\treturn\n"}}}
+  ]
+}
