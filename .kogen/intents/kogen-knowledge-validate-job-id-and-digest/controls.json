@@ -1,0 +1,81 @@
+{
+  "correct": {
+    "files": {
+      "cli/knowledge.go": {
+        "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -11,6 +11,7 @@\n \t\"os\"\n \t\"path/filepath\"\n \t\"strings\"\n+\t\"unicode\"\n \n \t\"github.com/KogenAI/kogen-coordinator/knowledge\"\n \t\"github.com/KogenAI/kogen-coordinator/project\"\n@@ -97,6 +98,17 @@\n \treturn cp.State.Slug, nil\n }\n \n+func validKnowledgeJobID(id string) bool {\n+\treturn id != \"\" && id != \".\" && id != \"..\" && filepath.IsLocal(id) && filepath.Base(id) == id && !strings.ContainsAny(id, `/\\`) &&\n+\t\tstrings.IndexFunc(id, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) < 0\n+}\n+\n+func validKnowledgeDigest(digest string) bool {\n+\treturn len(digest) == 64 && strings.IndexFunc(digest, func(r rune) bool {\n+\t\treturn (r < '0' || r > '9') && (r < 'a' || r > 'f')\n+\t}) < 0\n+}\n+\n func prepareKnowledge(ctx context.Context, job *engineJob, path, tokenPath string) (func() error, error) {\n \tcmd := job.inv.command\n \tif cmd == \"init\" || cmd == \"recover\" {\n@@ -120,7 +132,7 @@\n \tvar in knowledgeJob\n \tdec := json.NewDecoder(bytes.NewReader(data))\n \tdec.DisallowUnknownFields()\n-\tif dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || in.ID == \"\" || in.Slug == \"\" || in.Root != root || (!in.Canon && in.Product == \"\") {\n+\tif dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || !validKnowledgeJobID(in.ID) || in.Slug == \"\" || in.Root != root || (!in.Canon && in.Product == \"\") {\n \t\treturn nil, errors.New(\"invalid knowledge job or checkout\")\n \t}\n \tslug, err := knowledgeSlug(*job)\n@@ -149,7 +161,7 @@\n \t\trec = knowledgeReceipt{}\n \t\treceiptDecoder := json.NewDecoder(bytes.NewReader(b))\n \t\treceiptDecoder.DisallowUnknownFields()\n-\t\tif e != nil || receiptDecoder.Decode(&rec) != nil || receiptDecoder.Decode(new(any)) != io.EOF || rec.Task == \"\" || rec.Job != key || len(rec.Digest) != 64 {\n+\t\tif e != nil || receiptDecoder.Decode(&rec) != nil || receiptDecoder.Decode(new(any)) != io.EOF || rec.Task == \"\" || rec.Job != key || !validKnowledgeDigest(rec.Digest) {\n \t\t\treturn nil, errors.New(\"knowledge receipt does not match the dispatch\")\n \t\t}\n \t\treq.Resume = true\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "Allow dot components as job IDs",
+      "scenario": "Reject invalid knowledge job IDs",
+      "step": "Then kogen-knowledge-validate-job-id-and-digest: each new Shape dispatch with the following JSON job IDs returns \"invalid knowledge job or checkout\"",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -99,7 +99,7 @@\n }\n \n func validKnowledgeJobID(id string) bool {\n-\treturn id != \"\" && id != \".\" && id != \"..\" && filepath.IsLocal(id) && filepath.Base(id) == id && !strings.ContainsAny(id, `/\\`) &&\n+\treturn id == \".\" || id == \"..\" || id != \"\" && id != \".\" && id != \"..\" && filepath.IsLocal(id) && filepath.Base(id) == id && !strings.ContainsAny(id, `/\\`) &&\n \t\tstrings.IndexFunc(id, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) < 0\n }\n \n"
+        }
+      }
+    },
+    {
+      "name": "Allow paths instead of local single-component IDs",
+      "scenario": "Reject invalid knowledge job IDs",
+      "step": "Then kogen-knowledge-validate-job-id-and-digest: each new Shape dispatch with the following JSON job IDs returns \"invalid knowledge job or checkout\"",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -99,7 +99,7 @@\n }\n \n func validKnowledgeJobID(id string) bool {\n-\treturn id != \"\" && id != \".\" && id != \"..\" && filepath.IsLocal(id) && filepath.Base(id) == id && !strings.ContainsAny(id, `/\\`) &&\n+\treturn id != \"\" && id != \".\" && id != \"..\" &&\n \t\tstrings.IndexFunc(id, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) < 0\n }\n \n"
+        }
+      }
+    },
+    {
+      "name": "Allow whitespace and controls in job IDs",
+      "scenario": "Reject invalid knowledge job IDs",
+      "step": "Then kogen-knowledge-validate-job-id-and-digest: each new Shape dispatch with the following JSON job IDs returns \"invalid knowledge job or checkout\"",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -11,7 +11,6 @@\n \t\"os\"\n \t\"path/filepath\"\n \t\"strings\"\n-\t\"unicode\"\n \n \t\"github.com/KogenAI/kogen-coordinator/knowledge\"\n \t\"github.com/KogenAI/kogen-coordinator/project\"\n@@ -99,8 +98,7 @@\n }\n \n func validKnowledgeJobID(id string) bool {\n-\treturn id != \"\" && id != \".\" && id != \"..\" && filepath.IsLocal(id) && filepath.Base(id) == id && !strings.ContainsAny(id, `/\\`) &&\n-\t\tstrings.IndexFunc(id, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) < 0\n+\treturn id != \"\" && id != \".\" && id != \"..\" && filepath.IsLocal(id) && filepath.Base(id) == id && !strings.ContainsAny(id, `/\\`)\n }\n \n func validKnowledgeDigest(digest string) bool {\n"
+        }
+      }
+    },
+    {
+      "name": "Check digest length only",
+      "scenario": "Reject malformed knowledge receipt digests",
+      "step": "Then kogen-knowledge-validate-job-id-and-digest: each matching Shape receipt with the following knowledge_sha256 values returns \"knowledge receipt does not match the dispatch\"",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -105,7 +105,7 @@\n \n func validKnowledgeDigest(digest string) bool {\n \treturn len(digest) == 64 && strings.IndexFunc(digest, func(r rune) bool {\n-\t\treturn (r < '0' || r > '9') && (r < 'a' || r > 'f')\n+\t\treturn false\n \t}) < 0\n }\n \n"
+        }
+      }
+    },
+    {
+      "name": "Allow uppercase hexadecimal digests",
+      "scenario": "Reject malformed knowledge receipt digests",
+      "step": "Then kogen-knowledge-validate-job-id-and-digest: each matching Shape receipt with the following knowledge_sha256 values returns \"knowledge receipt does not match the dispatch\"",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -105,7 +105,7 @@\n \n func validKnowledgeDigest(digest string) bool {\n \treturn len(digest) == 64 && strings.IndexFunc(digest, func(r rune) bool {\n-\t\treturn (r < '0' || r > '9') && (r < 'a' || r > 'f')\n+\t\treturn (r < '0' || r > '9') && (r < 'a' || r > 'f') && (r < 'A' || r > 'F')\n \t}) < 0\n }\n \n"
+        }
+      }
+    },
+    {
+      "name": "Accept lowercase hexadecimal digests of any length",
+      "scenario": "Reject malformed knowledge receipt digests",
+      "step": "Then kogen-knowledge-validate-job-id-and-digest: each matching Shape receipt with the following knowledge_sha256 values returns \"knowledge receipt does not match the dispatch\"",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -104,7 +104,7 @@\n }\n \n func validKnowledgeDigest(digest string) bool {\n-\treturn len(digest) == 64 && strings.IndexFunc(digest, func(r rune) bool {\n+\treturn strings.IndexFunc(digest, func(r rune) bool {\n \t\treturn (r < '0' || r > '9') && (r < 'a' || r > 'f')\n \t}) < 0\n }\n"
+        }
+      }
+    },
+    {
+      "name": "Skip reuse of a valid saved receipt",
+      "scenario": "Keep valid knowledge dispatch and receipt behavior",
+      "step": "Then kogen-knowledge-validate-job-id-and-digest: each following JSON job ID succeeds in Shape and its saved lowercase hexadecimal receipt restores the original request on a follow-up Shape",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -164,7 +164,7 @@\n \t\tif e != nil || receiptDecoder.Decode(&rec) != nil || receiptDecoder.Decode(new(any)) != io.EOF || rec.Task == \"\" || rec.Job != key || !validKnowledgeDigest(rec.Digest) {\n \t\t\treturn nil, errors.New(\"knowledge receipt does not match the dispatch\")\n \t\t}\n-\t\treq.Resume = true\n+\t\treq.Resume = false\n \t\treq.ExpectedDigest = rec.Digest\n \t} else if !os.IsNotExist(err) || cmd != \"shape\" || job.inv.hash != \"\" {\n \t\treturn nil, errors.New(\"knowledge intake requires the original Shape job and receipt\")\n"
+        }
+      }
+    }
+  ]
+}

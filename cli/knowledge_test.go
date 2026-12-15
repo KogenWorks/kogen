@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -128,4 +130,55 @@ func TestKnowledgeDispatch(t *testing.T) {
 	}
 	writeKnowledgeFixture(t, target, "swapped")
 	run(path, false)
+}
+
+func TestKnowledgeDispatchValidation(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "job.json")
+	job := engineJob{project: root, inv: &invocation{command: "shape", slug: "bookmark"}, request: "request"}
+	for _, tc := range []struct{ name, id string }{
+		{"empty", ""}, {"dot", "."}, {"parent", ".."}, {"escape", "../escape"},
+		{"slash", "a/b"}, {"absolute", "/escape"}, {"backslash", `a\b`},
+		{"space", "a b"}, {"only space", " "}, {"unicode space", "a\u00a0b"},
+		{"tab", "a\tb"}, {"control", "a\x7fb"}, {"unicode control", "a\u0085b"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := json.Marshal(knowledgeJob{Root: root, ID: tc.id, Slug: "bookmark", Canon: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeKnowledgeFixture(t, path, string(raw))
+			done, err := prepareKnowledge(context.Background(), &job, path, "")
+			if done != nil || err == nil || err.Error() != "invalid knowledge job or checkout" {
+				t.Fatalf("got completion present=%v error=%v; want nil completion and invalid knowledge job or checkout", done != nil, err)
+			}
+		})
+	}
+	raw, err := json.Marshal(knowledgeJob{Root: root, ID: "trial", Slug: "bookmark", Canon: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeKnowledgeFixture(t, path, string(raw))
+	for _, tc := range []struct{ name, digest string }{
+		{"non-hex", strings.Repeat("Z", 64)},
+		{"mixed case", "A" + strings.Repeat("a", 63)},
+		{"uppercase", strings.Repeat("ABCDEF01", 8)},
+		{"short", strings.Repeat("a", 63)},
+		{"long", strings.Repeat("a", 65)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec, err := json.Marshal(knowledgeReceipt{Job: fmt.Sprintf("%x", sha256.Sum256(raw)), Task: "request", Digest: tc.digest})
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeKnowledgeFixture(t, path+".receipt", string(rec))
+			done, err := prepareKnowledge(context.Background(), &job, path, "")
+			if done != nil || err == nil || err.Error() != "knowledge receipt does not match the dispatch" {
+				t.Fatalf("got completion present=%v error=%v; want nil completion and knowledge receipt does not match the dispatch", done != nil, err)
+			}
+		})
+	}
 }

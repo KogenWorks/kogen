@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/KogenAI/kogen-coordinator/knowledge"
 	"github.com/KogenAI/kogen-coordinator/project"
@@ -120,7 +121,7 @@ func prepareKnowledge(ctx context.Context, job *engineJob, path, tokenPath strin
 	var in knowledgeJob
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || in.ID == "" || in.Slug == "" || in.Root != root || (!in.Canon && in.Product == "") {
+	if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || !filepath.IsLocal(in.ID) || filepath.Base(in.ID) != in.ID || in.ID == "." || strings.ContainsAny(in.ID, `/\`) || strings.IndexFunc(in.ID, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 || in.Slug == "" || in.Root != root || (!in.Canon && in.Product == "") {
 		return nil, errors.New("invalid knowledge job or checkout")
 	}
 	slug, err := knowledgeSlug(*job)
@@ -149,7 +150,7 @@ func prepareKnowledge(ctx context.Context, job *engineJob, path, tokenPath strin
 		rec = knowledgeReceipt{}
 		receiptDecoder := json.NewDecoder(bytes.NewReader(b))
 		receiptDecoder.DisallowUnknownFields()
-		if e != nil || receiptDecoder.Decode(&rec) != nil || receiptDecoder.Decode(new(any)) != io.EOF || rec.Task == "" || rec.Job != key || len(rec.Digest) != 64 {
+		if e != nil || receiptDecoder.Decode(&rec) != nil || receiptDecoder.Decode(new(any)) != io.EOF || rec.Task == "" || rec.Job != key || len(rec.Digest) != 64 || strings.IndexFunc(rec.Digest, func(r rune) bool { return !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') }) >= 0 {
 			return nil, errors.New("knowledge receipt does not match the dispatch")
 		}
 		req.Resume = true
