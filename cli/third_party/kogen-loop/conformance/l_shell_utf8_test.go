@@ -62,7 +62,7 @@ func runUTF8Shell(t *testing.T, commands ...string) (*utf8Requester, string) {
 		calls = append(calls, fakeCall(fmt.Sprint(i), "shell", string(args)))
 	}
 	r := &utf8Requester{t: t, scripted: scripted{responses: []*provider.Response{respond("r1", calls...), respond("r2")}}}
-	if _, err := loop.Run(context.Background(), roundWith(t, w), []any{userMessage("go")}, r, loop.Hooks{}); err != nil {
+	if _, err := runGoalFixture(2, context.Background(), roundWith(t, w), []any{userMessage("go")}, r, loop.Hooks{}); err != nil {
 		t.Fatal(err)
 	}
 	if len(r.outputs) != len(commands) {

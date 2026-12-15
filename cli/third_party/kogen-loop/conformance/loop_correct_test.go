@@ -307,12 +307,12 @@ func lcReplayed(t *testing.T, answer map[string]any) (items []map[string]any, in
 	f := newFakeProvider(t, []exchange{{Items: []map[string]any{answer}}})
 	rd := roundWith(t, w)
 	rd.Role = provider.Role{Provider: "chatgpt", Model: "fixture-model", Effort: "medium"}
-	res, err := loop.Run(context.Background(), rd, []any{userMessage("go")}, direct(t, w, f), loop.Hooks{})
+	res, err := runGoalFixture(1, context.Background(), rd, []any{userMessage("go")}, direct(t, w, f), loop.Hooks{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Ending != loop.EndNoCall {
-		t.Fatalf("ending %v", res.Ending)
+	if res.Outcome != loop.GoalReached {
+		t.Fatalf("ending %v", res.Outcome)
 	}
 	return res.Response.Items, res.Input
 }

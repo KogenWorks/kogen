@@ -48,7 +48,7 @@ func cacheSetup(t *testing.T, role provider.Role, count int) (*fakeProvider, loo
 
 func cacheRound(t *testing.T, s *loop.Session) {
 	t.Helper()
-	if _, err := s.Round(context.Background(), "hello"); err != nil {
+	if _, err := s.Round(context.Background(), "hello", fixtureGoal(1)); err != nil {
 		t.Fatal(err)
 	}
 }

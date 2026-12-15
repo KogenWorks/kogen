@@ -44,8 +44,6 @@ func TestDropBoundsRemoved(t *testing.T) {
 	}
 }
 
-// A run that keeps getting handled nonterminal calls has no round-count or progress stop; it
-// ends only by a terminal call, a response without a call or an error.
 func TestDropBoundsDefaultBehavior(t *testing.T) {
 	t.Parallel()
 	const repeated = 6
@@ -57,18 +55,18 @@ func TestDropBoundsDefaultBehavior(t *testing.T) {
 	for i := 1; i <= repeated; i++ {
 		id := string(rune('a' + i - 1))
 		script = append(script, respond("r"+id, fakeCall(id, "custom", `{"same":true}`)))
-		want = append(want, "call:"+id, "out:"+id)
+		want = append(want, "call:"+id, "out:"+id, "user")
 	}
 	start := []any{userMessage("go")}
 	wantIDs := append([]string{"user"}, want...)
 	checkReplay := func(t *testing.T, asked []loop.Request) {
 		t.Helper()
 		for i, request := range asked {
-			if got := ids(request.Input); !reflect.DeepEqual(got, wantIDs[:1+2*i]) {
-				t.Fatalf("request %d input %v, want %v", i+1, got, wantIDs[:1+2*i])
+			if got := ids(request.Input); !reflect.DeepEqual(got, wantIDs[:1+3*i]) {
+				t.Fatalf("request %d input %v, want %v", i+1, got, wantIDs[:1+3*i])
 			}
 			for j := 0; j < i; j++ {
-				output := request.Input[2+2*j].(map[string]any)["output"]
+				output := request.Input[2+3*j].(map[string]any)["output"]
 				if output != "handled" {
 					t.Fatalf("request %d replayed output %d = %v, want handled", i+1, j+1, output)
 				}
@@ -78,11 +76,11 @@ func TestDropBoundsDefaultBehavior(t *testing.T) {
 
 	t.Run("terminal", func(t *testing.T) {
 		rq := &scripted{responses: append(append([]*provider.Response(nil), script...), respond("end", fakeCall("z", "finish", `{"summary":"s"}`)))}
-		res, err := loop.Run(context.Background(), loop.Round{}, start, rq, handled)
+		res, err := runGoalFixture(repeated+1, context.Background(), loop.Round{}, start, rq, handled)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Ending != loop.EndTerminal || res.Terminal == nil || res.Terminal.CallID() != "z" || res.Requests != repeated+1 || len(rq.asked) != repeated+1 {
+		if res.Outcome != loop.GoalReached || res.Turns != repeated+1 || len(rq.asked) != repeated+1 {
 			t.Fatalf("result %+v asked %d", res, len(rq.asked))
 		}
 		checkReplay(t, rq.asked)
@@ -93,11 +91,11 @@ func TestDropBoundsDefaultBehavior(t *testing.T) {
 
 	t.Run("no_call", func(t *testing.T) {
 		rq := &scripted{responses: append(append([]*provider.Response(nil), script...), respond("end", message("done")))}
-		res, err := loop.Run(context.Background(), loop.Round{}, start, rq, handled)
+		res, err := runGoalFixture(repeated+1, context.Background(), loop.Round{}, start, rq, handled)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Ending != loop.EndNoCall || res.Terminal != nil || res.Requests != repeated+1 || len(rq.asked) != repeated+1 {
+		if res.Outcome != loop.GoalReached || res.Turns != repeated+1 || len(rq.asked) != repeated+1 {
 			t.Fatalf("result %+v asked %d", res, len(rq.asked))
 		}
 		checkReplay(t, rq.asked)
@@ -109,11 +107,11 @@ func TestDropBoundsDefaultBehavior(t *testing.T) {
 	t.Run("requester_error", func(t *testing.T) {
 		sentinel := errors.New("requester failed")
 		rq := &failingAfter{scripted: scripted{responses: script}, err: sentinel}
-		res, err := loop.Run(context.Background(), loop.Round{}, start, rq, handled)
+		res, err := runGoalFixture(repeated+1, context.Background(), loop.Round{}, start, rq, handled)
 		if err != sentinel {
 			t.Fatalf("error %v, want the sentinel unchanged", err)
 		}
-		if res.Ending != "" || res.Requests != 0 || len(rq.asked) != repeated+1 {
+		if res.Outcome != "" || res.Turns != 0 || len(rq.asked) != repeated+1 {
 			t.Fatalf("result %+v asked %d", res, len(rq.asked))
 		}
 		checkReplay(t, rq.asked)

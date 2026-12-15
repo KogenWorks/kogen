@@ -199,7 +199,7 @@ func TestClimbLeverConstants(t *testing.T) {
 		rd := roundWith(t, w)
 		rd.Definitions = tools.AsAny(tools.Defs("read_file"), []map[string]any{loop.TerminalDefinition("finish")})
 		var delivered string
-		res, err := loop.Run(context.Background(), rd, []any{userMessage("go")}, d, loop.Hooks{
+		res, err := runGoalFixture(2, context.Background(), rd, []any{userMessage("go")}, d, loop.Hooks{
 			AfterCall: func(_ context.Context, c tools.Call, out tools.Output, _ bool, _ []any) error {
 				if c.Name == "read_file" {
 					delivered = out.Text
@@ -207,7 +207,7 @@ func TestClimbLeverConstants(t *testing.T) {
 				return nil
 			},
 		})
-		if err != nil || res.Ending != loop.EndTerminal || res.Requests != 2 {
+		if err != nil || res.Outcome != loop.GoalReached || res.Turns != 2 {
 			t.Fatalf("%+v %v", res, err)
 		}
 		raw, err := rd.Tools.Run("read_file", map[string]any{"path": "big.txt"})

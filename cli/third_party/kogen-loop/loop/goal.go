@@ -3,10 +3,12 @@ package loop
 import (
 	"context"
 	"errors"
+	"os"
 	"slices"
 	"strings"
 
 	"github.com/KogenAI/kogen-loop/provider"
+	"github.com/KogenAI/kogen-loop/sys"
 	"github.com/KogenAI/kogen-loop/tools"
 )
 
@@ -49,7 +51,7 @@ func goalFeedback(unmet []string) string {
 }
 
 func (g *GoalLoop) fresh(ctx context.Context, unmet []string) ([]any, error) {
-	diff, err := g.Diff(ctx)
+	diff, err := observe(ctx, g.Diff)
 	if err != nil {
 		return nil, err
 	}
@@ -57,10 +59,15 @@ func (g *GoalLoop) fresh(ctx context.Context, unmet []string) ([]any, error) {
 }
 
 func (g *GoalLoop) Run(ctx context.Context, input []any) (GoalResult, error) {
-	return g.run(ctx, input, nil, "", false)
+	return g.run(ctx, input, nil, "", false, nil)
 }
 
+var missingGoal = errors.New("loop: caller must set GoalLoop.Goal")
+
 func (g *GoalLoop) Resume(ctx context.Context) (GoalResult, error) {
+	if g.Goal == nil {
+		return GoalResult{}, missingGoal
+	}
 	if err := ctx.Err(); err != nil {
 		return GoalResult{}, err
 	}
@@ -71,7 +78,7 @@ func (g *GoalLoop) Resume(ctx context.Context) (GoalResult, error) {
 	if len(unmet) == 0 {
 		return GoalResult{Outcome: GoalReached}, nil
 	}
-	tree, err := g.Tree(ctx)
+	tree, err := observe(ctx, g.Tree)
 	if err != nil {
 		return GoalResult{}, err
 	}
@@ -79,27 +86,23 @@ func (g *GoalLoop) Resume(ctx context.Context) (GoalResult, error) {
 	if err != nil {
 		return GoalResult{}, err
 	}
-	return g.run(ctx, input, slices.Clone(unmet), tree, true)
+	return g.run(ctx, input, slices.Clone(unmet), tree, true, nil)
 }
 
-type goalRequester struct {
-	requester Requester
-	input     []any
-	turns     *int
-}
-
-func (r *goalRequester) Request(ctx context.Context, req Request) (*provider.Response, []any, error) {
-	if r.input != nil {
-		req.Input = r.input
-		r.input = nil
+func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree string, baseline bool, last *Result) (GoalResult, error) {
+	if g.Goal == nil {
+		return GoalResult{}, missingGoal
 	}
-	*r.turns++
-	return r.requester.Request(ctx, req)
-}
-
-func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree string, baseline bool) (GoalResult, error) {
 	rd := g.Round
-	rd.Terminal = nil
+	if rd.Tools != nil {
+		if rd.Tools.Session == nil {
+			t := *rd.Tools
+			t.Session = sys.NewWith(os.Environ(), t.Root)
+			rd.Tools = &t
+		}
+		defer custody(rd.Tools.Session)()
+		defer rd.Tools.EndShellRound()
+	}
 	rd.Definitions = slices.DeleteFunc(slices.Clone(rd.Definitions), func(def any) bool {
 		m, ok := def.(map[string]any)
 		return ok && (m["name"] == FinishTool || m["name"] == "stuck")
@@ -109,34 +112,42 @@ func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree
 	idle := false
 	recovered := false
 	strongerUsed := false
-	stop := errors.New("goal conversation complete")
-	var action bool
-	var writes []string
 	seen := map[string]bool{}
 	if baseline {
 		seen[tree+"\x00"+strings.Join(previous, "\x00")] = true
 	}
-	rq := &goalRequester{requester: g.Requester, turns: &result.Turns}
-	check := func(ctx context.Context, in []any) error {
-		result.Input = in
+	for {
+		if err := ctx.Err(); err != nil {
+			return GoalResult{}, err
+		}
+		res, err := turn(ctx, rd, input, g.Requester, g.Hooks)
+		if err != nil {
+			return GoalResult{}, err
+		}
+		result.Turns++
+		result.Input = res.Input
+		if last != nil {
+			*last = res.Result
+			last.Requests = result.Turns
+		}
 		unmet, err := g.Goal(ctx)
 		if err != nil {
-			return err
+			return GoalResult{}, err
 		}
 		if len(unmet) == 0 {
 			result.Outcome, result.Unmet = GoalReached, nil
-			return stop
+			return result, nil
 		}
-		currentTree, err := g.Tree(ctx)
+		currentTree, err := observe(ctx, g.Tree)
 		if err != nil {
-			return err
+			return GoalResult{}, err
 		}
 		edited := baseline && tree != currentTree
 		key := currentTree + "\x00" + strings.Join(unmet, "\x00")
 		known := seen[key]
 		seen[key] = true
-		nothingNew := known && (edited || len(writes) > 0)
-		writes = nil
+		nothingNew := known && (edited || res.write)
+
 		progress := !baseline || len(unmet) < best
 		if progress {
 			best, stalled = len(unmet), 0
@@ -145,25 +156,25 @@ func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree
 		}
 		tree, baseline = currentTree, true
 		result.Unmet = slices.Clone(unmet)
-		inactive := !action && !edited && slices.Equal(previous, unmet)
+		inactive := !res.action && !edited && slices.Equal(previous, unmet)
 		previous = result.Unmet
-		action = false
+
 		if stalled >= 4 {
 			result.Outcome = GoalUnchanged
-			return stop
+			return result, nil
 		}
 		if inactive && idle {
 			if recovered {
 				result.Outcome = GoalUnchanged
-				return stop
+				return result, nil
 			}
 			input, err = g.fresh(ctx, unmet)
 			if err != nil {
-				return err
+				return GoalResult{}, err
 			}
 			recovered, idle = true, false
 			result.Conversations++
-			return stop
+			continue
 		}
 		idle = inactive
 		if nothingNew && (stalled == 2 || stalled == 3 && g.Stronger != nil && !strongerUsed) {
@@ -173,10 +184,10 @@ func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree
 			}
 			input, err = g.fresh(ctx, unmet)
 			if err != nil {
-				return err
+				return GoalResult{}, err
 			}
 			result.Conversations++
-			return stop
+			continue
 		}
 		feedback := goalFeedback(unmet)
 		if idle {
@@ -184,60 +195,17 @@ func (g *GoalLoop) run(ctx context.Context, input []any, previous []string, tree
 		} else if stalled >= 1 {
 			feedback += "\nNext open item: " + unmet[0]
 		}
-		input = append(slices.Clone(in), map[string]any{"role": "user", "content": feedback})
-		return nil
+		input = slices.Clone(res.Input)
+		for _, call := range res.pending {
+			input = append(input, tools.OutputItem(call.CallID(), feedback))
+		}
+		input = append(input, map[string]any{"role": "user", "content": feedback})
 	}
-	for {
-		if err := ctx.Err(); err != nil {
-			return GoalResult{}, err
-		}
-		first := true
-		hooks := g.Hooks
-		hooks.BeforeRequest = func(ctx context.Context, in []any) error {
-			if !first {
-				if err := check(ctx, in); err != nil {
-					return err
-				}
-				in = input
-				rq.input = input
-			}
-			first = false
-			if g.Hooks.BeforeRequest != nil {
-				return g.Hooks.BeforeRequest(ctx, in)
-			}
-			return nil
-		}
-		hooks.AfterCall = func(ctx context.Context, call tools.Call, out tools.Output, terminal bool, in []any) error {
-			if g.Hooks.AfterCall != nil {
-				if err := g.Hooks.AfterCall(ctx, call, out, terminal, in); err != nil {
-					return err
-				}
-			}
-			if call.Name == "write_file" {
-				writes = append(writes, call.Arguments)
-			}
-			if call.Name != "stuck" && call.Name != FinishTool {
-				action = true
-			}
-			return nil
-		}
-		res, err := Run(ctx, rd, input, rq, hooks)
-		if err != nil && err != stop {
-			return GoalResult{}, err
-		}
-		if err == stop {
-			if result.Outcome != "" {
-				return result, nil
-			}
-			continue
-		}
-		if err := check(ctx, res.Input); err != nil {
-			if err != stop {
-				return GoalResult{}, err
-			}
-			if result.Outcome != "" {
-				return result, nil
-			}
-		}
+}
+
+func observe(ctx context.Context, read func(context.Context) (string, error)) (string, error) {
+	if read == nil {
+		return "", nil
 	}
+	return read(ctx)
 }

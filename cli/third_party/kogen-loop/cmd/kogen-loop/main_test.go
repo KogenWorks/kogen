@@ -37,7 +37,7 @@ func TestValidateTaskDeadlineSeconds(t *testing.T) {
 			if strconv.IntSize == 32 && tc.seconds > math.MaxInt32 {
 				t.Skip("deadline cannot be represented by int on this platform")
 			}
-			got, err := validateTask(api.Task{Root: root, Prompt: "prompt", Role: api.Role{Provider: "chatgpt"}, DeadlineSeconds: int(tc.seconds)})
+			got, err := validateTask(api.Task{Root: root, Prompt: "prompt", Goal: "true", Role: api.Role{Provider: "chatgpt"}, DeadlineSeconds: int(tc.seconds)})
 			if !tc.invalid {
 				if err != nil || got != root {
 					t.Fatalf("validateTask = %q, %v; want %q, nil", got, err, root)
@@ -58,7 +58,7 @@ func TestValidateTaskDeadlineSeconds(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := validateTask(api.Task{Root: ".", Prompt: "prompt", Role: api.Role{Provider: "chatgpt"}})
+		got, err := validateTask(api.Task{Root: ".", Prompt: "prompt", Goal: "true", Role: api.Role{Provider: "chatgpt"}})
 		if err != nil || got != want {
 			t.Fatalf("validateTask = %q, %v; want %q, nil", got, err, want)
 		}
@@ -187,7 +187,7 @@ func TestRunWithoutTaskEndsSessionWithZeroTiming(t *testing.T) {
 func TestRunRefusesUnsupportedRequiredCapabilityBeforeSession(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	task, err := json.Marshal(api.Task{
-		Protocol: api.Protocol, Root: t.TempDir(), Prompt: "prompt",
+		Protocol: api.Protocol, Root: t.TempDir(), Prompt: "prompt", Goal: "true",
 		Role: api.Role{Provider: "chatgpt"}, Requires: []string{"subagents"},
 	})
 	if err != nil {

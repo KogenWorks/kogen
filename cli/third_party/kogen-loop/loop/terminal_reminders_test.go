@@ -49,7 +49,7 @@ func marshal(t *testing.T, v any) string {
 	return string(b)
 }
 
-func TestNoCallEndsRound(t *testing.T) {
+func TestVerifiedTurnMetadata(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	start := []any{userMsg("go")}
@@ -58,7 +58,7 @@ func TestNoCallEndsRound(t *testing.T) {
 
 		t.Parallel()
 		rq := &scriptRequester{script: [][]map[string]any{prose("done"), prose("never sent")}}
-		res, err := Run(ctx, Round{Terminal: []string{"submit"}}, start, rq, Hooks{})
+		res, err := runFixture(1, ctx, Round{Terminal: []string{"submit"}}, start, rq, Hooks{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -75,7 +75,7 @@ func TestNoCallEndsRound(t *testing.T) {
 		t.Parallel()
 		for _, name := range []string{"submit", "finish"} {
 			rq := &scriptRequester{script: [][]map[string]any{call(name)}}
-			res, err := Run(ctx, Round{Terminal: []string{"submit", "finish"}}, start, rq, Hooks{})
+			res, err := runFixture(1, ctx, Round{Terminal: []string{"submit", "finish"}}, start, rq, Hooks{})
 			if err != nil || res.Ending != EndTerminal || res.Requests != 1 {
 				t.Fatalf("%s: %+v %v", name, res, err)
 			}
@@ -84,7 +84,7 @@ func TestNoCallEndsRound(t *testing.T) {
 		h := Hooks{HandleCall: func(_ context.Context, _ tools.Call) (Handled, error) {
 			return Handled{Handled: true, Terminal: true}, nil
 		}}
-		res, err := Run(ctx, Round{}, start, rq, h)
+		res, err := runFixture(1, ctx, Round{}, start, rq, h)
 		if err != nil || res.Ending != EndTerminal || res.Requests != 1 {
 			t.Fatalf("intercepted: %+v %v", res, err)
 		}
@@ -111,7 +111,7 @@ func TestNoCallEndsRound(t *testing.T) {
 		}
 		for turn := 0; turn < 2; turn++ {
 			events = nil
-			res, err := s.Round(ctx, "go")
+			res, err := s.Round(ctx, "go", fixtureGoal(1))
 			if err != nil || res.Ending != EndNoCall || res.Requests != 1 {
 				t.Fatalf("turn %d: %+v %v", turn, res, err)
 			}

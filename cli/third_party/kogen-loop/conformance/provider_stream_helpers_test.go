@@ -254,7 +254,7 @@ func streamMessages(reason string, invalid, final bool) streamReply {
 }
 func checkStreamReplay(body map[string]any) error {
 	msgs, ok := body["messages"].([]any)
-	if !ok || len(msgs) != 3 {
+	if !ok || len(msgs) != 4 {
 		return fmt.Errorf("message grouping")
 	}
 	opening, ok := msgs[0].(map[string]any)
@@ -267,7 +267,7 @@ func checkStreamReplay(body map[string]any) error {
 	if !reflect.DeepEqual(msgs[1], map[string]any{"role": "assistant", "content": streamBlocks()}) {
 		return fmt.Errorf("native replay")
 	}
-	results := []any{map[string]any{"type": "tool_result", "tool_use_id": "b", "content": "exit status: 0\n"}, map[string]any{"type": "tool_result", "tool_use_id": "a", "content": "exit status: 0\n", "cache_control": map[string]any{"type": "ephemeral"}}}
+	results := []any{map[string]any{"type": "tool_result", "tool_use_id": "b", "content": "exit status: 0\n"}, map[string]any{"type": "tool_result", "tool_use_id": "a", "content": "exit status: 0\n"}}
 	if !reflect.DeepEqual(msgs[2], map[string]any{"role": "user", "content": results}) {
 		return fmt.Errorf("tool results")
 	}
@@ -349,6 +349,7 @@ func checkStreamResume(o streamResumeObservation) error {
 		userMessage("start"),
 		call("c", "write_file", map[string]any{"path": "x.txt", "content": "observed"}),
 		map[string]any{"type": "function_call_output", "call_id": "c", "output": "ok: created x.txt (8 bytes)"},
+		userMessage("Goal not reached. Unmet items:\n- goal command exited 1: "),
 		map[string]any{"type": "message", "id": "msg-fixture", "role": "assistant", "content": []any{map[string]any{"type": "output_text", "text": "done"}}},
 	}
 	if !reflect.DeepEqual(o.Stored, prior) {

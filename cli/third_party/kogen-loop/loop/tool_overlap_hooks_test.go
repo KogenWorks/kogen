@@ -133,7 +133,7 @@ func TestToolOverlapHooks(t *testing.T) {
 			},
 		}
 		rd := Round{Tools: olTools(t.TempDir(), repo, nil)}
-		res, err := Run(context.Background(), rd, []any{userMsg("go")}, rq, h)
+		res, err := runFixture(1, context.Background(), rd, []any{userMsg("go")}, rq, h)
 		if err != nil || res.Ending != EndTerminal {
 			t.Fatalf("%+v %v", res, err)
 		}
@@ -184,7 +184,7 @@ func TestToolOverlapHooks(t *testing.T) {
 				}
 			}
 			before := len(repo.entered())
-			res, err := Run(context.Background(), Round{Tools: olTools(t.TempDir(), repo, nil)}, nil, rq, h)
+			res, err := runFixture(1, context.Background(), Round{Tools: olTools(t.TempDir(), repo, nil)}, nil, rq, h)
 			if err != sentinel || res.Ending != "" || res.Input != nil {
 				t.Fatalf("%s: %+v %v", hook, res, err)
 			}
@@ -198,7 +198,7 @@ func TestToolOverlapHooks(t *testing.T) {
 		}
 		// BeforeRequest keeps its place and its error before the first request.
 		rq := &scriptRequester{script: [][]map[string]any{{olSearch("a", "first")}}}
-		_, err := Run(context.Background(), Round{Tools: olTools(t.TempDir(), repo, nil)}, nil, rq,
+		_, err := runFixture(1, context.Background(), Round{Tools: olTools(t.TempDir(), repo, nil)}, nil, rq,
 			Hooks{BeforeRequest: func(context.Context, []any) error { return sentinel }})
 		if err != sentinel || len(rq.requests) != 0 {
 			t.Fatalf("BeforeRequest: %v, %d requests", err, len(rq.requests))

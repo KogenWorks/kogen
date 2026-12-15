@@ -69,7 +69,7 @@ func TestSessionShellWaitEventsCarryYieldAndBound(t *testing.T) {
 		fire <- time.Now()
 		return fire
 	}
-	res, err := s.Round(context.Background(), "go")
+	res, err := s.Round(context.Background(), "go", fixtureGoal(3))
 	if err != nil || res.Ending != EndTerminal {
 		t.Fatalf("%+v %v", res, err)
 	}

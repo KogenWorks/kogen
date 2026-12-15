@@ -38,11 +38,11 @@ func TestProviderStreamConformance(t *testing.T) {
 		rd := roundWith(t, w)
 		rd.Role = provider.Role{Provider: "chatgpt", Model: "gpt-6.1-sol", Effort: "high"}
 		rd.Definitions = tools.AsAny(tools.Defs("write_file"), nil)
-		res, err := loop.Run(ctx, rd, []any{userMessage("go")}, d, loop.Hooks{})
+		res, err := runGoalFixture(2, ctx, rd, []any{userMessage("go")}, d, loop.Hooks{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Requests != 2 || res.Ending != loop.EndNoCall || !reflect.DeepEqual(streamClone(res.Response.Items[0]["content"]), []any{map[string]any{"type": "output_text", "text": "done", "annotations": []any{}}}) {
+		if res.Turns != 2 || res.Outcome != loop.GoalReached || !reflect.DeepEqual(streamClone(res.Response.Items[0]["content"]), []any{map[string]any{"type": "output_text", "text": "done", "annotations": []any{}}}) {
 			t.Fatal(res)
 		}
 		b, err := os.ReadFile(filepath.Join(w.root, "x.txt"))
@@ -69,7 +69,7 @@ func TestProviderStreamConformance(t *testing.T) {
 		w := streamWorld(t, false)
 		f := newStreamFake(t, "/v1/responses", streamRefusal("invalid_parameter", "prompt_cache_key", "prompt_cache_key is not supported on this model"), streamReply{Items: []map[string]any{call("c", "write_file", map[string]any{"path": "x.txt", "content": "observed"})}}, streamReply{Items: []map[string]any{message("done")}}, streamRefusal("invalid_parameter", "prompt_cache_key", "prompt_cache_key is not supported on this model"), streamReply{Items: []map[string]any{message("restored")}})
 		dir := filepath.Join(w.home, "transcript")
-		over := map[string]any{"role": map[string]any{"provider": "chatgpt", "model": "gpt-6.1-sol", "effort": "high", "base_url": ""}, "prompt": "start"}
+		over := map[string]any{"role": map[string]any{"provider": "chatgpt", "model": "gpt-6.1-sol", "effort": "high", "base_url": ""}, "prompt": "start", "goal": cliGoal(2)}
 		first := streamCLI(t, w, f, sessionTask(w, dir, false, over))
 		f.mu.Lock()
 		firstHTTP := len(f.requests)
@@ -204,7 +204,10 @@ func runStreamAnthropic(t *testing.T, facade, reason string) streamEvidence {
 			}
 			return nil
 		}}
-		res, err = loop.Run(ctx, rd, []any{userMessage("go")}, d, hooks)
+		got, e := runGoalFixture(2, ctx, rd, []any{userMessage("go")}, d, hooks)
+		err = e
+		res.Response = got.Response
+		res.Requests = got.Turns
 		records = obs.records
 		if err == nil {
 			o.Rounds = 1
@@ -219,9 +222,9 @@ func runStreamAnthropic(t *testing.T, facade, reason string) streamEvidence {
 		if e != nil {
 			t.Fatal(e)
 		}
-		res, err = s.Round(ctx, "go")
+		res, err = s.Round(ctx, "go", fixtureGoal(2))
 	} else {
-		task := w.task(map[string]any{"role": map[string]any{"provider": "anthropic", "model": role.Model, "effort": "high", "base_url": ""}, "tools": []any{"shell"}, "deadline_seconds": 15})
+		task := w.task(map[string]any{"role": map[string]any{"provider": "anthropic", "model": role.Model, "effort": "high", "base_url": ""}, "tools": []any{"shell"}, "deadline_seconds": 15, "goal": cliGoal(2)})
 		r := streamCLI(t, w, f, task)
 		events = r.events
 		if bad {
@@ -246,7 +249,7 @@ func runStreamAnthropic(t *testing.T, facade, reason string) streamEvidence {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if res.Ending != loop.EndNoCall || res.Requests != 2 || res.Response == nil || !reflect.DeepEqual(streamClone(res.Response.Items[0]["content"]), []any{map[string]any{"type": "output_text", "text": "done"}}) {
+			if res.Requests != 2 || res.Response == nil || !reflect.DeepEqual(streamClone(res.Response.Items[0]["content"]), []any{map[string]any{"type": "output_text", "text": "done"}}) {
 				t.Fatal(res)
 			}
 		}

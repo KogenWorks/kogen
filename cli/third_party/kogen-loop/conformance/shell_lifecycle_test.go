@@ -237,8 +237,8 @@ func TestShellLifecycleSuccessCleanup(t *testing.T) {
 				}
 				return nil
 			}}
-			res, err := loop.Run(context.Background(), l.rd, []any{userMessage("go")}, rq, hooks)
-			if err != nil || (ending == "no_call") != (res.Ending == loop.EndNoCall) {
+			res, err := runGoalFixture(3, context.Background(), l.rd, []any{userMessage("go")}, rq, hooks)
+			if err != nil || res.Outcome != loop.GoalReached {
 				t.Fatalf("%+v %v", res, err)
 			}
 			if !bg.waitGone(t, 10*time.Second) {
@@ -267,7 +267,7 @@ func TestShellLifecycleImplicitSessionCleanup(t *testing.T) {
 		}
 		return nil
 	}}
-	if _, err := loop.Run(context.Background(), l.rd, nil, rq, hooks); err != nil {
+	if _, err := runGoalFixture(2, context.Background(), l.rd, nil, rq, hooks); err != nil {
 		t.Fatal(err)
 	}
 	if !bg.waitGone(t, 10*time.Second) {
@@ -310,8 +310,8 @@ func TestShellLifecycleFailureCleanup(t *testing.T) {
 			}}
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			res, err := loop.Run(ctx, l.rd, []any{userMessage("go")}, rq, hooks)
-			if err != sentinel || res.Ending != "" || ctx.Err() != nil {
+			res, err := runGoalFixture(3, ctx, l.rd, []any{userMessage("go")}, rq, hooks)
+			if err != sentinel || res.Outcome != "" || ctx.Err() != nil {
 				t.Fatalf("%+v, error %v, context %v", res, err, ctx.Err())
 			}
 			if !bg.waitGone(t, 10*time.Second) {
@@ -335,10 +335,10 @@ func TestShellLifecycleCompatibility(t *testing.T) {
 			shellItem("c3", "printf 'out\\n'; printf 'err\\n' >&2; exit 7")),
 		respond("r2", message("done")),
 	}}
-	if _, err := loop.Run(context.Background(), l.rd, []any{userMessage("go")}, rq, loop.Hooks{}); err != nil {
+	if _, err := runGoalFixture(2, context.Background(), l.rd, []any{userMessage("go")}, rq, loop.Hooks{}); err != nil {
 		t.Fatal(err)
 	}
-	outs := rq.asked[1].Input[len(rq.asked[1].Input)-3:]
+	outs := rq.asked[1].Input[len(rq.asked[1].Input)-4:]
 	for i, want := range []string{"exit status: 0\n", "exit status: 0\nalive\n", "exit status: 7\nout\nerr\n"} {
 		if got := outs[i].(map[string]any)["output"]; got != want {
 			t.Errorf("call %d output %q, want %q", i+1, got, want)
@@ -398,12 +398,12 @@ func startupRound(t *testing.T, stage string, end func() (context.Context, func(
 		}
 	}
 	type outcome struct {
-		res loop.Result
+		res fixtureResult
 		err error
 	}
 	done := make(chan outcome, 1)
 	go func() {
-		res, err := loop.Run(ctx, l.rd, []any{userMessage("go")}, rq, hooks)
+		res, err := runGoalFixture(3, ctx, l.rd, []any{userMessage("go")}, rq, hooks)
 		done <- outcome{res, err}
 	}()
 	select {
@@ -425,7 +425,7 @@ func startupRound(t *testing.T, stage string, end func() (context.Context, func(
 		t.Fatal("the round did not return within 10 seconds of releasing the start gate")
 	}
 	t.Logf("returned %v after the release", time.Since(releasedAt))
-	if got.res.Ending != "" || got.res.Terminal != nil {
+	if got.res.Outcome != "" {
 		t.Errorf("an ended round returned %+v", got.res)
 	}
 	want := context.Canceled
@@ -535,7 +535,7 @@ func TestShellLifecycleKilledHostDescendants(t *testing.T) {
 				script = []exchange{{Items: []map[string]any{call("c1", "shell", map[string]any{"command": command})}}, {Hang: true}}
 			}
 			f := newFakeProvider(t, script)
-			p := startCLI(t, w, f, mustJSON(t, w.task(nil)), "run", "--task", "-")
+			p := startCLI(t, w, f, mustJSON(t, w.task(map[string]any{"goal": "false"})), "run", "--task", "-")
 			desc := own(t, filepath.Join(w.root, "desc.pid"))
 			var shell owned
 			if tc.finished {

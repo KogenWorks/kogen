@@ -11,7 +11,7 @@ Neither surface knows Kogen's approval, Intent, baseline, verification, review, 
 
 ## 1. Invariants
 
-- **L1 Claims, not completion.** A round ends when the model calls a terminal tool (default `finish`) or answers without a tool call. The ending and any summary are model claims. A goal loop reports whether its caller-supplied goal is reached; it does not report approval. No task field, flag or tool lets a model mark a task successful.
+- **L1 Verified completion.** Every run requires a caller-supplied goal. Only an empty unmet list means success. A terminal tool call or an answer without tools cannot stop verification. A stalled run reports its remaining work.
 - **L2 Byte fidelity.** Moving code into kogen-loop doesn't change model-facing bytes or wire bodies:
   - tool definitions given the same template variables;
   - tool result texts and the 16384-byte cut;
@@ -82,13 +82,14 @@ type Round struct {
     Instructions string
     Definitions  []any        // tool definitions sent to the model
     Tools        *tools.Tools // executes non-handled calls (enabled set, protected/excluded paths)
-    Terminal     []string     // names that end the round without execution; default ["finish"]
+    Terminal     []string     // names recorded without execution; default ["finish"]
 }
 
 type Ending string
 
 const (
     EndTerminal Ending = "terminal" // a terminal tool was called
+    EndToolCalls Ending = "tool_calls"
     EndNoCall   Ending = "no_call"  // the model answered without any tool call
 )
 
@@ -100,10 +101,12 @@ type Result struct {
     Requests int                // requests sent in this round
 }
 
-func Run(ctx context.Context, rd Round, input []any, rq Requester, h Hooks) (Result, error)
+type Goal func(ctx context.Context) ([]string, error)
+func (g *GoalLoop) Run(ctx context.Context, input []any) (GoalResult, error)
+func (g *GoalLoop) Resume(ctx context.Context) (GoalResult, error)
 ```
 
-**Engine order (normative).** This is exactly the order Kogen's builder round used at `56eecd57`:
+**Engine order (normative).**
 
 1. `BeforeRequest(input)`.
 2. `resp, sent := rq.Request(...)`.
@@ -112,12 +115,12 @@ func Run(ctx context.Context, rd Round, input []any, rq Requester, h Hooks) (Res
 5. For each call, in order:
    1. Return `ctx.Err()` if it's set.
    2. `BeforeCall(call, input ++ outs)`.
-   3. If the name is in `Terminal`, mark it terminal and don't execute it. When a batch has several terminal calls, the **last** one is `Result.Terminal`, as Kogen's builder keeps it; earlier ones stay unanswered. Every call in a batch runs, including calls after a terminal call.
+   3. If the name is in `Terminal`, mark it terminal and don't execute it. When a batch has several terminal calls, the **last** one is `Result.Terminal`, for a completed session round. Every call in a batch runs, including calls after a terminal call.
    4. Otherwise take `HandleCall` if it's set and handled; if not, `out, err := Tools.CallContext(ctx, call)` and use `out.Cut()`. Intercepted `HandleCall` output stays host-owned and is not cut. `err` is returned unchanged as a stop for shell interruption.
    5. `AfterCall(call, out, terminal, input ++ outs)`.
    6. Append `call.Output(out)` to `outs` unless the call is terminal.
-6. If no call is terminal and `len(calls) > 0`, set `input = input ++ outs` and go to step 1.
-7. Otherwise return `Result{Ending, Terminal, Input: input ++ outs, …}`. The ending is `EndNoCall` when `len(calls) == 0`.
+6. Check the goal after the entire batch, including a response with no calls. On success return `GoalReached`. A session records the final response as `terminal`, `tool_calls` or `no_call`.
+7. Otherwise answer pending terminal calls, append the unmet items as user feedback and repeat from step 1, subject to the recovery and stall rules below.
 
 **Overlap without response or call hooks (normative).** Steps 3 and 5 above are the order of a round with an `AfterResponse`, `BeforeCall`, `HandleCall` or `AfterCall` hook: the complete validated response first, then the calls serially, each hook seeing the outputs before it. When none of those four hooks is installed (`BeforeRequest` alone does not count) the engine does not wait for the whole response and does not run the calls one by one. This is the default and has no option, flag or field:
 
@@ -321,7 +324,7 @@ SIGTERM/SIGKILL or stop selection; ordinary successful observation can continue
 waiting for an owned zombie to be reaped. A live PID outside the group does not
 hold custody. No wall cap or retry budget is added.
 
-A multi-round conversation is the caller's: after a terminal call, the next round's input appends `tools.OutputItem(terminal.CallID(), feedback)`. After a no-call ending it appends a user message `{"role":"user","content":feedback}`. `loop.Session` (below) does this for standalone callers.
+A multi-round conversation is the caller's: after a terminal call, the next round's input appends `tools.OutputItem(terminal.CallID(), feedback)`. After a no-call or ordinary tool batch ending it appends a user message `{"role":"user","content":feedback}`. `loop.Session` (below) does this for standalone callers.
 
 ```go
 // Session is a standalone multi-round conversation with optional transcript persistence.
@@ -340,17 +343,17 @@ type SessionConfig struct {
 }
 func NewSession(cfg SessionConfig) (*Session, error)
 func ResumeSession(cfg SessionConfig) (*Session, error) // loads Dir/session.json (at most 64 MiB); refuses mismatch (protocol, role, instructions/definitions digest)
-func (s *Session) Round(ctx context.Context, text string) (Result, error) // first: opening user message (plus the workspace snapshot of a small repository, see below); later: feedback per the rule above
+func (s *Session) Round(ctx context.Context, text string, goal Goal) (Result, error) // first: opening user message (plus the workspace snapshot of a small repository, see below); later: feedback per the rule above
 ```
 
-**Workspace snapshot.** When a `Session` round starts with an empty conversation (the first round of `NewSession`, or a later round after rounds that all failed), the opening is the task text `{"role":"user","content":<task>}` followed by one more user message, the snapshot, computed before the first request by `tools.Tools.Snapshot()`. It is `tools.SnapshotHeader`, `\n\nlist_files:\n` and the `list_files` output (no arguments), then for every listed file shown `\n\nread_file <Go-quoted real path>:\n` and its `read_file` output, both as delivered to the model (after the 16384-byte bound); nothing follows the last section. A file is shown when `read_file` reads it, it is a regular file (in-root symlinks are followed), has at most 4096 bytes, no NUL byte and valid UTF-8; every other listed file appears in the listing only, and building the snapshot never waits on a FIFO. There is no snapshot, and the opening is the task alone, unless `list_files` and `read_file` are both enabled, `list_files` lists at least one path (not a non-Git root or an empty repository), at most 64 paths are listed and the shown files total at most 32768 bytes (never truncated). The snapshot becomes part of the conversation: it is carried once by every later request, written to `session.json` and kept exact by condensation. `ResumeSession` rounds and later rounds add none, and `loop.Run` never adds one. There is no option, event or field for it.
+**Workspace snapshot.** When a `Session` round starts with an empty conversation (the first round of `NewSession`, or a later round after rounds that all failed), the opening is the task text `{"role":"user","content":<task>}` followed by one more user message, the snapshot, computed before the first request by `tools.Tools.Snapshot()`. It is `tools.SnapshotHeader`, `\n\nlist_files:\n` and the `list_files` output (no arguments), then for every listed file shown `\n\nread_file <Go-quoted real path>:\n` and its `read_file` output, both as delivered to the model (after the 16384-byte bound); nothing follows the last section. A file is shown when `read_file` reads it, it is a regular file (in-root symlinks are followed), has at most 4096 bytes, no NUL byte and valid UTF-8; every other listed file appears in the listing only, and building the snapshot never waits on a FIFO. There is no snapshot, and the opening is the task alone, unless `list_files` and `read_file` are both enabled, `list_files` lists at least one path (not a non-Git root or an empty repository), at most 64 paths are listed and the shown files total at most 32768 bytes (never truncated). The snapshot becomes part of the conversation: it is carried once by every later request, written to `session.json` and kept exact by condensation. `ResumeSession` rounds and later rounds add none, and `GoalLoop.Run` never adds one. There is no option, event or field for it.
 
 ## 3. Process protocol (`kogen-loop/v1`)
 
 ### Commands
 
 - `kogen-loop capabilities --json` prints one `api.Capabilities` object. It needs no network or credentials.
-- `kogen-loop run --task FILE|-` reads one `api.Task` (strict JSON: unknown fields refused) and runs **one round**. It writes JSON Lines `api.Event`s to stdout, nothing else. Diagnostics go to stderr.
+- `kogen-loop run --task FILE|-` reads one `api.Task` (strict JSON: unknown fields refused) and checks the required goal after every turn. It writes JSON Lines `api.Event`s to stdout, nothing else. Diagnostics go to stderr.
 - `kogen-loop version` prints the module version/digest line.
 
 ### Task (`api.Task`)
@@ -363,6 +366,7 @@ JSON field names must match their defined spelling exactly, including in the tas
   "root": "/abs/working/dir",
   "role": {"provider": "chatgpt", "model": "gpt-6.1-sol", "effort": "medium", "base_url": ""},
   "instructions": "",
+  "goal": "go test ./...",
   "prompt": "what to do (first round) or feedback (resumed round)",
   "tools": ["read_file", "write_file", "list_files", "search_text", "shell"],
   "protected": [], "excluded": [],
@@ -372,6 +376,8 @@ JSON field names must match their defined spelling exactly, including in the tas
   "requires": []
 }
 ```
+
+`goal` is a required nonblank shell command. The CLI runs it with `/bin/sh -c` in `root` under the task deadline. Exit zero reaches the goal. A nonzero status and bounded output become feedback for another turn. A stalled check fails with `loop/goal_unchanged` and leaves the previous transcript intact. Only supply trusted tasks, since the command runs independently of the model’s enabled tools.
 
 `requires` lists capability names the caller depends on (for example `"session_resume"`). A missing capability fails before any request with `loop/unsupported_capability`.
 
@@ -389,7 +395,7 @@ Every line has `protocol`, `seq` (1-based, gapless), `time` (RFC 3339 UTC) and `
 | `tool.call` | `call_id`, `name`, `arguments_sha256` |
 | `tool.result` | `call_id`, `name`, `result_sha256`, `bytes`, `cut` (bool), `elapsed_ms` (integer, every result), `rule` only for a refused shell call, `shell_wait` only for a shell call that reached its bounded wait (see [Shell time limit](#shell-time-limit)), `exit_status` (integer) only for a shell call that returns a completed command's result (see [Shell time limit](#shell-time-limit)), `error_kind` only for a tool error and `malformed_class` only for a malformed call (see [Tool error kinds and malformed call classes](#tool-error-kinds-and-malformed-call-classes)), `omitted_lines` only for a cut numbered `read_file` result and `recovers` only for a numbered `read_file` result that delivers lines an earlier cut read of the same file omitted (see [Tool result cut](#tool-result-cut-fixed)). `bytes` and `result_sha256` describe what the model received, after the cut. |
 | `turn.timing` | `n` (the request number of the turn's `request.started`), `wall_ms`, `provider_wait_ms`, `backoff_ms`, `tool_ms` (object: tool name to the sum of the `elapsed_ms` of its results in the turn; `{}` when no tool ran), `tool_wall_ms`, `overhead_ms` (all integer milliseconds) |
-| `round.ended` | `ending` (`terminal`/`no_call`), `terminal_tool`, `claim` (terminal arguments or final text — `output_text` and `refusal` parts in content order, newline-joined — bounded 16384 bytes; **a claim, not proof**), `requests`, `usage` (round total) |
+| `round.ended` | `ending` (`terminal`/`tool_calls`/`no_call`), `terminal_tool`, `claim` (terminal arguments or final text — `output_text` and `refusal` parts in content order, newline-joined — bounded 16384 bytes; **a claim, not proof**), `requests`, `usage` (round total) |
 | `error` | `class`, `reason`, `detail` (same shape as `sys.Error`) |
 | `session.ended` | `status` (`ended`/`failed`/`interrupted`), `exit`, `timing` (the `turn.timing` keys except `n`, summed over the turns this process ran itself, plus `session_wall_ms`) |
 
@@ -451,7 +457,7 @@ Where a tool checks several arguments the class follows the one the text names (
 
 | code | meaning |
 |---|---|
-| 0 | the round ended (`round.ended` emitted) |
+| 0 | the goal passed (`round.ended` emitted) |
 | 1 | runtime or provider failure, including a missing sign-in (`error` emitted) |
 | 2 | invalid task, unsupported protocol or capability, missing transcript, `session_mismatch` |
 | 130 / 143 | interrupted by SIGINT / SIGTERM (`session.ended` status `interrupted`) |
@@ -487,7 +493,7 @@ A successful `write_file` answers `ok: created <path> (<n> bytes)` when the dest
 ### Session resume (capability `session_resume: "transcript"`)
 
 With `session.dir`, the loop writes `session.json` atomically (0600, directory 0700) **after each completed round**:
-`{protocol, session_id, role, instructions_sha256, definitions_sha256, terminal, input, cut_reads}`. `terminal` is `{"call_id", "name"}` of the last round's terminal call, or `null` after a no-call ending. `cut_reads` is the session's cut-read records (see "Tool result cut"), an array of `{"call_id", "file", "from", "to"}` objects in the order their cut `tool.result` events were emitted, with `file` the root-relative cleaned path; the member is omitted when the session holds no records. The provider cache/routing identity is always the `session_id`, so it survives a resume; existing provider length normalization still applies. A standalone `Session` answers every unanswered call id of the previous round with the feedback.
+`{protocol, session_id, role, instructions_sha256, definitions_sha256, terminal, input, cut_reads}`. `terminal` is `{"call_id", "name"}` of the last round's terminal call, or `null` after a no-call or ordinary tool batch ending. `cut_reads` is the session's cut-read records (see "Tool result cut"), an array of `{"call_id", "file", "from", "to"}` objects in the order their cut `tool.result` events were emitted, with `file` the root-relative cleaned path; the member is omitted when the session holds no records. The provider cache/routing identity is always the `session_id`, so it survives a resume; existing provider length normalization still applies. A standalone `Session` answers every unanswered call id of the previous round with the feedback.
 
 `resume: true` loads it, refuses any mismatch (`loop/session_mismatch`), and runs one more round with `prompt` as feedback (rule in §2). `resume: true` refuses a `session.json` larger than 67108864 bytes with `loop/session_mismatch` and the detail `the session transcript at <path> is <size> bytes, more than the limit of 67108864 bytes`, before reading it; a file of at most 67108864 bytes is decoded directly from the open file. A crash inside a round resumes from the last completed round. Tool effects after that boundary are the caller's to inspect: the loop doesn't replay or undo them. This standalone transcript is **not** Kogen's checkpoint format. Kogen keeps its own custody through hooks.
 
@@ -616,7 +622,7 @@ Kogen-side synchronization and pin updates remain outside this component's scope
 
 The engine cuts a text tool result it delivers to 16384 UTF-8 bytes including the omission marker: it keeps the first 4096 bytes and a suffix, each backing off an incomplete UTF-8 character, around a marker counting the bytes actually absent. When the head ends at a line boundary and the tail starts just after one, the marker is `\n[... L lines, N bytes omitted ...]\n` with `L` the complete lines omitted (`1 line` for one); when the text is numbered `read_file` text (every line `N<tab>` with consecutive numbers) it is `\n[... L lines (a-b), N bytes omitted ...]\n`, where `a`-`b` are the omitted line numbers, so `start_line=a`, `end_line=b` recovers them. Every other cut, such as inside one long line, keeps the byte-only `\n[... N bytes omitted ...]\n`. Fitting text is verbatim, cutting is idempotent and typed Output passes unchanged. Package `Cut(string)` and `Output.Cut()` apply it; there is no option to change the bound or the head. `Run`/`Call` return raw results; the engine applies the cut where it delivers a result it executed. Standalone sessions, replay, definitions and typed images are unchanged.
 
-A standalone session (`loop.Session`, `kogen-loop run`) makes recovery observable with two additive `tool.result` fields; neither holds file contents, paths or raw arguments, and nothing the model receives changes. `omitted_lines` is `[a, b]`, appearing only on a cut `read_file` result whose raw text is numbered `read_file` text: `a` is the number of the line holding the first omitted byte and `b` that of the line holding the last omitted byte, each line counting with the `\n` that ends it (for a line-aligned cut the marker's range, so `[... 334 lines (70-403), 20618 bytes omitted ...]` gives `[70, 403]`; a byte-only cut inside long lines gives the lines delivered only in part or not at all). `recovers` is an array of `{"call_id": <id>, "lines": <n>}` objects, appearing only on a numbered `read_file` result that delivered at least one line of an earlier cut read of the same file: one entry per such earlier cut, in the order the cut `tool.result` events were emitted, with `call_id` as that call's events show it and `n` (at least 1) the line numbers of its `omitted_lines` range this result delivered as complete lines (all its raw lines when uncut, its raw lines minus its own `omitted_lines` when cut). A result that recovers nothing has no `recovers` key. "Earlier" means an earlier cut `read_file` `tool.result` of the same `loop.Session`, across its rounds; the records are saved in `session.json` as `cut_reads` and restored by `ResumeSession`, so a resumed round in a new process recovers lines an earlier round's cut omitted, and a `session.json` without them resumes with none. "Same file" compares the cleaned path the path argument gives when joined to `Root` if relative (symlinks are not resolved), so `big.txt`, `./big.txt` and `<root>/big.txt` are one file. Another file, lines outside the omitted range (60-69 or 404-410 against 70-403) and reads after an uncut result are not recoveries; a partial overlap counts only the overlap (400-405 against 70-403 gives `lines: 4`); a cut read never recovers itself and a later cut read of the file is one more record; the file's content is not compared. No other result carries either field. `loop.Run` emits no events and is unchanged.
+A standalone session (`loop.Session`, `kogen-loop run`) makes recovery observable with two additive `tool.result` fields; neither holds file contents, paths or raw arguments, and nothing the model receives changes. `omitted_lines` is `[a, b]`, appearing only on a cut `read_file` result whose raw text is numbered `read_file` text: `a` is the number of the line holding the first omitted byte and `b` that of the line holding the last omitted byte, each line counting with the `\n` that ends it (for a line-aligned cut the marker's range, so `[... 334 lines (70-403), 20618 bytes omitted ...]` gives `[70, 403]`; a byte-only cut inside long lines gives the lines delivered only in part or not at all). `recovers` is an array of `{"call_id": <id>, "lines": <n>}` objects, appearing only on a numbered `read_file` result that delivered at least one line of an earlier cut read of the same file: one entry per such earlier cut, in the order the cut `tool.result` events were emitted, with `call_id` as that call's events show it and `n` (at least 1) the line numbers of its `omitted_lines` range this result delivered as complete lines (all its raw lines when uncut, its raw lines minus its own `omitted_lines` when cut). A result that recovers nothing has no `recovers` key. "Earlier" means an earlier cut `read_file` `tool.result` of the same `loop.Session`, across its rounds; the records are saved in `session.json` as `cut_reads` and restored by `ResumeSession`, so a resumed round in a new process recovers lines an earlier round's cut omitted, and a `session.json` without them resumes with none. "Same file" compares the cleaned path the path argument gives when joined to `Root` if relative (symlinks are not resolved), so `big.txt`, `./big.txt` and `<root>/big.txt` are one file. Another file, lines outside the omitted range (60-69 or 404-410 against 70-403) and reads after an uncut result are not recoveries; a partial overlap counts only the overlap (400-405 against 70-403 gives `lines: 4`); a cut read never recovers itself and a later cut read of the file is one more record; the file's content is not compared. No other result carries either field. `GoalLoop.Run` itself emits no session events.
 
 ## Documentation byte bounds (fixed)
 
@@ -632,7 +638,7 @@ Exception: a plain fetch (no `offset`, no `find`) returns exactly the body bytes
 
 ## Goal loop (Go library)
 
-`loop.GoalLoop` drives `loop.Run` with a `Goal` callback returning unmet items. `Run`
+`loop.GoalLoop` is the only engine. Set `Requester`, `Round` and a `Goal` callback returning unmet items. A nil goal fails before any request, including through `Session.Round`. `Run`
 starts with the supplied input; `Resume` checks the goal first and, if needed, starts a
 fresh conversation containing `Intent`, `Diff` and the unmet items. After every model
 turn the goal is checked, and its complete unmet list is returned as user feedback.
@@ -641,7 +647,7 @@ An unsolicited call cannot bypass verification. GoalResult reports the outcome,
 last unmet list, input, turns and conversations. Errors propagate unchanged.
 
 The first failed observation establishes a baseline. Reads on an unchanged
-tree never advance the edit counter. When edits fail to reduce the best
+tree never advance the edit counter. When edits or writes revisit a known tree and ordered unmet list without reducing the best
 unmet count, the second such edit starts a fresh conversation, the third
 uses the optional stronger role once and the fourth returns unchanged.
 A new best resets the counter. With no tool action, tree change or change to
@@ -651,7 +657,7 @@ Intent, diff and complete unmet list, retaining the failing baseline but resetti
 the inactive streak. A further pair of inactive turns returns `GoalUnchanged`
 with the latest ordered unmet list; no second inactivity recovery is allowed in
 the same invocation, including after actions or edit-driven conversations. Finish
-and stuck alone do not count as actions. An empty goal immediately returns
+and stuck alone do not count as actions. An empty unmet list immediately returns
 `GoalReached`. Turns and conversations accumulate across fresh conversations;
 the caller context, requester, owner and hooks remain in effect. Resume checks
 the goal first and, if still unmet, starts its own invocation from a fresh

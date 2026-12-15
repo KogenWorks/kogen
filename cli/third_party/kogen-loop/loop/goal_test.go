@@ -234,3 +234,32 @@ func TestGoalOscillationStalls(t *testing.T) {
 		t.Fatalf("%+v err=%v", got, err)
 	}
 }
+
+func fixtureGoal(turns int) Goal {
+	return func(context.Context) ([]string, error) {
+		turns--
+		if turns > 0 {
+			return []string{"complete fixture"}, nil
+		}
+		return nil, nil
+	}
+}
+
+func runFixture(turns int, ctx context.Context, rd Round, input []any, rq Requester, h Hooks) (Result, error) {
+	g := GoalLoop{Round: rd, Requester: rq, Hooks: h, Goal: fixtureGoal(turns)}
+	var last Result
+	_, err := g.run(ctx, input, nil, "", false, &last)
+	if err != nil {
+		return Result{}, err
+	}
+	return last, nil
+}
+func TestMissingGoal(t *testing.T) {
+	g := GoalLoop{}
+	if _, err := g.Run(context.Background(), nil); err != missingGoal {
+		t.Fatal(err)
+	}
+	if _, err := g.Resume(context.Background()); err != missingGoal {
+		t.Fatal(err)
+	}
+}

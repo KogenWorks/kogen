@@ -23,7 +23,7 @@ func TestSessionToolResultCarriesRuleOnlyForRefusedShellCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := s.Round(context.Background(), "open")
+	res, err := s.Round(context.Background(), "open", fixtureGoal(3))
 	if err != nil || res.Ending != loop.EndTerminal {
 		t.Fatalf("%v %v", res, err)
 	}
@@ -43,7 +43,7 @@ func TestSessionToolResultCarriesRuleOnlyForRefusedShellCall(t *testing.T) {
 		t.Errorf("ordinary call event %v", results[1])
 	}
 	in := f.requests()[1]["input"].([]any)
-	out := in[len(in)-1].(map[string]any)
+	out := in[len(in)-2].(map[string]any)
 	if out["call_id"] != "c1" || out["output"] != "refused: this command would stop processes this run did not start (rule: no pkill or killall; kill only pids this run created). Stop what you started with its own pid, for example kill $!, or its process group." {
 		t.Errorf("refusal output %v", out)
 	}

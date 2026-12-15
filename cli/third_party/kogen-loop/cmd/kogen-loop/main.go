@@ -256,7 +256,16 @@ func execute(args []string, stdin io.Reader, stderr io.Writer, s *sys.Session, o
 	})
 	out.started, out.sess = time.Now(), sess
 
-	_, err = sess.Round(ctx, task.Prompt)
+	_, err = sess.Round(ctx, task.Prompt, func(ctx context.Context) ([]string, error) {
+		r, err := s.RunContext(ctx, task.Goal, root, sys.Options{KillGroupOnExit: true})
+		if err != nil {
+			return nil, err
+		}
+		if r.Status == 0 {
+			return nil, nil
+		}
+		return []string{fmt.Sprintf("goal command exited %d: %s", r.Status, tools.Cut(r.Output))}, nil
+	})
 	if err == nil {
 		return api.StatusEnded, api.ExitEnded
 	}
@@ -349,6 +358,9 @@ func validateTask(t api.Task) (string, error) {
 	}
 	if _, ok := provider.Lookup(t.Role.Provider); !ok {
 		return bad("unknown provider " + t.Role.Provider + "; the providers are " + strings.Join(provider.Names(), ", "))
+	}
+	if strings.TrimSpace(t.Goal) == "" {
+		return bad("goal is required: supply a shell command")
 	}
 	return root, nil
 }

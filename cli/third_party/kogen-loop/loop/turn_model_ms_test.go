@@ -81,7 +81,7 @@ func modelMSRound(t *testing.T, clock *modelMSClock, turns []struct {
 		}
 		return "probe ran " + command + " ms", nil
 	}
-	res, err := s.Round(context.Background(), "go")
+	res, err := s.Round(context.Background(), "go", fixtureGoal(len(turns)))
 	if err != nil || res.Ending != EndTerminal {
 		t.Fatalf("%+v %v", res, err)
 	}

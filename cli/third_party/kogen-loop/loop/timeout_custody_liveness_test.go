@@ -33,7 +33,7 @@ func TestTimeoutCustodyHookPrecedence(t *testing.T) {
 			h.HandleCall = func(context.Context, tools.Call) (Handled, error) { return Handled{Handled: true}, nil }
 			h.AfterCall = func(context.Context, tools.Call, tools.Output, bool, []any) error { return fail() }
 		}
-		_, err := Run(ctx, Round{Tools: &tools.Tools{Session: s}}, nil, custodyFake{}, h)
+		_, err := runFixture(2, ctx, Round{Tools: &tools.Tools{Session: s}}, nil, custodyFake{}, h)
 		cancel()
 		if err != want {
 			t.Fatalf("%s: %v", hook, err)

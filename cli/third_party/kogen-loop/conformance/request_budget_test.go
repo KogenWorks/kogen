@@ -183,7 +183,9 @@ func rbUserContents(body map[string]any) []string {
 	for _, it := range rbItems(body) {
 		if it["role"] == "user" {
 			s, _ := it["content"].(string)
-			out = append(out, s)
+			if s != "Goal not reached. Unmet items:\n- complete fixture" {
+				out = append(out, s)
+			}
 		}
 	}
 	return out
@@ -245,11 +247,11 @@ func TestRequestBudgetRetention(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	res, err := sess.Round(ctx, task)
+	res, err := sess.Round(ctx, task, fixtureGoal(first+1))
 	if err != nil || res.Ending != loop.EndNoCall {
 		t.Fatalf("round 1: %v %v", res.Ending, err)
 	}
-	res, err = sess.Round(ctx, second)
+	res, err = sess.Round(ctx, second, fixtureGoal(many+1))
 	if err != nil || res.Ending != loop.EndTerminal || res.Terminal == nil || res.Terminal.Name != "finish" {
 		t.Fatalf("round 2: %v %v", res.Ending, err)
 	}
@@ -309,7 +311,7 @@ func TestRequestBudgetRetention(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := len(p.conversation())
-	if res, err = resumed.Round(ctx, "continue"); err != nil || res.Ending != loop.EndTerminal {
+	if res, err = resumed.Round(ctx, "continue", fixtureGoal(1)); err != nil || res.Ending != loop.EndTerminal {
 		t.Fatalf("resume: %v %v", res.Ending, err)
 	}
 	after := p.conversation()
@@ -352,10 +354,10 @@ func TestRequestBudgetKeepsTerminalFeedback(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	if res, err := sess.Round(ctx, "TASK-ONE"); err != nil || res.Ending != loop.EndTerminal {
+	if res, err := sess.Round(ctx, "TASK-ONE", fixtureGoal(first+1)); err != nil || res.Ending != loop.EndTerminal {
 		t.Fatalf("round 1: %v %v", res.Ending, err)
 	}
-	if res, err := sess.Round(ctx, feedback); err != nil || res.Ending != loop.EndTerminal {
+	if res, err := sess.Round(ctx, feedback, fixtureGoal(many+1)); err != nil || res.Ending != loop.EndTerminal {
 		t.Fatalf("round 2: %v %v", res.Ending, err)
 	}
 	condensed := 0
@@ -393,7 +395,7 @@ func TestRequestBudgetCLI(t *testing.T) {
 			w := newWorld(t).signIn()
 			rbSeed(w, c.exchanges, c.size)
 			p := newRBProvider(t, rbReads(c.exchanges))
-			r := runCLI(t, w, p.fake(), w.task(map[string]any{"prompt": prompt, "instructions": instructions}))
+			r := runCLI(t, w, p.fake(), w.task(map[string]any{"prompt": prompt, "instructions": instructions, "goal": cliGoal(c.exchanges + 1)}))
 			if r.exit != 0 || len(r.all("error")) != 0 || strings.Contains(strings.Join(r.lines, "\n"), "context_budget_exceeded") {
 				t.Fatalf("exit %d, errors %v, stderr %s", r.exit, r.all("error"), r.stderr)
 			}

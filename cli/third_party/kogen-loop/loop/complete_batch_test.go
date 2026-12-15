@@ -53,7 +53,7 @@ func TestCompleteBatchRunsAfterTerminalAndLastTerminalWins(t *testing.T) {
 			return nil
 		},
 	}
-	res, err := Run(ctx, Round{Tools: tl}, start, rq, h)
+	res, err := runFixture(1, ctx, Round{Tools: tl}, start, rq, h)
 	if err != nil {
 		t.Fatal(err)
 	}

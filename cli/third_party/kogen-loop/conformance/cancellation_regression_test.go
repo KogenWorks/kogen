@@ -22,7 +22,7 @@ func TestCancellationDuringCallDoesNotPublishResultOrRequestAgain(t *testing.T) 
 		respond("r1", fakeCall("c1", "shell", `{}`)),
 	}}
 	published, requests := 0, 0
-	result, err := loop.Run(ctx, loop.Round{}, nil, rq, loop.Hooks{
+	result, err := runGoalFixture(1, ctx, loop.Round{}, nil, rq, loop.Hooks{
 		BeforeRequest: func(context.Context, []any) error {
 			requests++
 			return nil
@@ -36,7 +36,7 @@ func TestCancellationDuringCallDoesNotPublishResultOrRequestAgain(t *testing.T) 
 			return nil
 		},
 	})
-	if !errors.Is(err, context.Canceled) || result.Ending != "" {
+	if !errors.Is(err, context.Canceled) || result.Outcome != "" {
 		t.Fatalf("result %v, error %v", result, err)
 	}
 	if published != 0 || requests != 1 {
@@ -91,8 +91,8 @@ func TestHookCancellationCannotEndTheRoundOrStartMoreWork(t *testing.T) {
 					return nil
 				},
 			}
-			res, err := loop.Run(ctx, roundWith(t, w), nil, rq, hooks)
-			if !errors.Is(err, context.Canceled) || res.Ending != "" || res.Terminal != nil {
+			res, err := runGoalFixture(1, ctx, roundWith(t, w), nil, rq, hooks)
+			if !errors.Is(err, context.Canceled) || res.Outcome != "" {
 				t.Fatalf("cancelled round returned result %+v, error %v", res, err)
 			}
 			if requests != 1 {

@@ -36,6 +36,76 @@
               }
             }
           ]
+        },
+        {
+          "structured": {
+            "verdict": "approve",
+            "findings": []
+          },
+          "actions": [
+            {
+              "write": {
+                "path": "calc.py",
+                "content": "def add(a, b):\n    return a + b\n\ndef is_even(n):\n    return False\n"
+              }
+            }
+          ]
+        },
+        {
+          "structured": {
+            "verdict": "approve",
+            "findings": []
+          },
+          "actions": [
+            {
+              "write": {
+                "path": "calc.py",
+                "content_from": "calc-wrong.py"
+              }
+            }
+          ]
+        },
+        {
+          "structured": {
+            "verdict": "approve",
+            "findings": []
+          },
+          "actions": [
+            {
+              "write": {
+                "path": "calc.py",
+                "content": "def add(a, b):\n    return a + b\n\ndef is_even(n):\n    return False\n"
+              }
+            }
+          ]
+        },
+        {
+          "structured": {
+            "verdict": "approve",
+            "findings": []
+          },
+          "actions": [
+            {
+              "write": {
+                "path": "calc.py",
+                "content_from": "calc-wrong.py"
+              }
+            }
+          ]
+        },
+        {
+          "structured": {
+            "verdict": "approve",
+            "findings": []
+          },
+          "actions": [
+            {
+              "write": {
+                "path": "calc.py",
+                "content": "def add(a, b):\n    return a + b\n\ndef is_even(n):\n    return False\n"
+              }
+            }
+          ]
         }
       ]
     }

@@ -192,7 +192,7 @@ func TestQueuedLeverDefaults(t *testing.T) {
 		}
 	}
 
-	t.Run("no_call_after_a_read_ends_the_round", func(t *testing.T) {
+	t.Run("goal_reached_after_a_read_and_an_answer", func(t *testing.T) {
 		w := newWorld(t).seed(map[string]string{"a.txt": "alpha\nbeta\n"})
 		rd := roundWith(t, w)
 		rd.Tools.Enabled = []string{tools.ReadFileTool}
@@ -201,21 +201,21 @@ func TestQueuedLeverDefaults(t *testing.T) {
 			respond("r2", message("all done")),
 			respond("r3", fakeCall("c3", "finish", `{"summary":"never asked"}`)),
 		}}
-		res, err := loop.Run(context.Background(), rd, []any{userMessage("go")}, rq, loop.Hooks{})
+		res, err := runGoalFixture(2, context.Background(), rd, []any{userMessage("go")}, rq, loop.Hooks{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Ending != loop.EndNoCall || res.Terminal != nil || res.Requests != 2 || len(rq.asked) != 2 {
+		if res.Outcome != loop.GoalReached || res.Turns != 2 || len(rq.asked) != 2 {
 			t.Fatalf("result %+v asked %d", res, len(rq.asked))
 		}
-		want := []string{"user", "call:c1", "out:c1", "assistant"}
+		want := []string{"user", "call:c1", "out:c1", "user", "assistant"}
 		if got := ids(res.Input); !reflect.DeepEqual(got, want) {
 			t.Fatalf("transcript %v", got)
 		}
 		if out := res.Input[2].(map[string]any)["output"]; out != "1\talpha\n2\tbeta" {
 			t.Errorf("tool output %q", out)
 		}
-		if got := ids(rq.asked[1].Input); !reflect.DeepEqual(got, want[:3]) {
+		if got := ids(rq.asked[1].Input); !reflect.DeepEqual(got, want[:4]) {
 			t.Errorf("second request %v", got)
 		}
 		for _, a := range rq.asked {
@@ -235,7 +235,7 @@ func TestQueuedLeverDefaults(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		res, err := s.Round(context.Background(), "open")
+		res, err := s.Round(context.Background(), "open", fixtureGoal(1))
 		if err != nil || res.Ending != loop.EndNoCall || res.Requests != 1 {
 			t.Fatalf("%+v %v", res, err)
 		}

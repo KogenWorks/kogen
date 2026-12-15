@@ -34,7 +34,7 @@ func runShellArgs(t *testing.T, args map[string]any) string {
 	t.Helper()
 	l := newLifecycleRun(t)
 	rq := &scripted{responses: []*provider.Response{respond("r1", call("c1", "shell", args)), respond("r2", message("done"))}}
-	if _, err := loop.Run(context.Background(), l.rd, []any{userMessage("go")}, rq, loop.Hooks{}); err != nil {
+	if _, err := runGoalFixture(2, context.Background(), l.rd, []any{userMessage("go")}, rq, loop.Hooks{}); err != nil {
 		t.Fatal(err)
 	}
 	if len(rq.asked) != 2 {
@@ -54,7 +54,7 @@ func TestShellLifecycleAmbiguousHandle(t *testing.T) {
 	l := newLifecycleRun(t)
 	marker := filepath.Join(l.w.root, "marker")
 	rq := &scripted{responses: []*provider.Response{respond("r1", call("c1", "shell", map[string]any{"command": "touch " + shq(marker), "handle": "nonempty"})), respond("r2", message("done"))}}
-	if _, err := loop.Run(context.Background(), l.rd, []any{userMessage("go")}, rq, loop.Hooks{}); err != nil {
+	if _, err := runGoalFixture(2, context.Background(), l.rd, []any{userMessage("go")}, rq, loop.Hooks{}); err != nil {
 		t.Fatal(err)
 	}
 	if len(rq.asked) != 2 {
@@ -134,7 +134,7 @@ func TestShellLifecycleHandleRetrieval(t *testing.T) {
 	rq := &retrievalScript{t: t, root: l.w.root, scripted: scripted{responses: []*provider.Response{
 		respond("r1", shellItem("c1", "printf 'partial\\n'; : > ready; while [ ! -f release ]; do sleep .05; done; printf 'complete\\n'; exit 7")), nil, respond("r3", message("done")),
 	}}}
-	if _, err := loop.Run(context.Background(), l.rd, []any{userMessage("go")}, rq, loop.Hooks{}); err != nil {
+	if _, err := runGoalFixture(3, context.Background(), l.rd, []any{userMessage("go")}, rq, loop.Hooks{}); err != nil {
 		t.Fatal(err)
 	}
 	if len(rq.asked) != 3 {

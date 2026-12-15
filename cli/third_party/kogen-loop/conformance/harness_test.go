@@ -215,7 +215,7 @@ func (w *world) task(over map[string]any) map[string]any {
 	task := map[string]any{
 		"protocol": "kogen-loop" + "/v1", "root": w.root,
 		"role":         map[string]any{"provider": "chatgpt", "model": "fixture-model", "effort": "medium", "base_url": ""},
-		"instructions": "", "prompt": "do the thing",
+		"instructions": "", "prompt": "do the thing", "goal": "true",
 		"tools":     []any{"read_file", "write_file", "list_files", "search_text", "shell"},
 		"protected": []any{}, "excluded": []any{}, "terminal": []any{"finish"},
 		"deadline_seconds": 0, "session": map[string]any{"dir": "", "resume": false}, "requires": []any{},
@@ -533,4 +533,8 @@ func pidGone(pid int) bool {
 		time.Sleep(50 * time.Millisecond)
 	}
 	return false
+}
+
+func cliGoal(turns int) string {
+	return fmt.Sprintf(`n=0; if [ -f "$HOME/count" ]; then read n < "$HOME/count"; fi; n=$((n+1)); echo "$n" > "$HOME/count"; test "$n" -ge %d`, turns)
 }

@@ -19,7 +19,7 @@ func TestToolOverlapOrder(t *testing.T) {
 			calls[0],
 			map[string]any{"type": "message", "role": "assistant", "content": []any{map[string]any{"type": "output_text", "text": "thinking"}}},
 			calls[1], calls[2],
-			fout("a", "first"), fout("b", "second"), fout("c", "third"),
+			fout("a", "first"), fout("b", "second"), fout("c", "third"), userMsg(goalFeedback([]string{"complete fixture"})),
 			res.Input[len(res.Input)-1],
 		}
 	}
@@ -71,7 +71,7 @@ func TestToolOverlapOrder(t *testing.T) {
 			seq = append(seq, fmt.Sprint(m["type"], ":", m["call_id"]))
 		}
 		want := []string{"<nil>:<nil>", "reasoning:<nil>", "function_call:a", "message:<nil>", "function_call:b", "function_call:c",
-			"function_call_output:a", "function_call_output:b", "function_call_output:c"}
+			"function_call_output:a", "function_call_output:b", "function_call_output:c", "<nil>:<nil>"}
 		if !reflect.DeepEqual(seq, want) {
 			t.Fatalf("next request input %v, want %v", seq, want)
 		}
@@ -104,7 +104,7 @@ func TestToolOverlapOrder(t *testing.T) {
 			t.Fatalf("requests %v", reqs)
 		}
 		n := len(res.Input)
-		if !reflect.DeepEqual(res.Input[n-5:n-2], []any{fout("a", "first"), fout("b", "second"), fout("c", "third")}) {
+		if !reflect.DeepEqual(res.Input[n-6:n-3], []any{fout("a", "first"), fout("b", "second"), fout("c", "third")}) {
 			t.Fatalf("history %v", res.Input)
 		}
 	})
@@ -123,7 +123,7 @@ func TestToolOverlapOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := []any{userMsg("go"), calls[0], calls[1], calls[2], fout("a", "first"), fout("b", "second"), fout("c", "third")}
+		want := []any{userMsg("go"), calls[0], calls[1], calls[2], fout("a", "first"), fout("b", "second"), fout("c", "third"), userMsg(goalFeedback([]string{"complete fixture"}))}
 		if len(rq.requests) != 2 || !reflect.DeepEqual(rq.requests[1], want) {
 			t.Fatalf("next request %#v, want %#v", rq.requests, want)
 		}

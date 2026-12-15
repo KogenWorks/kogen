@@ -28,7 +28,7 @@ func TestRunSendsTheCallersInputWithoutASnapshot(t *testing.T) {
 	rq := &scriptRequester{script: [][]map[string]any{prose("done")}}
 	rd := Round{Owner: "loop", Definitions: nil, Terminal: []string{"finish"}, Tools: tl}
 	input := []any{userMsg("task")}
-	if _, err := Run(context.Background(), rd, input, rq, Hooks{}); err != nil {
+	if _, err := runFixture(1, context.Background(), rd, input, rq, Hooks{}); err != nil {
 		t.Fatal(err)
 	}
 	if len(rq.requests) != 1 || !reflect.DeepEqual(rq.requests[0], input) {

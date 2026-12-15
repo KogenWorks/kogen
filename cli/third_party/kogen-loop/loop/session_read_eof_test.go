@@ -108,7 +108,7 @@ func TestSessionReadPastEOFCutRecoveryAndDelivery(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			res, err := s.Round(context.Background(), "read the file")
+			res, err := s.Round(context.Background(), "read the file", fixtureGoal(len(tc.starts)+1))
 			if err != nil || res.Ending != EndTerminal {
 				t.Fatalf("Round: %+v, %v", res, err)
 			}

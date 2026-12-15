@@ -74,7 +74,7 @@ func TestToolOverlapCompatibility(t *testing.T) {
 		for i, h := range []Hooks{{}, hooked} {
 			rd, root := world(t)
 			rq := &scriptRequester{script: script()}
-			res, err := Run(context.Background(), rd, []any{userMsg("go")}, rq, h)
+			res, err := runFixture(1, context.Background(), rd, []any{userMsg("go")}, rq, h)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -123,14 +123,14 @@ func TestToolOverlapCompatibility(t *testing.T) {
 		t.Parallel()
 		rd, _ := world(t)
 		rq := &scriptRequester{script: [][]map[string]any{prose("all done")}}
-		res, err := Run(context.Background(), rd, []any{userMsg("go")}, rq, Hooks{})
+		res, err := runFixture(1, context.Background(), rd, []any{userMsg("go")}, rq, Hooks{})
 		if err != nil || res.Ending != EndNoCall || res.Terminal != nil || res.Requests != 1 ||
 			marshal(t, res.Input) != marshal(t, []any{userMsg("go"), prose("all done")[0]}) {
 			t.Fatalf("%+v %v", res, err)
 		}
 		// Without tools every call is an unknown tool and terminal calls still end the round.
 		rq = &scriptRequester{script: [][]map[string]any{{olSearch("a", "x"), fcall("t", "finish", `{}`)}}}
-		res, err = Run(context.Background(), Round{}, nil, rq, Hooks{})
+		res, err = runFixture(1, context.Background(), Round{}, nil, rq, Hooks{})
 		if err != nil || res.Ending != EndTerminal || marshal(t, res.Input) != marshal(t, []any{olSearch("a", "x"), fcall("t", "finish", `{}`), fout("a", "error: unknown tool search_text")}) {
 			t.Fatalf("%+v %v", res, err)
 		}
@@ -142,7 +142,7 @@ func TestToolOverlapCompatibility(t *testing.T) {
 		rd, _ := world(t)
 		ctx, cancel := context.WithCancel(context.Background())
 		rq := cancelAfterRequest{cancel: cancel, items: []map[string]any{olSearch("a", "x")}}
-		res, err := Run(ctx, rd, nil, rq, Hooks{})
+		res, err := runFixture(1, ctx, rd, nil, rq, Hooks{})
 		if err != context.Canceled || res.Input != nil {
 			t.Fatalf("%+v %v", res, err)
 		}

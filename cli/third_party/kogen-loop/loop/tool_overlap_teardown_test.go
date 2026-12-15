@@ -80,7 +80,7 @@ func TestToolOverlapTeardown(t *testing.T) {
 				script = script[:1] // the requester fails on the next request
 			}
 			rq := &scriptRequester{script: script}
-			res, err := Run(context.Background(), Round{Tools: olTools(f.root, newOLRepo(t), f.sess)}, []any{userMsg("go")}, rq, Hooks{})
+			res, err := runFixture(2, context.Background(), Round{Tools: olTools(f.root, newOLRepo(t), f.sess)}, []any{userMsg("go")}, rq, Hooks{})
 			if (ending == "failure") != (err != nil) {
 				t.Fatalf("%+v %v", res, err)
 			}

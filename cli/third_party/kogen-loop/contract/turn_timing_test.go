@@ -35,7 +35,7 @@ func TestSessionEmitsTurnTiming(t *testing.T) {
 	if api.EventTurnTiming != "turn.timing" {
 		t.Fatalf("api.EventTurnTiming = %q", api.EventTurnTiming)
 	}
-	if _, err := s.Round(context.Background(), "go"); err != nil {
+	if _, err := s.Round(context.Background(), "go", fixtureGoal(1)); err != nil {
 		t.Fatal(err)
 	}
 	var timing map[string]any

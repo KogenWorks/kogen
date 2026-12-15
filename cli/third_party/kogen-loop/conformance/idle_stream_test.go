@@ -137,7 +137,7 @@ func TestIdleStreamRunLog(t *testing.T) {
 	}
 	finished := make(chan outcome, 1)
 	go func() {
-		res, err := s.Round(context.Background(), "open")
+		res, err := s.Round(context.Background(), "open", fixtureGoal(1))
 		finished <- outcome{res, err}
 	}()
 

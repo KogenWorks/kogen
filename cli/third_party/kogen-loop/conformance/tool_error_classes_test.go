@@ -2,6 +2,7 @@ package conformance
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -79,7 +80,12 @@ func TestSessionToolResultNamesErrorKindAndMalformedClass(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := s.Round(context.Background(), "open")
+	res, err := s.Round(context.Background(), "open", func(context.Context) ([]string, error) {
+		if n := len(exchanges) - len(f.requests()); n > 0 {
+			return []string{fmt.Sprint(n)}, nil
+		}
+		return nil, nil
+	})
 	if err != nil || res.Ending != loop.EndTerminal {
 		t.Fatalf("%v %v", res, err)
 	}

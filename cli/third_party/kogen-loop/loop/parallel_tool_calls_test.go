@@ -104,7 +104,7 @@ func TestParallelToolCallsLoop(t *testing.T) {
 	h := Hooks{HandleCall: func(_ context.Context, c tools.Call) (Handled, error) {
 		return Handled{Handled: true, Output: tools.Output{Text: "ok"}}, nil
 	}}
-	res, err := Run(context.Background(), rd, []any{map[string]any{"role": "user", "content": []any{map[string]any{"type": "input_text", "text": "go"}}}}, d, h)
+	res, err := runFixture(2, context.Background(), rd, []any{map[string]any{"role": "user", "content": []any{map[string]any{"type": "input_text", "text": "go"}}}}, d, h)
 	if err != nil || res.Requests != 2 || res.Ending != EndTerminal {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -138,7 +138,7 @@ func TestParallelToolCallsBatch(t *testing.T) {
 		},
 	}
 	rd := Round{Role: parallelRole, Instructions: "p", Definitions: parallelDefs(), Tools: &tools.Tools{Session: session}}
-	res, err := Run(context.Background(), rd, []any{}, &Direct{Client: client, Session: session}, h)
+	res, err := runFixture(1, context.Background(), rd, []any{}, &Direct{Client: client, Session: session}, h)
 	if err != nil || res.Ending != EndTerminal || res.Requests != 1 {
 		t.Fatalf("%+v %v", res, err)
 	}

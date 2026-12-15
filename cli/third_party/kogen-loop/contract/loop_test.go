@@ -49,9 +49,6 @@ func builderRound(t *testing.T) (loop.Round, string) {
 	return rd, root
 }
 
-// TestLoopRunTerminalWithHooks pins how a round with hooks ends: a call named in Round.Terminal is not
-// executed and ends the round with EndTerminal and Result.Terminal set to it, and the other calls of the
-// batch still run. Adapted from kogen-build build/executor_native.go (the builder's round) and build/hooks_test.go.
 func TestLoopRunTerminalWithHooks(t *testing.T) {
 	rd, root := builderRound(t)
 	finish := callItem("2", "finish", map[string]any{"summary": "all done"})
@@ -69,15 +66,12 @@ func TestLoopRunTerminalWithHooks(t *testing.T) {
 			return nil
 		},
 	}
-	res, err := loop.Run(context.Background(), rd, []any{user("do it")}, rq, hooks)
+	res, err := (&loop.GoalLoop{Round: rd, Requester: rq, Hooks: hooks, Goal: fixtureGoal(len(rq.responses))}).Run(context.Background(), []any{user("do it")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Ending != loop.EndTerminal || res.Terminal == nil || res.Terminal.Name != "finish" || res.Terminal.Arguments != `{"summary":"all done"}` || !reflect.DeepEqual(res.Terminal.Item, finish) {
-		t.Fatalf("result %+v terminal %+v", res, res.Terminal)
-	}
-	if res.Requests != 1 || len(rq.requests) != 1 {
-		t.Fatalf("%d requests", res.Requests)
+	if res.Turns != 1 || len(rq.requests) != 1 {
+		t.Fatalf("%d requests", res.Turns)
 	}
 	for name, want := range map[string]string{"a.txt": "one\n", "b.txt": "two\n"} {
 		if b, err := os.ReadFile(filepath.Join(root, name)); err != nil || string(b) != want {
@@ -100,33 +94,11 @@ func TestLoopRunTerminalWithHooks(t *testing.T) {
 			}
 		}
 	}
-	if outputs != 2 || res.Response == nil || res.Response.Model != "gpt-6.1-sol" {
-		t.Fatalf("%d outputs, response %+v", outputs, res.Response)
+	if outputs != 2 || res.Outcome != loop.GoalReached {
+		t.Fatalf("%d outputs, outcome %s", outputs, res.Outcome)
 	}
 }
 
-// TestLoopRunDefaultTerminalIsFinish pins the default terminal name: a Round that names none ends on
-// finish. Adapted from kogen-build build/executor_native.go and kogen-loop's default (loop.DefaultTerminal).
-func TestLoopRunDefaultTerminalIsFinish(t *testing.T) {
-	rd, _ := builderRound(t)
-	rd.Terminal = nil
-	rq := &scripted{responses: []*provider.Response{answer(callItem("1", "finish", map[string]any{"summary": "s"}))}}
-	res, err := loop.Run(context.Background(), rd, []any{user("go")}, rq, loop.Hooks{BeforeRequest: func(context.Context, []any) error { return nil }})
-	if err != nil || res.Ending != loop.EndTerminal || res.Terminal == nil || res.Terminal.Name != "finish" {
-		t.Fatalf("result %+v, %v", res, err)
-	}
-	rd.Terminal = []string{"done"}
-	rq = &scripted{responses: []*provider.Response{answer(callItem("1", "finish", map[string]any{"summary": "s"})), answer(textItem("fine"))}}
-	res, err = loop.Run(context.Background(), rd, []any{user("go")}, rq, loop.Hooks{})
-	if err != nil || res.Ending != loop.EndNoCall || res.Terminal != nil || res.Requests != 2 {
-		t.Fatalf("a round that names another terminal ran finish as a tool: %+v, %v", res, err)
-	}
-}
-
-// TestLoopRunHooksSeeTheRoundInOrder pins the engine order the hooks see and the hand-over of a handled
-// call: BeforeRequest, the request, AfterResponse, BeforeCall, HandleCall, AfterCall; a handled call is not
-// run with the round's tools and its output answers the call; the round ends without a call on an answer.
-// Adapted from kogen-build build/executor_native.go and build/hooks_test.go.
 func TestLoopRunHooksSeeTheRoundInOrder(t *testing.T) {
 	rd, root := builderRound(t)
 	rq := &scripted{responses: []*provider.Response{
@@ -161,7 +133,7 @@ func TestLoopRunHooksSeeTheRoundInOrder(t *testing.T) {
 			return nil
 		},
 	}
-	res, err := loop.Run(context.Background(), rd, []any{user("start")}, rq, hooks)
+	res, err := (&loop.GoalLoop{Round: rd, Requester: rq, Hooks: hooks, Goal: fixtureGoal(len(rq.responses))}).Run(context.Background(), []any{user("start")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +146,7 @@ func TestLoopRunHooksSeeTheRoundInOrder(t *testing.T) {
 	if !reflect.DeepEqual(events, want) {
 		t.Fatalf("events\n got %v\nwant %v", events, want)
 	}
-	if res.Ending != loop.EndNoCall || res.Terminal != nil || res.Requests != 2 {
+	if res.Outcome != loop.GoalReached || res.Turns != 2 {
 		t.Fatalf("result %+v", res)
 	}
 	if _, err := os.Stat(filepath.Join(root, "a.txt")); err != nil {
@@ -185,14 +157,14 @@ func TestLoopRunHooksSeeTheRoundInOrder(t *testing.T) {
 	if q1.Owner != "build" || q1.Instructions != "builder policy" || len(q1.Input) != 1 || len(q1.Tools) != 2 || !reflect.DeepEqual(q1.Tools, rd.Definitions) {
 		t.Fatalf("first request %+v", q1)
 	}
-	if len(q2.Input) != 1+2+2 || len(lastInput) != len(q2.Input) {
+	if len(q2.Input) != 1+2+2+1 || len(lastInput) != len(q2.Input) {
 		t.Fatalf("second request carries %d items", len(q2.Input))
 	}
 	if out := q2.Input[3].(map[string]any); out["type"] != "function_call_output" || out["call_id"] != "call-1" || out["output"] != "noted: stuck" {
 		t.Fatalf("the handled call's answer: %v", out)
 	}
-	if res.Response == nil || len(res.Response.Items) != 1 || len(res.Input) != len(q2.Input)+1 {
-		t.Fatalf("result input %d items, response %+v", len(res.Input), res.Response)
+	if len(res.Input) != len(q2.Input)+1 {
+		t.Fatalf("result input %d items", len(res.Input))
 	}
 }
 
@@ -210,7 +182,7 @@ func TestLoopRunHookErrorStopsTheRound(t *testing.T) {
 	} {
 		rd, _ := builderRound(t)
 		rq := &scripted{responses: []*provider.Response{answer(callItem("1", "write_file", map[string]any{"path": "a.txt", "content": "x"})), answer(textItem("done"))}}
-		_, err := loop.Run(context.Background(), rd, []any{user("start")}, rq, hooks)
+		_, err := (&loop.GoalLoop{Round: rd, Requester: rq, Hooks: hooks, Goal: fixtureGoal(len(rq.responses))}).Run(context.Background(), []any{user("start")})
 		if err != stop {
 			t.Errorf("%s: err %v", name, err)
 		}
@@ -268,5 +240,15 @@ func TestLoopUsageState(t *testing.T) {
 func TestAPIProtocolAndLibrary(t *testing.T) {
 	if api.Protocol != "kogen-loop"+"/v1" || api.Library != "loop/v1" {
 		t.Fatalf("protocol %q library %q", api.Protocol, api.Library)
+	}
+}
+
+func fixtureGoal(turns int) loop.Goal {
+	return func(context.Context) ([]string, error) {
+		turns--
+		if turns > 0 {
+			return []string{"complete fixture"}, nil
+		}
+		return nil, nil
 	}
 }

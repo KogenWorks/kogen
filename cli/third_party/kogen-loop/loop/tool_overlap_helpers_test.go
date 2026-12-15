@@ -514,7 +514,7 @@ func olStart(ctx context.Context, rd Round, input []any, rq Requester, h Hooks) 
 	r := &olRun{done: make(chan struct{})}
 	go func() {
 		defer close(r.done)
-		r.res, r.err = Run(ctx, rd, input, rq, h)
+		r.res, r.err = runFixture(2, ctx, rd, input, rq, h)
 	}()
 	return r
 }

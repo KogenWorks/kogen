@@ -31,7 +31,7 @@ func TestSessionToolResultCarriesExitStatusOnlyForCompletedShellResults(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res, err := s.Round(context.Background(), "open"); err != nil || res.Ending != loop.EndTerminal {
+	if res, err := s.Round(context.Background(), "open", fixtureGoal(2)); err != nil || res.Ending != loop.EndTerminal {
 		t.Fatalf("%v %v", res, err)
 	}
 	want := map[string]any{"ok": 0, "three": 3, "killed": 137, "printed": 0}

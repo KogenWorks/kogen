@@ -27,9 +27,7 @@ import (
 // DefaultInstructions is the model instruction text of a Session that names none.
 const DefaultInstructions = "You are a coding agent. Work in the working directory with the tools you are given. " +
 	"Read what you need, make the changes the task asks for and check your work with the available tools. " +
-	"When you are done, call the finish tool with a summary of what you did. " +
-	"Your finish is a claim: the caller verifies the work independently, so say plainly what you did not check or could not do. " +
-	"When your checks pass, call finish right away: no extra re-reads, re-runs or polishing after a pass."
+	"The caller checks the goal after each turn. Use unmet items to guide your next action."
 
 // FinishTool is the generic terminal tool name.
 const FinishTool = "finish"
@@ -304,7 +302,9 @@ func build(cfg SessionConfig) (*Session, error) {
 		}
 		terminalSeen[name] = true
 		seen[name] = true
-		defs = append(defs, TerminalDefinition(name))
+		if name != FinishTool && name != "stuck" {
+			defs = append(defs, TerminalDefinition(name))
+		}
 	}
 	instructions := cfg.Instructions
 	if instructions == "" {
@@ -378,7 +378,7 @@ func (s *Session) emit(typ string, fields map[string]any) {
 // round ended with, or a user message when it ended without a tool call. After a completed
 // round the transcript is written (when the session has a directory). A round that fails
 // leaves the conversation as it was after the last completed round.
-func (s *Session) Round(ctx context.Context, text string) (Result, error) {
+func (s *Session) Round(ctx context.Context, text string, goal Goal) (Result, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	input := s.next(text)
@@ -515,7 +515,12 @@ func (s *Session) Round(ctx context.Context, text string) (Result, error) {
 			return nil
 		},
 	}
-	res, err := Run(ctx, rd, input, s.direct, hooks)
+	var res Result
+	g := GoalLoop{Round: rd, Requester: s.direct, Hooks: hooks, Goal: goal, Intent: text, Diff: func(context.Context) (string, error) { return s.tools.Snapshot(), nil }}
+	result, err := g.run(ctx, input, nil, "", false, &res)
+	if err == nil && result.Outcome != GoalReached {
+		err = sys.Fail(api.ErrClassLoop, "goal_unchanged", goalFeedback(result.Unmet), api.ExitFailed)
+	}
 	if err != nil {
 		s.closeTurn(now)
 		return Result{}, err

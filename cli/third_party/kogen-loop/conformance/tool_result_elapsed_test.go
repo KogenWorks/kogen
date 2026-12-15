@@ -29,7 +29,7 @@ func TestSessionToolResultCarriesElapsedMS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := s.Round(context.Background(), "open")
+	res, err := s.Round(context.Background(), "open", fixtureGoal(2))
 	if err != nil || res.Ending != loop.EndTerminal {
 		t.Fatalf("%v %v", res, err)
 	}

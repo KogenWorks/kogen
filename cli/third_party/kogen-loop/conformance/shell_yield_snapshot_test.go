@@ -129,12 +129,12 @@ func TestShellLifecycleYieldSnapshot(t *testing.T) {
 					}
 					rq.responses[1] = respond("r2", shellItem("c2", "true"))
 				}
-				res, err := loop.Run(context.Background(), l.rd, []any{userMessage("go")}, rq, hooks)
+				res, err := runGoalFixture(2, context.Background(), l.rd, []any{userMessage("go")}, rq, hooks)
 				if ending == "hook" || ending == "requester" {
 					if err != sentinel {
 						t.Fatalf("error %v", err)
 					}
-				} else if err != nil || (ending == "no_call") != (res.Ending == loop.EndNoCall) {
+				} else if err != nil || res.Outcome != loop.GoalReached {
 					t.Fatalf("result %+v: %v", res, err)
 				}
 				if rq.process.live(t) {
@@ -220,8 +220,8 @@ func (s *snapshotRetry) Request(ctx context.Context, r loop.Request) (*provider.
 func testSnapshotDiscarded(t *testing.T) {
 	l := newLifecycleRun(t)
 	rq := &snapshotRetry{t: t, root: l.w.root}
-	res, err := loop.Run(context.Background(), l.rd, []any{userMessage("go")}, rq, loop.Hooks{})
-	if err != nil || res.Ending != loop.EndNoCall {
+	res, err := runGoalFixture(1, context.Background(), l.rd, []any{userMessage("go")}, rq, loop.Hooks{})
+	if err != nil || res.Outcome != loop.GoalReached {
 		t.Fatalf("retry: %+v %v", res, err)
 	}
 }

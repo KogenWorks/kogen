@@ -117,7 +117,7 @@ func TestProviderProtoDuplicateCalls(t *testing.T) {
 	t.Run("recovered retry runs only the valid batch", func(t *testing.T) {
 		w := newWorld(t).signIn()
 		f := newFakeProvider(t, []exchange{{Items: dup}, {Items: distinct}, {Items: []map[string]any{finish}}})
-		r := runCLI(t, w, f, w.task(nil))
+		r := runCLI(t, w, f, w.task(map[string]any{"goal": cliGoal(2)}))
 		if r.exit != 0 || len(f.requests()) != 3 {
 			t.Fatalf("exit %d, %d requests: %s", r.exit, len(f.requests()), r.stderr)
 		}
@@ -129,7 +129,7 @@ func TestProviderProtoDuplicateCalls(t *testing.T) {
 	t.Run("distinct IDs control", func(t *testing.T) {
 		w := newWorld(t).signIn()
 		f := newFakeProvider(t, []exchange{{Items: distinct}, {Items: []map[string]any{finish}}})
-		r := runCLI(t, w, f, w.task(nil))
+		r := runCLI(t, w, f, w.task(map[string]any{"goal": cliGoal(2)}))
 		if r.exit != 0 || len(f.requests()) != 2 {
 			t.Fatalf("exit %d, %d requests: %s", r.exit, len(f.requests()), r.stderr)
 		}

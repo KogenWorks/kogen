@@ -40,6 +40,7 @@ type Task struct {
 	Root            string      `json:"root"`
 	Role            Role        `json:"role"`
 	Instructions    string      `json:"instructions"`
+	Goal            string      `json:"goal"`
 	Prompt          string      `json:"prompt"`
 	Tools           []string    `json:"tools"`
 	Protected       []string    `json:"protected"`
@@ -184,8 +185,9 @@ const (
 
 // Endings of a round (round.ended "ending"): model claims, not completion.
 const (
-	EndingTerminal = "terminal"
-	EndingNoCall   = "no_call"
+	EndingToolCalls = "tool_calls"
+	EndingTerminal  = "terminal"
+	EndingNoCall    = "no_call"
 )
 
 // Session end statuses (session.ended "status").

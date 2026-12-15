@@ -22,7 +22,7 @@ import (
 // injected clock. answer receives the number of the request among the non-summarization
 // requests and whether this one is the condensation summary; it advances the clock and returns
 // the status and body. The client's Sleep seam does not wait.
-func modelMSRulesRound(t *testing.T, answer func(clock *modelMSClock, n int, summary bool) (int, string)) []api.Event {
+func modelMSRulesRound(t *testing.T, turns int, answer func(clock *modelMSClock, n int, summary bool) (int, string)) []api.Event {
 	t.Helper()
 	clock := &modelMSClock{t: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
 	var n atomic.Int32
@@ -55,14 +55,14 @@ func modelMSRulesRound(t *testing.T, answer func(clock *modelMSClock, n int, sum
 	s.tools.Now = clock.now
 	s.tools.Enabled = append(s.tools.Enabled, tools.ProbeTool)
 	s.tools.Probe = func(string, any) (string, error) { return strings.Repeat("a", 20000), nil }
-	res, err := s.Round(context.Background(), "go")
+	res, err := s.Round(context.Background(), "go", fixtureGoal(turns))
 	if err != nil || res.Ending != EndTerminal {
 		t.Fatalf("%+v %v", res, err)
 	}
 	return events
 }
 
-// modelMSRulesCalls answers with one tool call per name; "finish" ends the round.
+// modelMSRulesCalls answers with one tool call per name.
 func modelMSRulesCalls(names ...string) string {
 	var parts []string
 	for i, name := range names {
@@ -79,7 +79,7 @@ func modelMSRulesCalls(names ...string) string {
 // are both inside the one response event's model_ms.
 func TestSessionRetriedRequestIsOneTurnModelMS(t *testing.T) {
 	t.Parallel()
-	events := modelMSRulesRound(t, func(clock *modelMSClock, n int, _ bool) (int, string) {
+	events := modelMSRulesRound(t, 1, func(clock *modelMSClock, n int, _ bool) (int, string) {
 		if n == 1 {
 			clock.advance(100)
 			return http.StatusInternalServerError, `{"error":{"message":"temporary"}}`
@@ -109,7 +109,7 @@ func TestSessionOnlyResponseEventsCarryModelMS(t *testing.T) {
 	for i := range probes {
 		probes[i] = "probe"
 	}
-	events := modelMSRulesRound(t, func(clock *modelMSClock, n int, summary bool) (int, string) {
+	events := modelMSRulesRound(t, 3, func(clock *modelMSClock, n int, summary bool) (int, string) {
 		clock.advance(10)
 		if summary {
 			return http.StatusOK, `{"choices":[{"message":{"role":"assistant","content":"summary of earlier work"},"finish_reason":"stop"}]}`

@@ -115,7 +115,7 @@ func TestEngineOrder(t *testing.T) {
 			return nil
 		},
 	}
-	res, err := loop.Run(context.Background(), rd, []any{userMessage("go")}, rq, hooks)
+	res, err := runGoalFixture(2, context.Background(), rd, []any{userMessage("go")}, rq, hooks)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,38 +130,35 @@ func TestEngineOrder(t *testing.T) {
 		"HandleCall(c2)",
 		"AfterCall(c2,false)[user call:c1 call:c2 out:c1]",
 		// A non-terminal batch: the next request carries sent ++ replay ++ outputs.
-		"BeforeRequest[user call:c1 call:c2 out:c1 out:c2]",
+		"BeforeRequest[user call:c1 call:c2 out:c1 out:c2 user]",
 		"Request",
-		"AfterResponse(r2)[user call:c1 call:c2 out:c1 out:c2]",
-		"BeforeCall(c3)[user call:c1 call:c2 out:c1 out:c2 call:c3 call:c4 call:c5 call:c6]",
+		"AfterResponse(r2)[user call:c1 call:c2 out:c1 out:c2 user]",
+		"BeforeCall(c3)[user call:c1 call:c2 out:c1 out:c2 user call:c3 call:c4 call:c5 call:c6]",
 		"HandleCall(c3)",
-		"AfterCall(c3,false)[user call:c1 call:c2 out:c1 out:c2 call:c3 call:c4 call:c5 call:c6]",
+		"AfterCall(c3,false)[user call:c1 call:c2 out:c1 out:c2 user call:c3 call:c4 call:c5 call:c6]",
 		// A terminal call is not handed to HandleCall and not executed.
-		"BeforeCall(c4)[user call:c1 call:c2 out:c1 out:c2 call:c3 call:c4 call:c5 call:c6 out:c3]",
-		"AfterCall(c4,true)[user call:c1 call:c2 out:c1 out:c2 call:c3 call:c4 call:c5 call:c6 out:c3]",
-		"BeforeCall(c5)[user call:c1 call:c2 out:c1 out:c2 call:c3 call:c4 call:c5 call:c6 out:c3]",
-		"AfterCall(c5,true)[user call:c1 call:c2 out:c1 out:c2 call:c3 call:c4 call:c5 call:c6 out:c3]",
+		"BeforeCall(c4)[user call:c1 call:c2 out:c1 out:c2 user call:c3 call:c4 call:c5 call:c6 out:c3]",
+		"AfterCall(c4,true)[user call:c1 call:c2 out:c1 out:c2 user call:c3 call:c4 call:c5 call:c6 out:c3]",
+		"BeforeCall(c5)[user call:c1 call:c2 out:c1 out:c2 user call:c3 call:c4 call:c5 call:c6 out:c3]",
+		"AfterCall(c5,true)[user call:c1 call:c2 out:c1 out:c2 user call:c3 call:c4 call:c5 call:c6 out:c3]",
 		// Calls after a terminal call still run.
-		"BeforeCall(c6)[user call:c1 call:c2 out:c1 out:c2 call:c3 call:c4 call:c5 call:c6 out:c3]",
+		"BeforeCall(c6)[user call:c1 call:c2 out:c1 out:c2 user call:c3 call:c4 call:c5 call:c6 out:c3]",
 		"HandleCall(c6)",
-		"AfterCall(c6,false)[user call:c1 call:c2 out:c1 out:c2 call:c3 call:c4 call:c5 call:c6 out:c3]",
+		"AfterCall(c6,false)[user call:c1 call:c2 out:c1 out:c2 user call:c3 call:c4 call:c5 call:c6 out:c3]",
 	}
 	if !reflect.DeepEqual(log, want) {
 		t.Errorf("hook order:\n got  %s\n want %s", strings.Join(log, "\n      "), strings.Join(want, "\n      "))
 	}
-	if res.Ending != loop.EndTerminal || res.Terminal == nil || res.Terminal.CallID() != "c5" {
-		t.Errorf("ending %v terminal %v: the last terminal call wins (Kogen's builder at 56eecd57)", res.Ending, res.Terminal)
-	}
-	if res.Requests != 2 || res.Response.ID != "r2" {
-		t.Errorf("requests %d response %s", res.Requests, res.Response.ID)
+	if res.Turns != 2 || res.Response.ID != "r2" {
+		t.Errorf("requests %d response %s", res.Turns, res.Response.ID)
 	}
 	// Terminal outputs are not appended; the call after them is.
-	wantInput := []string{"user", "call:c1", "call:c2", "out:c1", "out:c2", "call:c3", "call:c4", "call:c5", "call:c6", "out:c3", "out:c6"}
+	wantInput := []string{"user", "call:c1", "call:c2", "out:c1", "out:c2", "user", "call:c3", "call:c4", "call:c5", "call:c6", "out:c3", "out:c6"}
 	if got := ids(res.Input); !reflect.DeepEqual(got, wantInput) {
 		t.Errorf("result input %v, want %v", got, wantInput)
 	}
 	// What the second request sent is the conversation of the first round trip.
-	if got := ids(rq.asked[1].Input); !reflect.DeepEqual(got, []string{"user", "call:c1", "call:c2", "out:c1", "out:c2"}) {
+	if got := ids(rq.asked[1].Input); !reflect.DeepEqual(got, []string{"user", "call:c1", "call:c2", "out:c1", "out:c2", "user"}) {
 		t.Errorf("second request input %v", got)
 	}
 	if rq.asked[0].Owner != "test" || rq.asked[0].Instructions != "inst" || !reflect.DeepEqual(rq.asked[0].Tools, []any{"def"}) {
@@ -176,7 +173,7 @@ func TestSentInputOfARequesterIsWhatTheConversationKeeps(t *testing.T) {
 		responses: []*provider.Response{respond("r1", fakeCall("c1", "finish", `{}`))},
 		sendMore:  []any{userMessage("added by the requester")},
 	}
-	res, err := loop.Run(context.Background(), roundWith(t, w), []any{userMessage("go")}, rq, loop.Hooks{})
+	res, err := runGoalFixture(1, context.Background(), roundWith(t, w), []any{userMessage("go")}, rq, loop.Hooks{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,15 +182,15 @@ func TestSentInputOfARequesterIsWhatTheConversationKeeps(t *testing.T) {
 	}
 }
 
-func TestNoCallEnding(t *testing.T) {
+func TestGoalReachedAfterAnswer(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	rq := &scripted{responses: []*provider.Response{respond("r1", message("hello"))}}
-	res, err := loop.Run(context.Background(), roundWith(t, w), []any{userMessage("go")}, rq, loop.Hooks{})
+	res, err := runGoalFixture(1, context.Background(), roundWith(t, w), []any{userMessage("go")}, rq, loop.Hooks{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Ending != loop.EndNoCall || res.Terminal != nil || res.Requests != 1 {
+	if res.Outcome != loop.GoalReached || res.Turns != 1 {
 		t.Errorf("%+v", res)
 	}
 }
@@ -208,7 +205,7 @@ func TestHandledCall(t *testing.T) {
 			respond("r1", fakeCall("c1", "write_file", `{"path":"made.txt","content":"x"}`)),
 			respond("r2", fakeCall("c2", "finish", `{}`)),
 		}}
-		res, err := loop.Run(context.Background(), rd, []any{userMessage("go")}, rq, loop.Hooks{
+		res, err := runGoalFixture(2, context.Background(), rd, []any{userMessage("go")}, rq, loop.Hooks{
 			HandleCall: func(ctx context.Context, call tools.Call) (loop.Handled, error) {
 				return loop.Handled{Handled: true, Output: tools.Output{Text: big}}, nil
 			},
@@ -219,12 +216,12 @@ func TestHandledCall(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(w.root, "made.txt")); err == nil {
 			t.Error("a handled call was executed")
 		}
-		out := rq.asked[1].Input[len(rq.asked[1].Input)-1].(map[string]any)
+		out := rq.asked[1].Input[len(rq.asked[1].Input)-2].(map[string]any)
 		if out["call_id"] != "c1" || out["output"] != big {
 			t.Errorf("handled output item %v", out["call_id"])
 		}
-		if res.Ending != loop.EndTerminal {
-			t.Errorf("ending %v", res.Ending)
+		if res.Outcome != loop.GoalReached {
+			t.Errorf("ending %v", res.Outcome)
 		}
 	})
 	t.Run("not handled falls through to the tools", func(t *testing.T) {
@@ -232,7 +229,7 @@ func TestHandledCall(t *testing.T) {
 			respond("r1", fakeCall("c1", "write_file", `{"path":"made.txt","content":"x"}`)),
 			respond("r2", message("done")),
 		}}
-		_, err := loop.Run(context.Background(), rd, []any{userMessage("go")}, rq, loop.Hooks{
+		_, err := runGoalFixture(1, context.Background(), rd, []any{userMessage("go")}, rq, loop.Hooks{
 			HandleCall: func(ctx context.Context, call tools.Call) (loop.Handled, error) { return loop.Handled{}, nil },
 		})
 		if err != nil {
@@ -242,12 +239,12 @@ func TestHandledCall(t *testing.T) {
 			t.Error("the tool did not run")
 		}
 	})
-	t.Run("a handled terminal call ends the round and appends nothing", func(t *testing.T) {
+	t.Run("handled terminal calls append no output", func(t *testing.T) {
 		rq := &scripted{responses: []*provider.Response{
 			respond("r1", fakeCall("c1", "report_blocker", `{}`), fakeCall("c2", "report_blocker", `{}`)),
 		}}
 		var after []string
-		res, err := loop.Run(context.Background(), rd, []any{userMessage("go")}, rq, loop.Hooks{
+		res, err := runGoalFixture(1, context.Background(), rd, []any{userMessage("go")}, rq, loop.Hooks{
 			HandleCall: func(ctx context.Context, call tools.Call) (loop.Handled, error) {
 				return loop.Handled{Handled: true, Terminal: true, Output: tools.Output{Text: "ignored"}}, nil
 			},
@@ -259,7 +256,7 @@ func TestHandledCall(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Ending != loop.EndTerminal || res.Terminal.CallID() != "c2" || res.Requests != 1 {
+		if res.Turns != 1 {
 			t.Errorf("%+v", res)
 		}
 		if got := ids(res.Input); !reflect.DeepEqual(got, []string{"user", "call:c1", "call:c2"}) {
@@ -278,10 +275,10 @@ func TestToolResultCutIsAppliedByTheEngine(t *testing.T) {
 		respond("r1", fakeCall("c1", "read_file", `{"path":"big.txt"}`)),
 		respond("r2", message("done")),
 	}}
-	if _, err := loop.Run(context.Background(), roundWith(t, w), []any{userMessage("go")}, rq, loop.Hooks{}); err != nil {
+	if _, err := runGoalFixture(2, context.Background(), roundWith(t, w), []any{userMessage("go")}, rq, loop.Hooks{}); err != nil {
 		t.Fatal(err)
 	}
-	out := rq.asked[1].Input[len(rq.asked[1].Input)-1].(map[string]any)["output"].(string)
+	out := rq.asked[1].Input[len(rq.asked[1].Input)-2].(map[string]any)["output"].(string)
 	if len(out) > 16384 || !strings.Contains(out, "bytes omitted") {
 		t.Errorf("output %d bytes, marker %v", len(out), strings.Contains(out, "bytes omitted"))
 	}
@@ -338,7 +335,7 @@ func TestHookErrorStopsTheRound(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			counts := map[string]int{}
 			rq := &scripted{responses: responses()}
-			res, err := loop.Run(context.Background(), roundWith(t, w), []any{userMessage("go")}, rq, tc.hooks(counts))
+			res, err := runGoalFixture(1, context.Background(), roundWith(t, w), []any{userMessage("go")}, rq, tc.hooks(counts))
 			if err != stop {
 				t.Fatalf("error %v, want the hook's error unchanged", err)
 			}
@@ -363,7 +360,7 @@ func TestCancelledContextStopsBeforeTheNextCall(t *testing.T) {
 	rq := &scripted{responses: []*provider.Response{
 		respond("r1", fakeCall("c1", "read_file", `{"path":"a.txt"}`), fakeCall("c2", "read_file", `{"path":"a.txt"}`)),
 	}}
-	_, err := loop.Run(ctx, roundWith(t, w), []any{userMessage("go")}, rq, loop.Hooks{
+	_, err := runGoalFixture(1, ctx, roundWith(t, w), []any{userMessage("go")}, rq, loop.Hooks{
 		AfterCall: func(ctx context.Context, call tools.Call, out tools.Output, terminal bool, input []any) error {
 			ran = append(ran, fmt.Sprint(call.CallID()))
 			cancel()
@@ -388,7 +385,7 @@ func TestContextEndTerminatesTheShellGroupBeforeRunReturns(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := loop.Run(ctx, roundWith(t, w), []any{userMessage("go")}, rq, loop.Hooks{})
+		_, err := runGoalFixture(1, ctx, roundWith(t, w), []any{userMessage("go")}, rq, loop.Hooks{})
 		done <- err
 	}()
 	pidSh := readPid(t, filepath.Join(w.root, "pid-sh"))
@@ -419,7 +416,7 @@ func TestInterruptedSessionStopsTheShellAndReturnsTheInterrupt(t *testing.T) {
 	}}
 	done := make(chan error, 1)
 	go func() {
-		_, err := loop.Run(session.Context(), rd, []any{userMessage("go")}, rq, loop.Hooks{})
+		_, err := runGoalFixture(1, session.Context(), rd, []any{userMessage("go")}, rq, loop.Hooks{})
 		done <- err
 	}()
 	pidSh := readPid(t, filepath.Join(w.root, "pid-sh"))
@@ -461,7 +458,7 @@ func TestContextRefusalComesBeforeAnyRequestAndTheInputIsNeverClipped(t *testing
 	rd.Tools = nil
 	limit := *provider.ResolveProfile(rd.Role).Limits.Context
 	var hooked int
-	_, err := loop.Run(context.Background(), rd, []any{userMessage(strings.Repeat("a", limit+1))}, d,
+	_, err := runGoalFixture(1, context.Background(), rd, []any{userMessage(strings.Repeat("a", limit+1))}, d,
 		loop.Hooks{AfterResponse: func(context.Context, *provider.Response, []any) error { hooked++; return nil }})
 	se, ok := sys.AsError(err)
 	if !ok || se.Class != "loop" || se.Reason != api.ErrContextBudget || se.Exit != 1 {
@@ -472,7 +469,7 @@ func TestContextRefusalComesBeforeAnyRequestAndTheInputIsNeverClipped(t *testing
 	}
 	// Above the target but inside the documented context goes through whole.
 	text := strings.Repeat("a", provider.RequestInputBytes(rd.Role)+1)
-	res, err := loop.Run(context.Background(), rd, []any{userMessage(text)}, d, loop.Hooks{})
+	res, err := runGoalFixture(1, context.Background(), rd, []any{userMessage(text)}, d, loop.Hooks{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -530,12 +527,12 @@ func TestDirectSendsOneCacheIdentityAndTheObserverSeesAttempts(t *testing.T) {
 	d.Observer = obs
 	rd := roundWith(t, w)
 	rd.Definitions = tools.AsAny(tools.Defs("write_file"), []map[string]any{loop.TerminalDefinition("finish")})
-	res, err := loop.Run(context.Background(), rd, []any{userMessage("go")}, d, loop.Hooks{})
+	res, err := runGoalFixture(2, context.Background(), rd, []any{userMessage("go")}, d, loop.Hooks{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Ending != loop.EndTerminal {
-		t.Errorf("ending %v", res.Ending)
+	if res.Outcome != loop.GoalReached {
+		t.Errorf("ending %v", res.Outcome)
 	}
 	reqs := f.requests()
 	if len(reqs) != 2 || reqs[0]["prompt_cache_key"] == nil || reqs[0]["prompt_cache_key"] != reqs[1]["prompt_cache_key"] {
@@ -584,7 +581,7 @@ func TestSessionRoundsInMemoryAndTheFeedbackRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := s.Round(context.Background(), "open")
+	res, err := s.Round(context.Background(), "open", fixtureGoal(1))
 	if err != nil || res.Ending != loop.EndTerminal {
 		t.Fatalf("%v %v", res, err)
 	}
@@ -598,7 +595,7 @@ func TestSessionRoundsInMemoryAndTheFeedbackRule(t *testing.T) {
 		}
 	}
 	// After a terminal ending the feedback answers the terminal call.
-	if _, err := s.Round(context.Background(), "feedback"); err != nil {
+	if _, err := s.Round(context.Background(), "feedback", fixtureGoal(1)); err != nil {
 		t.Fatal(err)
 	}
 	in := f.requests()[1]["input"].([]any)
@@ -606,7 +603,7 @@ func TestSessionRoundsInMemoryAndTheFeedbackRule(t *testing.T) {
 		t.Errorf("second request %v", got)
 	}
 	// After a no-call ending it is a user message.
-	if _, err := s.Round(context.Background(), "more"); err != nil {
+	if _, err := s.Round(context.Background(), "more", fixtureGoal(1)); err != nil {
 		t.Fatal(err)
 	}
 	in = f.requests()[2]["input"].([]any)
@@ -630,9 +627,9 @@ func TestSessionFeedbackAnsweringTerminalIsCut(t *testing.T) {
 	})
 	var events []api.Event
 	s, _ := loop.NewSession(sessionConfig(w, f, &events))
-	s.Round(context.Background(), "open")
+	s.Round(context.Background(), "open", fixtureGoal(1))
 	feedback := strings.Repeat("f", 30000)
-	if _, err := s.Round(context.Background(), feedback); err != nil {
+	if _, err := s.Round(context.Background(), feedback, fixtureGoal(1)); err != nil {
 		t.Fatal(err)
 	}
 	in := f.requests()[1]["input"].([]any)
@@ -658,7 +655,7 @@ func TestSessionResumeLibraryAndMismatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Round(context.Background(), "open"); err != nil {
+	if _, err := s.Round(context.Background(), "open", fixtureGoal(1)); err != nil {
 		t.Fatal(err)
 	}
 	r, err := loop.ResumeSession(cfg)
@@ -668,7 +665,7 @@ func TestSessionResumeLibraryAndMismatch(t *testing.T) {
 	if r.ID() != s.ID() {
 		t.Errorf("session id %s, want %s", r.ID(), s.ID())
 	}
-	if _, err := r.Round(context.Background(), "next"); err != nil {
+	if _, err := r.Round(context.Background(), "next", fixtureGoal(1)); err != nil {
 		t.Fatal(err)
 	}
 	if got := ids(f.requests()[1]["input"].([]any)); !reflect.DeepEqual(got, []string{"user", "assistant", "user"}) {
@@ -704,7 +701,7 @@ func TestSessionEmitsToolEventsWithCutAndHashes(t *testing.T) {
 	})
 	var events []api.Event
 	s, _ := loop.NewSession(sessionConfig(w, f, &events))
-	if _, err := s.Round(context.Background(), "go"); err != nil {
+	if _, err := s.Round(context.Background(), "go", fixtureGoal(2)); err != nil {
 		t.Fatal(err)
 	}
 	var cuts []any
@@ -756,25 +753,13 @@ func TestSessionDefaultsAreTheGenericTools(t *testing.T) {
 	for _, d := range s.Definitions() {
 		names = append(names, d.(map[string]any)["name"].(string))
 	}
-	if !reflect.DeepEqual(names, []string{"read_file", "write_file", "list_files", "search_text", "shell", "finish"}) {
+	if !reflect.DeepEqual(names, []string{"read_file", "write_file", "list_files", "search_text", "shell"}) {
 		t.Errorf("definitions %v", names)
 	}
-	finish := s.Definitions()[5].(map[string]any)
-	params := finish["parameters"].(map[string]any)
-	if !reflect.DeepEqual(params["required"], []any{"summary"}) || params["additionalProperties"] != false {
-		t.Errorf("finish %v", finish)
+	if !strings.Contains(loop.DefaultInstructions, "goal") {
+		t.Error("missing goal instructions")
 	}
-	if !strings.Contains(loop.DefaultInstructions, "finish") || !strings.Contains(loop.DefaultInstructions, "claim") {
-		t.Error("default instructions")
-	}
-	const want = "You are a coding agent. Work in the working directory with the tools you are given. " +
-		"Read what you need, make the changes the task asks for and check your work with the available tools. " +
-		"When you are done, call the finish tool with a summary of what you did. " +
-		"Your finish is a claim: the caller verifies the work independently, so say plainly what you did not check or could not do. " +
-		"When your checks pass, call finish right away: no extra re-reads, re-runs or polishing after a pass."
-	if loop.DefaultInstructions != want {
-		t.Errorf("default instructions %q", loop.DefaultInstructions)
-	}
+
 }
 
 func TestUsageHelpers(t *testing.T) {
@@ -798,4 +783,39 @@ func TestUsageHelpers(t *testing.T) {
 	if u := loop.SumUsage(); u.State != api.UsageUnknown {
 		t.Errorf("%+v", u)
 	}
+}
+
+func fixtureGoal(turns int) loop.Goal {
+	return func(context.Context) ([]string, error) {
+		turns--
+		if turns > 0 {
+			return []string{"complete fixture"}, nil
+		}
+		return nil, nil
+	}
+}
+
+type fixtureRequester struct {
+	loop.Requester
+	response *provider.Response
+}
+
+func (r *fixtureRequester) Request(ctx context.Context, q loop.Request) (*provider.Response, []any, error) {
+	resp, sent, err := r.Requester.Request(ctx, q)
+	r.response = resp
+	return resp, sent, err
+}
+func runGoalFixture(turns int, ctx context.Context, rd loop.Round, input []any, rq loop.Requester, h loop.Hooks) (fixtureResult, error) {
+	r := &fixtureRequester{Requester: rq}
+	g := loop.GoalLoop{Round: rd, Requester: r, Hooks: h, Goal: fixtureGoal(turns)}
+	got, err := g.Run(ctx, input)
+	if err != nil {
+		return fixtureResult{}, err
+	}
+	return fixtureResult{got, r.response}, nil
+}
+
+type fixtureResult struct {
+	loop.GoalResult
+	Response *provider.Response
 }

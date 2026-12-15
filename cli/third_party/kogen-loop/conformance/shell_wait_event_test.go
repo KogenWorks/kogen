@@ -29,7 +29,7 @@ func TestSessionToolResultCarriesShellWaitOnlyForShellCallsThatReachTheWait(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := s.Round(context.Background(), "open")
+	res, err := s.Round(context.Background(), "open", fixtureGoal(5))
 	if err != nil || res.Ending != loop.EndTerminal {
 		t.Fatalf("%v %v", res, err)
 	}

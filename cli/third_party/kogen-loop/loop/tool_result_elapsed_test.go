@@ -70,7 +70,7 @@ func TestSessionToolResultElapsedUsesTheToolsClock(t *testing.T) {
 		now = now.Add(time.Duration(ms) * time.Millisecond)
 		return "probe ran " + command + " ms", nil
 	}
-	res, err := s.Round(context.Background(), "go")
+	res, err := s.Round(context.Background(), "go", fixtureGoal(2))
 	if err != nil || res.Ending != EndTerminal {
 		t.Fatalf("%+v %v", res, err)
 	}

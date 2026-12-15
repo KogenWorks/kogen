@@ -100,7 +100,7 @@ func runTiming(t *testing.T, turns []timingTurn) timingRun {
 		return "probe ran", nil
 	}
 	run.session = s
-	_, run.err = s.Round(context.Background(), "go")
+	_, run.err = s.Round(context.Background(), "go", fixtureGoal(len(turns)))
 	return run
 }
 

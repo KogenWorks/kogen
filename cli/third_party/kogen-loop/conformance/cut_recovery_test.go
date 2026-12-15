@@ -28,7 +28,7 @@ func runReads(t *testing.T, w *world, calls [][2]any) (results map[string]map[st
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := s.Round(context.Background(), "open")
+	res, err := s.Round(context.Background(), "open", fixtureGoal(len(exchanges)))
 	if err != nil || res.Ending != loop.EndTerminal {
 		t.Fatalf("%v %v", res, err)
 	}
@@ -187,7 +187,7 @@ func TestSessionRecoversAcrossRoundsAndCutsOnlyReadFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, text := range []string{"open", "again"} {
-		if _, err := s.Round(context.Background(), text); err != nil {
+		if _, err := s.Round(context.Background(), text, fixtureGoal(2)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -223,7 +223,7 @@ func resumedRound(t *testing.T, w *world, dir string, first bool, exchanges []ex
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res, err := s.Round(context.Background(), "go"); err != nil || res.Ending != loop.EndTerminal {
+	if res, err := s.Round(context.Background(), "go", fixtureGoal(len(exchanges))); err != nil || res.Ending != loop.EndTerminal {
 		t.Fatalf("%v %v", res, err)
 	}
 	results := map[string]map[string]any{}

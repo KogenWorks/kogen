@@ -1,6 +1,6 @@
 # kogen-loop
 
-kogen-loop is a standard-library Go library and standalone CLI for an agent loop. It sends model requests, executes tool calls, returns results and repeats until a terminal call or a no-call answer. An ending is a model claim, not proof of completion; the host decides what counts as done. [Kogen](https://github.com/KogenAI/kogen) uses the library and owns its own delivery policy. Learn more at https://kogen.dev.
+kogen-loop is a standard-library Go library and standalone CLI for an agent loop. Every run requires a goal. After each model turn, the loop runs the caller’s check and sends unmet items back to the model. Only an empty list means success. A finish call or a text answer cannot bypass the check. [Kogen](https://github.com/KogenAI/kogen) uses the library and owns its own delivery policy. Learn more at https://kogen.dev.
 
 ## Build and run
 
@@ -14,6 +14,10 @@ bin/kogen-loop capabilities --json
 bin/kogen-loop run --task task.json
 bin/kogen-loop run --task - < task.json
 ```
+
+Set `"goal": "go test ./..."` in the task to require a passing Go suite, or supply another shell command. The CLI runs it in the task root after each turn. Exit zero satisfies the goal. A missing or blank command is refused before any model request.
+
+In Go, set `GoalLoop.Goal` and call `GoalLoop.Run` or `Resume`. Check for `GoalReached` before accepting the result. `GoalUnchanged` reports stalled work with the remaining items. A standalone `Session.Round` takes the same required goal as its third argument.
 
 The module has no third-party dependencies. `capabilities --json` works offline without credentials. `run` reads one strict JSON task and emits v1 JSON Lines events on stdout; provider requests require appropriate credentials. See the [caller contract](docs/contract/loop-v1.md) for task examples, authentication compatibility, limits, events and exit codes.
 

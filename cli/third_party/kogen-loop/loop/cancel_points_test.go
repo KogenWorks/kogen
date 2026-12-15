@@ -27,7 +27,7 @@ func TestHookedRoundStopsWhenCancelled(t *testing.T) {
 			AfterResponse: func(context.Context, *provider.Response, []any) error { cancel(); return nil },
 			BeforeCall:    func(context.Context, tools.Call, []any) error { before.Add(1); return nil },
 		}
-		_, err := Run(ctx, Round{Definitions: olDefs()}, []any{userMsg("go")}, rq, h)
+		_, err := runFixture(1, ctx, Round{Definitions: olDefs()}, []any{userMsg("go")}, rq, h)
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("error %v, want context.Canceled", err)
 		}

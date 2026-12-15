@@ -44,10 +44,10 @@ func TestSessionOpensASmallRepositoryWithTheSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Round(context.Background(), "task"); err != nil {
+	if _, err := s.Round(context.Background(), "task", fixtureGoal(1)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Round(context.Background(), "feedback"); err != nil {
+	if _, err := s.Round(context.Background(), "feedback", fixtureGoal(1)); err != nil {
 		t.Fatal(err)
 	}
 	snapshot := userTexts(t, f.requests()[0])
@@ -69,7 +69,7 @@ func TestSessionOpensANonRepositoryWithTheTaskAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Round(context.Background(), "task"); err != nil {
+	if _, err := s.Round(context.Background(), "task", fixtureGoal(1)); err != nil {
 		t.Fatal(err)
 	}
 	if got := userTexts(t, f.requests()[0]); !reflect.DeepEqual(got, []string{"task"}) {

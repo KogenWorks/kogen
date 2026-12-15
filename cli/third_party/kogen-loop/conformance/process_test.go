@@ -21,7 +21,9 @@ func runFixture(t *testing.T, name string) (result, *fakeProvider, *world, fixtu
 	fx := loadFixture(t, name)
 	w := newWorld(t).signIn().seed(fx.Files)
 	f := newFakeProvider(t, fx.Exchanges)
-	r := runCLI(t, w, f, w.task(fx.Task))
+	task := w.task(fx.Task)
+	task["goal"] = cliGoal(fx.Expect.Requests)
+	r := runCLI(t, w, f, task)
 	return r, f, w, fx
 }
 
@@ -870,4 +872,49 @@ func TestEmptyTaskFileNamesTheFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	expectRunDetail(t, w, nil, "the task file empty-task.json is empty", "run", "--task", "empty-task.json")
+}
+
+func TestRequiredGoal(t *testing.T) {
+	w := newWorld(t).signIn()
+	f := newFakeProvider(t, nil)
+	for _, v := range []string{"", "   "} {
+		task := w.task(map[string]any{"goal": v})
+		if v == "" {
+			delete(task, "goal")
+		}
+		r := runCLI(t, w, f, task)
+		if r.exit != 2 || !strings.Contains(r.first("error")["detail"].(string), "goal is required") || len(f.requests()) != 0 {
+			t.Fatal(r.events)
+		}
+	}
+}
+func TestGoalAfterEveryTurn(t *testing.T) {
+	w := newWorld(t).signIn()
+	f := newFakeProvider(t, []exchange{
+		{Items: []map[string]any{call("claim", "finish", map[string]any{"summary": "done"})}},
+		{Items: []map[string]any{message("done")}},
+		{Items: []map[string]any{call("write", "write_file", map[string]any{"path": "ready", "content": "yes"})}},
+	})
+	r := runCLI(t, w, f, w.task(map[string]any{"goal": `test "$(cat ready)" = yes`}))
+	if r.exit != 0 || len(f.requests()) != 3 || r.first("round.ended")["ending"] != "tool_calls" {
+		t.Fatal(r.events)
+	}
+	for _, req := range f.requests()[1:] {
+		data, _ := json.Marshal(req["input"])
+		if !strings.Contains(string(data), "goal command exited 1") {
+			t.Fatal(string(data))
+		}
+	}
+}
+func TestUnchangedGoalFails(t *testing.T) {
+	w := newWorld(t).signIn()
+	var script []exchange
+	for range 5 {
+		script = append(script, exchange{Items: []map[string]any{message("done")}})
+	}
+	f := newFakeProvider(t, script)
+	r := runCLI(t, w, f, w.task(map[string]any{"goal": "false"}))
+	if r.exit != 1 || r.first("error")["reason"] != "goal_unchanged" || r.first("round.ended") != nil {
+		t.Fatal(r.events)
+	}
 }
