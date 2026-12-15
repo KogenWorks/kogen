@@ -118,3 +118,60 @@ func TestClaudeCodeReceiptsOwnStartIdentity(t *testing.T) {
 		t.Fatalf("own result = %s", got)
 	}
 }
+
+func TestClaudeCodeReceiptsStampIgnoresNonLocalRunIDs(t *testing.T) {
+	for _, tc := range []struct{ name, id string }{
+		{"empty", ""},
+		{"dot", "."},
+		{"dotdot", ".."},
+		{"parent", "../outside"},
+		{"absolute", "/abs"},
+		{"nested", "nested/run"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			runs := filepath.Join(root, ".kogen", "local", "runs")
+			original := "{\"status\":\"stopped\"}\n"
+			write := func(dir string) string {
+				t.Helper()
+				if err := os.MkdirAll(dir, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				path := filepath.Join(dir, "result.json")
+				if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				return path
+			}
+			paths := []string{write(runs), write(filepath.Dir(runs)), write(filepath.Join(filepath.Dir(runs), "outside")), write(filepath.Join(runs, "abs")), write(filepath.Join(runs, "nested", "run"))}
+			own := write(filepath.Join(runs, "run-1"))
+			r := claudeCodeReceipts{byRun: map[string]claudeCodeReceipt{
+				tc.id:   {version: "2.1.318", source: "pinned"},
+				"run-1": {version: "2.1.318", source: "pinned"},
+			}}
+			if err := r.stamp(root); err != nil {
+				t.Fatalf("stamp got error %v, want nil", err)
+			}
+			for _, path := range paths {
+				got, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if string(got) != original {
+					t.Errorf("result %s: got %q, want %q", path, got, original)
+				}
+			}
+			data, err := os.ReadFile(own)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var result map[string]string
+			if err := json.Unmarshal(data, &result); err != nil {
+				t.Fatal(err)
+			}
+			if len(result) != 3 || result["status"] != "stopped" || result["claude_code_version"] != "2.1.318" || result["claude_code_source"] != "pinned" {
+				t.Errorf("valid result: got %s, want status and both receipt fields", data)
+			}
+		})
+	}
+}

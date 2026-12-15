@@ -67,6 +67,9 @@ func (r *claudeCodeReceipts) stamp(project string) error {
 	defer r.mu.Unlock()
 	var failures []error
 	for id, builder := range r.byRun {
+		if id == "" || id == "." || id == ".." || !filepath.IsLocal(id) || filepath.Base(id) != id {
+			continue
+		}
 		p := filepath.Join(project, ".kogen", "local", "runs", id, "result.json")
 		data, err := os.ReadFile(p)
 		if err != nil {
