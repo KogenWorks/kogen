@@ -101,14 +101,14 @@ func ownedSlug(project, raw string) (string, bool, error) {
 		return "", false, err
 	}
 	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), ".reservation-") {
+		if entry.IsDir() || strings.HasPrefix(entry.Name(), ".reservation-") {
 			continue
 		}
 		owner, err := os.ReadFile(filepath.Join(dir, entry.Name()))
-		if err != nil {
+		if err != nil && !os.IsNotExist(err) {
 			return "", false, err
 		}
-		if string(owner) == raw {
+		if err == nil && string(owner) == raw {
 			return entry.Name(), true, nil
 		}
 	}

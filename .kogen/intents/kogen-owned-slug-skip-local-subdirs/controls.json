@@ -1,0 +1,81 @@
+{
+  "correct": {
+    "files": {
+      "cli/slug.go": {
+        "patch": "--- a/cli/slug.go\n+++ b/cli/slug.go\n@@ -101,10 +101,13 @@\n \t\treturn \"\", false, err\n \t}\n \tfor _, entry := range entries {\n-\t\tif strings.HasPrefix(entry.Name(), \".reservation-\") {\n+\t\tif entry.IsDir() || strings.HasPrefix(entry.Name(), \".reservation-\") {\n \t\t\tcontinue\n \t\t}\n \t\towner, err := os.ReadFile(filepath.Join(dir, entry.Name()))\n+\t\tif os.IsNotExist(err) {\n+\t\t\tcontinue\n+\t\t}\n \t\tif err != nil {\n \t\t\treturn \"\", false, err\n \t\t}\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "lookup still reads directories during ownership scan",
+      "scenario": "Lookup skips a local subdirectory without reserving",
+      "step": "Then kogen-owned-slug-skip-local-subdirs: lookupSlug for \"this-is-a-valid-long-slug-exceeding-forty-eight-characters\" returns the clean checkout identity with no error and leaves it unreserved",
+      "files": {
+        "cli/slug.go": {
+          "patch": "--- a/cli/slug.go\n+++ b/cli/slug.go\n@@ -101,7 +101,7 @@\n \t\treturn \"\", false, err\n \t}\n \tfor _, entry := range entries {\n-\t\tif entry.IsDir() || strings.HasPrefix(entry.Name(), \".reservation-\") {\n+\t\tif strings.HasPrefix(entry.Name(), \".reservation-\") {\n \t\t\tcontinue\n \t\t}\n \t\towner, err := os.ReadFile(filepath.Join(dir, entry.Name()))\n"
+        }
+      }
+    },
+    {
+      "name": "settlement still treats a subdirectory as an error",
+      "scenario": "Settlement skips a local subdirectory and reserves",
+      "step": "Then kogen-owned-slug-skip-local-subdirs: settleSlug for \"this-is-a-valid-long-slug-exceeding-forty-eight-characters\" returns the clean checkout identity with no error and leaves it reserved",
+      "files": {
+        "cli/slug.go": {
+          "patch": "--- a/cli/slug.go\n+++ b/cli/slug.go\n@@ -70,6 +70,20 @@\n // Reservations retain the full caller input, so a digest collision never redirects a\n // continuation. They live with the checkout's other local lifecycle records.\n func settleSlug(project, raw string) (string, error) {\n+\tif len(raw) > maxIntentSlug {\n+\t\tdir := filepath.Join(project, \".kogen\", \"local\", \"slug-identities\")\n+\t\tentries, err := os.ReadDir(dir)\n+\t\tif err != nil && !os.IsNotExist(err) {\n+\t\t\treturn \"\", err\n+\t\t}\n+\t\tfor _, entry := range entries {\n+\t\t\tif entry.IsDir() {\n+\t\t\t\tif _, err := os.ReadFile(filepath.Join(dir, entry.Name())); err != nil {\n+\t\t\t\t\treturn \"\", err\n+\t\t\t\t}\n+\t\t\t}\n+\t\t}\n+\t}\n \treturn resolveSlug(project, raw, true)\n }\n \n"
+        }
+      }
+    },
+    {
+      "name": "returned lookup identity is incorrectly reserved",
+      "scenario": "Lookup skips a local subdirectory without reserving",
+      "step": "Then kogen-owned-slug-skip-local-subdirs: lookupSlug for \"this-is-a-valid-long-slug-exceeding-forty-eight-characters\" returns the clean checkout identity with no error and leaves it unreserved",
+      "files": {
+        "cli/slug.go": {
+          "patch": "--- a/cli/slug.go\n+++ b/cli/slug.go\n@@ -74,7 +74,7 @@\n }\n \n func lookupSlug(project, raw string) (string, error) {\n-\treturn resolveSlug(project, raw, false)\n+\treturn resolveSlug(project, raw, true)\n }\n \n func ownedSlug(project, raw string) (string, bool, error) {\n"
+        }
+      }
+    },
+    {
+      "name": "settlement does not write its reservation",
+      "scenario": "Settlement skips a local subdirectory and reserves",
+      "step": "Then kogen-owned-slug-skip-local-subdirs: settleSlug for \"this-is-a-valid-long-slug-exceeding-forty-eight-characters\" returns the clean checkout identity with no error and leaves it reserved",
+      "files": {
+        "cli/slug.go": {
+          "patch": "--- a/cli/slug.go\n+++ b/cli/slug.go\n@@ -70,7 +70,7 @@\n // Reservations retain the full caller input, so a digest collision never redirects a\n // continuation. They live with the checkout's other local lifecycle records.\n func settleSlug(project, raw string) (string, error) {\n-\treturn resolveSlug(project, raw, true)\n+\treturn resolveSlug(project, raw, false)\n }\n \n func lookupSlug(project, raw string) (string, error) {\n"
+        }
+      }
+    },
+    {
+      "name": "matching regular local ownership is lost",
+      "scenario": "A matching regular file still owns the slug",
+      "step": "Then kogen-owned-slug-skip-local-subdirs: lookupSlug for \"this-is-a-valid-long-slug-exceeding-forty-eight-characters\" returns \"kogen-coordinat-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" with no error and leaves it reserved",
+      "files": {
+        "cli/slug.go": {
+          "patch": "--- a/cli/slug.go\n+++ b/cli/slug.go\n@@ -111,7 +111,7 @@\n \t\tif err != nil {\n \t\t\treturn \"\", false, err\n \t\t}\n-\t\tif string(owner) == raw {\n+\t\tif string(owner) != raw {\n \t\t\treturn entry.Name(), true, nil\n \t\t}\n \t}\n"
+        }
+      }
+    },
+    {
+      "name": "a listed entry that disappears still aborts scanning",
+      "scenario": "An entry disappears before it can be read",
+      "step": "Then kogen-owned-slug-skip-local-subdirs: ownedSlug for \"this-is-a-valid-long-slug-exceeding-forty-eight-characters\" returns \"kogen-coordinat-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" with no error and leaves it reserved",
+      "files": {
+        "cli/slug.go": {
+          "patch": "--- a/cli/slug.go\n+++ b/cli/slug.go\n@@ -105,9 +105,6 @@\n \t\t\tcontinue\n \t\t}\n \t\towner, err := os.ReadFile(filepath.Join(dir, entry.Name()))\n-\t\tif os.IsNotExist(err) {\n-\t\t\tcontinue\n-\t\t}\n \t\tif err != nil {\n \t\t\treturn \"\", false, err\n \t\t}\n"
+        }
+      }
+    },
+    {
+      "name": "a disappeared entry ends the scan without an error",
+      "scenario": "An entry disappears before it can be read",
+      "step": "Then kogen-owned-slug-skip-local-subdirs: ownedSlug for \"this-is-a-valid-long-slug-exceeding-forty-eight-characters\" returns \"kogen-coordinat-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" with no error and leaves it reserved",
+      "files": {
+        "cli/slug.go": {
+          "patch": "--- a/cli/slug.go\n+++ b/cli/slug.go\n@@ -106,7 +106,7 @@\n \t\t}\n \t\towner, err := os.ReadFile(filepath.Join(dir, entry.Name()))\n \t\tif os.IsNotExist(err) {\n-\t\t\tcontinue\n+\t\t\treturn \"\", false, nil\n \t\t}\n \t\tif err != nil {\n \t\t\treturn \"\", false, err\n"
+        }
+      }
+    }
+  ]
+}

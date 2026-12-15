@@ -44,6 +44,32 @@ func TestReadOnlySlugLookup(t *testing.T) {
 	}
 }
 
+func TestSlugLookupAndSettlementSkipLocalDirectory(t *testing.T) {
+	t.Parallel()
+	const raw = "kogen-coordinator-reject-dangling-local-configuration-links"
+	const want = "kogen-coordinat-1d4dd4aac098a0d80f3d4d771c585265"
+	project := t.TempDir()
+	dir := filepath.Join(project, ".kogen/local/slug-identities")
+	if err := os.MkdirAll(filepath.Join(dir, "extra-dir"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	got, err := lookupSlug(project, raw)
+	if err != nil || got != want {
+		t.Fatalf("lookupSlug() = %q, %v, want %q, nil", got, err, want)
+	}
+	if _, err := os.Stat(filepath.Join(dir, want)); !os.IsNotExist(err) {
+		t.Fatalf("reservation stat error = %v, want not exist", err)
+	}
+	got, err = settleSlug(project, raw)
+	if err != nil || got != want {
+		t.Fatalf("settleSlug() = %q, %v, want %q, nil", got, err, want)
+	}
+	owner, err := os.ReadFile(filepath.Join(dir, want))
+	if err != nil || string(owner) != raw {
+		t.Fatalf("reservation = %q, %v, want %q, nil", owner, err, raw)
+	}
+}
+
 func TestReadOnlySlugLookupSkipsOccupiedIdentity(t *testing.T) {
 	const raw = "kogen-coordinator-reject-dangling-local-configuration-links"
 	for _, base := range []string{".kogen/intents", ".kogen/local/shaping", ".kogen/local/slug-identities"} {
