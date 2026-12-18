@@ -16,10 +16,10 @@ import (
 // and reads the model lineup (the defaults, .kogen/models.yaml, .kogen/local/models.yaml) with
 // LoadConfig.
 var (
-	_ func(string, string) (*project.Config, error) = project.ParseConfig
-	_ func(string) (*project.Config, error)         = project.LoadConfig
-	_ func(string) *project.Config                  = project.ReadableConfig
-	_ func(project.Role) bool                       = project.Role.External
+	_ func(string, string) (*project.Config, error)          = project.ParseConfig
+	_ func(string, ...*sys.Session) (*project.Config, error) = project.LoadConfig
+	_ func(string) *project.Config                           = project.ReadableConfig
+	_ func(project.Role) bool                                = project.Role.External
 )
 
 // The configuration fields and role fields kogen reads.
