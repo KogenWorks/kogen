@@ -218,26 +218,27 @@ Feature: Approval and starting a Build
     And HEAD is unchanged
 
   @AUT-5
-  Scenario: A check that already fails on the unchanged tree is recorded as a baseline and the Build repairs it
+  Scenario: A check that already fails before any edit is named at Build start and passes once the Build lands
     Given the project config sets "commands.checks" to "[{name: has-is-even, run: 'grep -q is_even calc.py'}]"
     And the Intent "is-even" from fixture "is-even" is approved
     And the fake ChatGPT server plays script "build-correct-first-try"
     When the caller runs "kogen intent build is-even"
     Then the exit code is 0
     And stdout contains "baseline: 1 of 1 configured check(s) fail before the Build changes anything"
-    And stdout contains "check has-is-even (grep -q is_even calc.py) failed (status=1)"
+    And stdout contains "check has-is-even (grep -q is_even calc.py) failed before any edit (status=1)"
     And stdout contains "landed is-even "
     And stdout contains "1. has-is-even: failed (status=1) → passed"
     And HEAD has 1 new commit
 
   @AUT-5
-  Scenario: A baseline failure is never a waiver and an unverified check is not run
+  Scenario: A check that failed before any edit is never a waiver and an unverified check is not run
     Given the project config sets "commands.checks" to "[{name: broken, run: 'false'}]"
     And the Intent "is-even" from fixture "is-even" is approved
     And the fake ChatGPT server plays script "build-then-500-always"
     When the caller runs "kogen intent build is-even"
     Then the exit code is 4
-    And stdout contains "check broken (false) failed (status=1)"
+    And stdout contains "check broken (false) failed before any edit (status=1)"
+    And stdout contains "recorded as evidence, not as a waiver"
     And stdout contains "1. broken: failed (status=1) → not run"
     And stdout does not contain "landed is-even"
     And HEAD is unchanged
