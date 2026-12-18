@@ -1,0 +1,61 @@
+{
+  "correct": {
+    "files": {
+      "cli/result.go": {
+        "patch": "--- a/cli/result.go\n+++ b/cli/result.go\n@@ -82,7 +82,7 @@\n // shape, approve or build, and a slug that is not a valid one, write nothing.\n func withResult(inv *invocation, project string, command func() int) int {\n \tstage := inv.command\n-\tif (stage != \"shape\" && stage != \"approve\" && stage != \"build\") || !slugRe.MatchString(inv.slug) {\n+\tif (stage != \"shape\" && stage != \"approve\" && stage != \"build\") || validateSlug(inv.slug) != nil {\n \t\treturn command()\n \t}\n \tbegan := time.Now()\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "still writes result for 2-character slug ab",
+      "scenario": "Two-character invalid slug writes no stage result file",
+      "step": "Then kogen-result-skip-short-invalid-slug: no result directory or file exists for slug \"ab\"",
+      "files": {
+        "cli/result.go": {
+          "patch": "--- a/cli/result.go\n+++ b/cli/result.go\n@@ -82,7 +82,7 @@\n // shape, approve or build, and a slug that is not a valid one, write nothing.\n func withResult(inv *invocation, project string, command func() int) int {\n \tstage := inv.command\n-\tif (stage != \"shape\" && stage != \"approve\" && stage != \"build\") || validateSlug(inv.slug) != nil {\n+\tif (stage != \"shape\" && stage != \"approve\" && stage != \"build\") || !slugRe.MatchString(inv.slug) || len(inv.slug) < 2 {\n \t\treturn command()\n \t}\n \tbegan := time.Now()\n"
+        }
+      }
+    },
+    {
+      "name": "still writes result for 1-character slug a",
+      "scenario": "One-character invalid slug writes no stage result file",
+      "step": "Then kogen-result-skip-short-invalid-slug: no result directory or file exists for slug \"a\"",
+      "files": {
+        "cli/result.go": {
+          "patch": "--- a/cli/result.go\n+++ b/cli/result.go\n@@ -82,7 +82,7 @@\n // shape, approve or build, and a slug that is not a valid one, write nothing.\n func withResult(inv *invocation, project string, command func() int) int {\n \tstage := inv.command\n-\tif (stage != \"shape\" && stage != \"approve\" && stage != \"build\") || validateSlug(inv.slug) != nil {\n+\tif (stage != \"shape\" && stage != \"approve\" && stage != \"build\") || !slugRe.MatchString(inv.slug) || len(inv.slug) == 2 {\n \t\treturn command()\n \t}\n \tbegan := time.Now()\n"
+        }
+      }
+    },
+    {
+      "name": "skips valid 3-character slug abc",
+      "scenario": "Valid slugs write stage results while invalid slugs do not",
+      "step": "Then kogen-result-skip-short-invalid-slug: stage result files exist for valid slugs \"abc\" and \"valid-slug\"",
+      "files": {
+        "cli/result.go": {
+          "patch": "--- a/cli/result.go\n+++ b/cli/result.go\n@@ -82,7 +82,7 @@\n // shape, approve or build, and a slug that is not a valid one, write nothing.\n func withResult(inv *invocation, project string, command func() int) int {\n \tstage := inv.command\n-\tif (stage != \"shape\" && stage != \"approve\" && stage != \"build\") || validateSlug(inv.slug) != nil {\n+\tif (stage != \"shape\" && stage != \"approve\" && stage != \"build\") || validateSlug(inv.slug) != nil || len(inv.slug) <= 3 {\n \t\treturn command()\n \t}\n \tbegan := time.Now()\n"
+        }
+      }
+    },
+    {
+      "name": "skips short invalid slug only for approve",
+      "scenario": "Two-character invalid slug writes no stage result file",
+      "step": "Then kogen-result-skip-short-invalid-slug: no result directory or file exists for slug \"ab\"",
+      "files": {
+        "cli/result.go": {
+          "patch": "--- a/cli/result.go\n+++ b/cli/result.go\n@@ -82,7 +82,7 @@\n // shape, approve or build, and a slug that is not a valid one, write nothing.\n func withResult(inv *invocation, project string, command func() int) int {\n \tstage := inv.command\n-\tif (stage != \"shape\" && stage != \"approve\" && stage != \"build\") || validateSlug(inv.slug) != nil {\n+\tif (stage != \"shape\" && stage != \"approve\" && stage != \"build\") || !slugRe.MatchString(inv.slug) || (stage == \"approve\" && validateSlug(inv.slug) != nil) {\n \t\treturn command()\n \t}\n \tbegan := time.Now()\n"
+        }
+      }
+    },
+    {
+      "name": "checks only minimum length instead of validateSlug",
+      "scenario": "Valid slugs write stage results while invalid slugs do not",
+      "step": "Then kogen-result-skip-short-invalid-slug: no result directory or file exists for invalid slugs \"a--b\" and \"ab\"",
+      "files": {
+        "cli/result.go": {
+          "patch": "--- a/cli/result.go\n+++ b/cli/result.go\n@@ -82,7 +82,7 @@\n // shape, approve or build, and a slug that is not a valid one, write nothing.\n func withResult(inv *invocation, project string, command func() int) int {\n \tstage := inv.command\n-\tif (stage != \"shape\" && stage != \"approve\" && stage != \"build\") || validateSlug(inv.slug) != nil {\n+\tif (stage != \"shape\" && stage != \"approve\" && stage != \"build\") || len(inv.slug) < 3 {\n \t\treturn command()\n \t}\n \tbegan := time.Now()\n"
+        }
+      }
+    }
+  ]
+}

@@ -82,7 +82,7 @@ func noteLine(l string) {
 // shape, approve or build, and a slug that is not a valid one, write nothing.
 func withResult(inv *invocation, project string, command func() int) int {
 	stage := inv.command
-	if (stage != "shape" && stage != "approve" && stage != "build") || !slugRe.MatchString(inv.slug) {
+	if (stage != "shape" && stage != "approve" && stage != "build") || validateSlug(inv.slug) != nil {
 		return command()
 	}
 	began := time.Now()

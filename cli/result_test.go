@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -190,6 +191,40 @@ func TestIntentBuildResultCRLF(t *testing.T) {
 				if got != want {
 					t.Errorf("%s got %q, want %q", field, got, want)
 				}
+			}
+		})
+	}
+}
+
+func TestWithResultSkipsShortInvalidSlugs(t *testing.T) {
+	cases := []struct {
+		name  string
+		slug  string
+		stage string
+	}{
+		{name: "one-char shape", slug: "a", stage: "shape"},
+		{name: "one-char approve", slug: "a", stage: "approve"},
+		{name: "one-char build", slug: "a", stage: "build"},
+		{name: "two-char shape", slug: "ab", stage: "shape"},
+		{name: "two-char approve", slug: "ab", stage: "approve"},
+		{name: "two-char build", slug: "ab", stage: "build"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			project := t.TempDir()
+			got := withResult(&invocation{command: tc.stage, slug: tc.slug}, project, func() int {
+				return 2
+			})
+			if got != 2 {
+				t.Fatalf("exit got %d, want 2", got)
+			}
+			dir := filepath.Join(project, ".kogen", "local", "results", tc.slug)
+			if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("result dir %s stat err got %v, want %v", dir, err, os.ErrNotExist)
+			}
+			file := filepath.Join(dir, tc.stage+".json")
+			if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("result file %s stat err got %v, want %v", file, err, os.ErrNotExist)
 			}
 		})
 	}
