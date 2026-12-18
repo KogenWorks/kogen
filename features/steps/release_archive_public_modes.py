@@ -172,13 +172,16 @@ def validate_seed(seed, locks, records):
 def default_donor(records):
     # The suite runs with HOME pointed at a disposable directory, so $HOME/.npm may be empty;
     # the account's own cache (from the user database, which HOME does not redirect) is the same
-    # read-only qualification source. First location holding every lock-pinned blob wins.
+    # read-only qualification source. A configured npm cache is where npm itself fills blobs, so it comes
+    # first; the first location holding every lock-pinned blob wins.
+    configured = os.environ.get('npm_config_cache') or os.environ.get('NPM_CONFIG_CACHE')
+    donors = [Path(configured) / '_cacache'] if configured else []
     homes = [Path.home()]
     try:
         homes.append(Path(pwd.getpwuid(os.getuid()).pw_dir))
     except KeyError:
         pass
-    donors = [h / '.npm/_cacache' for h in homes]
+    donors += [h / '.npm/_cacache' for h in homes]
     return next((d for d in donors if all((d / rel).is_file() for rel in records)), donors[0])
 
 
