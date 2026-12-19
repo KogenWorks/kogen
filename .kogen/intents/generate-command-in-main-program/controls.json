@@ -1,0 +1,67 @@
+{
+  "correct": {
+    "files": {
+      "cli/main.go": {
+        "patch": "--- a/cli/main.go\n+++ b/cli/main.go\n@@ -7,13 +7,15 @@\n import (\n \t\"crypto/sha256\"\n+\t\"encoding/json\"\n \t\"fmt\"\n \t\"github.com/KogenAI/kogen-build/build\"\n \t\"github.com/KogenAI/kogen-loop/sys\"\n \t\"io\"\n \t\"kogen/internal/claudecode\"\n \t\"os\"\n \t\"path/filepath\"\n \t\"regexp\"\n+\t\"strconv\"\n \t\"strings\"\n \t\"unicode/utf8\"\n )\n@@ -21,6 +23,7 @@\n const topPage = `Commands:\n   context    Read checkout-local facts (JSON)\n   completion zsh  Print standalone Zsh completion\n+  generate   Create a new application from a Stack Menu starting point\n   init       Prepare this Git repository for Kogen\n   intent     Shape, approve and build an Intent\n@@ -84,6 +87,17 @@\n \tproject  string\n \tcontext  *string\n \toutput   string\n+\tmenu          string\n+\tstartingPoint int\n+\tstack         string\n+\tapp           string\n+\tdir           string\n+\textraFlags    []string\n }\n \n+const (\n+\tdefaultGenerateMenu = \"https://stack.menu/generators/\"\n+\tgenerateUsage       = \"usage: kogen generate [--menu <prefix>] [--starting-point <n>] <stack> <app> <dir> [-- <generator-flag>...]\"\n+)\n+\n type usageError struct{ msg, page string }\n@@ -100,4 +114,5 @@\n \n var leaves = map[string]spec{\n+\t\"generate\":                {path: \"generate\", command: \"generate\", page: \"top\", options: []string{\"menu\", \"starting-point\"}, positional: []string{\"<stack>\", \"<app>\", \"<dir>\"}},\n \t\"init\":                    {path: \"init\", command: \"init\", page: \"top\"},\n \t\"uninstall\":               {path: \"uninstall\", command: \"uninstall\", page: \"top\"},\n@@ -160,23 +175,32 @@\n \t\tleaf, rest = l, args[2:]\n-\tcase \"init\", \"uninstall\", \"version\":\n+\tcase \"generate\", \"init\", \"uninstall\", \"version\":\n \t\tleaf, rest = leaves[args[0]], args[1:]\n \tdefault:\n \t\treturn nil, \"\", &usageError{fmt.Sprintf(\"kogen: unknown command '%s'\", args[0]), \"top\"}\n \t}\n \n \tfail := func(format string, a ...any) (*invocation, string, *usageError) {\n+\t\tif leaf.command == \"generate\" {\n+\t\t\treturn nil, \"\", &usageError{generateUsage, \"generate\"}\n+\t\t}\n \t\treturn nil, \"\", &usageError{fmt.Sprintf(\"kogen \"+leaf.path+\": \"+format, a...), leaf.page}\n \t}\n \topts := map[string]string{}\n \tvar pos []string\n+\tvar extra []string\n \tendOpts := false\n \thelp := false\n \tfor i := 0; i < len(rest); i++ {\n \t\ttok := rest[i]\n \t\tswitch {\n \t\tcase endOpts || tok == \"-\" || !strings.HasPrefix(tok, \"-\"):\n \t\t\tpos = append(pos, tok)\n \t\tcase tok == \"--\":\n+\t\t\tif leaf.command == \"generate\" {\n+\t\t\t\textra = rest[i+1:]\n+\t\t\t\ti = len(rest)\n+\t\t\t\tcontinue\n+\t\t\t}\n \t\t\tendOpts = true\n \t\tcase isHelpFlag(tok):\n \t\t\thelp = true\n@@ -226,4 +250,19 @@\n \t}\n \tswitch leaf.command {\n+\tcase \"generate\":\n+\t\tinv.menu = defaultGenerateMenu\n+\t\tif m, ok := opts[\"menu\"]; ok {\n+\t\t\tinv.menu = m\n+\t\t}\n+\t\tinv.startingPoint = 1\n+\t\tif sp, ok := opts[\"starting-point\"]; ok {\n+\t\t\tn, err := strconv.Atoi(sp)\n+\t\t\tif err != nil {\n+\t\t\t\treturn fail(\"invalid --starting-point '%s'\", sp)\n+\t\t\t}\n+\t\t\tinv.startingPoint = n\n+\t\t}\n+\t\tinv.stack, inv.app, inv.dir = pos[0], pos[1], pos[2]\n+\t\tinv.extraFlags = extra\n \tcase \"login\":\n \t\t// No provider is the guided form; run refuses it unless both ends are terminals.\n@@ -321,6 +360,10 @@\n \t}\n \tif uerr != nil {\n+\t\tif uerr.page == \"generate\" {\n+\t\t\twriteGenerateResult(2, \"\", uerr.msg)\n+\t\t\treturn 2\n+\t\t}\n \t\tfmt.Print(uerr.msg + \"\\n\\n\" + pages[uerr.page])\n \t\treturn 2\n \t}\n \tif inv == nil {\n@@ -570,4 +613,20 @@\n \t\t}\n \t}\n \treturn &build.Diagnostic{Text: string(data), SourcePath: path, SHA256: fmt.Sprintf(\"%x\", sha256.Sum256(data))}, nil\n }\n+\n+func writeGenerateResult(code int, outPath, errMsg string) {\n+\tout := struct {\n+\t\tExit  int     `json:\"exit\"`\n+\t\tPath  *string `json:\"path\"`\n+\t\tError *string `json:\"error\"`\n+\t}{Exit: code}\n+\tif outPath != \"\" {\n+\t\tout.Path = &outPath\n+\t}\n+\tif errMsg != \"\" {\n+\t\tout.Error = &errMsg\n+\t}\n+\t_ = json.NewEncoder(os.Stdout).Encode(out)\n+}\n"
+      },
+      "cli/engine.go": {
+        "patch": "--- a/cli/engine.go\n+++ b/cli/engine.go\n@@ -15,4 +15,5 @@\n \t\"github.com/KogenAI/kogen-loop/provider\"\n \t\"github.com/KogenAI/kogen-loop/sys\"\n+\t\"github.com/KogenAI/kogen-setup/generate\"\n \t\"github.com/KogenAI/kogen-setup/setup\"\n \t\"github.com/KogenAI/kogen-shaping/shape\"\n@@ -83,4 +84,17 @@\n \tswitch inv.command {\n+\tcase \"generate\":\n+\t\tvar outPath string\n+\t\tcode, outPath, err = generate.GenerateWith(s, inv.stack, inv.app, inv.dir, inv.menu, generate.Options{\n+\t\t\tStartingPoint: inv.startingPoint,\n+\t\t\tExtraFlags:    inv.extraFlags,\n+\t\t})\n+\t\terrMsg := \"\"\n+\t\tif err != nil {\n+\t\t\terrMsg = err.Error()\n+\t\t}\n+\t\twriteGenerateResult(code, outPath, errMsg)\n+\t\terr = nil\n \tcase \"init\":\n \t\tcode, err = setup.Init(s.Context(), s, setup.InitInput{Client: client, Tools: tools})\n \t\tif err == nil && code == 0 {\n"
+      },
+      "cli/help.go": {
+        "patch": "--- a/cli/help.go\n+++ b/cli/help.go\n@@ -9,4 +9,5 @@\n \n var helpPages = map[string]helpInfo{\n+\t\"generate\":                {\"[--menu <prefix>] [--starting-point <n>] <stack> <app> <dir> [-- <generator-flag>...]\", \"Create a new application from a Stack Menu starting point.\", \"stack: Stack Menu stack name; app: application name; dir: target directory; generator-flag: extra flags appended to the create command after --.\", \"--menu <prefix> (default: https://stack.menu/generators/); --starting-point <n> (default: 1).\", \"None.\", \"Creates dir/app from the selected starting point.\", \"kogen init\"},\n \t\"init\":                    {\"\", \"Prepare a repository for Kogen.\", \"None.\", \"None.\", \"A clean Git tree, Git identity and a provider login. For a signed-in agy, use KOGEN_INIT_ROUTE=antigravity kogen init.\", \"Writes and commits .kogen/project.yaml and .kogen/models.yaml.\", \"kogen intent shape <slug> <file>\"},\n \t\"uninstall\":               {\"\", \"Remove the installed Kogen.\", \"None.\", \"None.\", \"An installation made by install.sh.\", \"Removes the installation and Kogen's Claude Code runtime; retains logins.\", \"kogen help\"},\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "omits JSON output on stdout",
+      "scenario": "Generate creates the application",
+      "step": "Then generate-command-in-main-program: the command exits 0, creates \"my_app/created.txt\" with \"sp1\", and prints one JSON object naming that path with generator output on stderr",
+      "files": {
+        "cli/engine.go": {
+          "patch": "--- a/cli/engine.go\n+++ b/cli/engine.go\n@@ -92,5 +92,4 @@\n \t\tif err != nil {\n \t\t\terrMsg = err.Error()\n \t\t}\n-\t\twriteGenerateResult(code, outPath, errMsg)\n \t\terr = nil\n"
+        }
+      }
+    },
+    {
+      "name": "ignores starting point and always uses 1",
+      "scenario": "The caller's choices reach the generator",
+      "step": "Then generate-command-in-main-program: the second starting point ran and received both flags literally",
+      "files": {
+        "cli/engine.go": {
+          "patch": "--- a/cli/engine.go\n+++ b/cli/engine.go\n@@ -86,5 +86,5 @@\n \t\tvar outPath string\n \t\tcode, outPath, err = generate.GenerateWith(s, inv.stack, inv.app, inv.dir, inv.menu, generate.Options{\n-\t\t\tStartingPoint: inv.startingPoint,\n+\t\t\tStartingPoint: 1,\n \t\t\tExtraFlags:    inv.extraFlags,\n \t\t})\n"
+        }
+      }
+    },
+    {
+      "name": "drops extra generator flags",
+      "scenario": "The caller's choices reach the generator",
+      "step": "Then generate-command-in-main-program: the second starting point ran and received both flags literally",
+      "files": {
+        "cli/engine.go": {
+          "patch": "--- a/cli/engine.go\n+++ b/cli/engine.go\n@@ -87,5 +87,5 @@\n \t\tcode, outPath, err = generate.GenerateWith(s, inv.stack, inv.app, inv.dir, inv.menu, generate.Options{\n \t\t\tStartingPoint: inv.startingPoint,\n-\t\t\tExtraFlags:    inv.extraFlags,\n+\t\t\tExtraFlags:    nil,\n \t\t})\n"
+        }
+      }
+    },
+    {
+      "name": "prints plain text instead of JSON on wrong arguments",
+      "scenario": "Wrong arguments are refused with the usage",
+      "step": "Then generate-command-in-main-program: the command exits 2, leaves the target directory empty, and prints a JSON usage error naming the options and positionals",
+      "files": {
+        "cli/main.go": {
+          "patch": "--- a/cli/main.go\n+++ b/cli/main.go\n@@ -361,5 +361,5 @@\n \tif uerr != nil {\n-\t\tif uerr.page == \"generate\" {\n+\t\tif false && uerr.page == \"generate\" {\n \t\t\twriteGenerateResult(2, \"\", uerr.msg)\n \t\t\treturn 2\n \t\t}\n"
+        }
+      }
+    },
+    {
+      "name": "omits generate from top-level help",
+      "scenario": "Help lists the command",
+      "step": "Then generate-command-in-main-program: the help output lists generate with a one-line description beside init",
+      "files": {
+        "cli/main.go": {
+          "patch": "--- a/cli/main.go\n+++ b/cli/main.go\n@@ -23,5 +23,4 @@\n const topPage = `Commands:\n   context    Read checkout-local facts (JSON)\n   completion zsh  Print standalone Zsh completion\n-  generate   Create a new application from a Stack Menu starting point\n   init       Prepare this Git repository for Kogen\n"
+        }
+      }
+    }
+  ]
+}

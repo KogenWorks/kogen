@@ -14,6 +14,7 @@ import (
 	"github.com/KogenAI/kogen-executor/executor/antigravity"
 	"github.com/KogenAI/kogen-loop/provider"
 	"github.com/KogenAI/kogen-loop/sys"
+	"github.com/KogenAI/kogen-setup/generate"
 	"github.com/KogenAI/kogen-setup/setup"
 	"github.com/KogenAI/kogen-shaping/shape"
 	"github.com/KogenAI/kogen-verification/verify"
@@ -59,6 +60,30 @@ func runEngine(job engineJob) int {
 	os.Unsetenv("KOGEN_KNOWLEDGE_JOB")
 	os.Unsetenv("KOGEN_STUDIO_TOKEN_FILE")
 	s := sys.New()
+	if inv.command == "generate" {
+		s.Stdout = s.Stderr
+		s.Debug("kogen " + inv.command + " in " + s.Cwd)
+		stop := s.WatchSignals()
+		defer stop()
+		defer func() { sys.Terminate(s.Groups()) }()
+		code, genPath, err := generate.GenerateWith(s, inv.stack, inv.app, inv.dir, inv.menu, generate.Options{
+			StartingPoint: inv.startingPoint,
+			ExtraFlags:    inv.extraFlags,
+		})
+		if err != nil {
+			if ie := s.Err(); ie != nil && errors.Is(err, context.Canceled) {
+				err = ie
+			}
+			if code == 0 {
+				code = 1
+			}
+			var ie *sys.Interrupted
+			if errors.As(err, &ie) {
+				code = ie.ExitCode()
+			}
+		}
+		return printGenerateResult(code, genPath, err)
+	}
 	s.Stdout = seenWriter{s.Stdout}
 	s.Debug("kogen " + inv.command + " in " + s.Cwd)
 	stop := s.WatchSignals()

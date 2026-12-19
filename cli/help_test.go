@@ -1,6 +1,9 @@
 package main
 
 import (
+	"encoding/json"
+	"io"
+	"os"
 	"strings"
 	"testing"
 )
@@ -19,6 +22,48 @@ func TestHelpDispatchDoesNotLocateRuntime(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestGenerateHelpUnknownOptionReturnsJSON(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"unknown after --help", []string{"generate", "--help", "--not-a-kogen-option"}},
+		{"unknown before --help", []string{"generate", "--not-a-kogen-option", "--help"}},
+		{"short option with -h", []string{"generate", "-m", "x", "-h"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, w, err := os.Pipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			orig := os.Stdout
+			os.Stdout = w
+			code := run(tc.args, func() (string, error) { t.Fatalf("runtime lookup for %v", tc.args); return "", nil })
+			w.Close()
+			os.Stdout = orig
+			out, err := io.ReadAll(r)
+			r.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if code != 2 {
+				t.Fatalf("got exit %d, want 2 (stdout: %q)", code, string(out))
+			}
+			var got struct {
+				Exit  int     `json:"exit"`
+				Path  *string `json:"path"`
+				Error *string `json:"error"`
+			}
+			if err := json.Unmarshal(out, &got); err != nil {
+				t.Fatalf("stdout is not valid JSON: %v (stdout: %q)", err, string(out))
+			}
+			if got.Exit != 2 || got.Path != nil || got.Error == nil || *got.Error != generateUsage {
+				t.Fatalf("got %+v, want exit=2 path=nil error=%q (stdout: %q)", got, generateUsage, string(out))
+			}
+		})
 	}
 }
 

@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestParseHelpPagesCLI3(t *testing.T) {
 	tests := []struct {
@@ -11,6 +14,7 @@ func TestParseHelpPagesCLI3(t *testing.T) {
 		{name: "implicit top page", want: `Commands:
   context    Read checkout-local facts (JSON)
   completion zsh  Print standalone Zsh completion
+  generate   Create a new app from a stack menu
   init       Prepare this Git repository for Kogen
   intent     Shape, approve and build an Intent
   provider   Sign in to a provider and show logins
@@ -23,6 +27,7 @@ Run kogen <command> to see its subcommands and options.
 		{name: "explicit top page", args: []string{"help"}, want: `Commands:
   context    Read checkout-local facts (JSON)
   completion zsh  Print standalone Zsh completion
+  generate   Create a new app from a stack menu
   init       Prepare this Git repository for Kogen
   intent     Shape, approve and build an Intent
   provider   Sign in to a provider and show logins
@@ -123,7 +128,7 @@ func TestParseCommandTreeCLI1(t *testing.T) {
 			if err != nil || page != "" {
 				t.Fatalf("parse(%q) = (%+v, %q, %v), want command %+v", tt.args, inv, page, err, tt.want)
 			}
-			if inv == nil || *inv != tt.want {
+			if inv == nil || !reflect.DeepEqual(*inv, tt.want) {
 				t.Fatalf("parse(%q) invocation = %+v, want %+v", tt.args, inv, tt.want)
 			}
 		})
@@ -153,7 +158,7 @@ func TestParseGrammarCLI2(t *testing.T) {
 			if err != nil || page != "" || inv == nil {
 				t.Fatalf("parse(%q) = (%+v, %q, %v), want command %+v", tt.args, inv, page, err, tt.want)
 			}
-			if *inv != tt.want {
+			if !reflect.DeepEqual(*inv, tt.want) {
 				t.Fatalf("parse(%q) invocation = %+v, want %+v", tt.args, inv, tt.want)
 			}
 		})

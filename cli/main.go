@@ -6,6 +6,8 @@ package main
 
 import (
 	"crypto/sha256"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/KogenAI/kogen-build/build"
 	"github.com/KogenAI/kogen-loop/sys"
@@ -14,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -21,6 +24,7 @@ import (
 const topPage = `Commands:
   context    Read checkout-local facts (JSON)
   completion zsh  Print standalone Zsh completion
+  generate   Create a new app from a stack menu
   init       Prepare this Git repository for Kogen
   intent     Shape, approve and build an Intent
   provider   Sign in to a provider and show logins
@@ -72,18 +76,50 @@ Logins belong to this machine, never to a repo.
 
 var pages = map[string]string{"top": topPage, "intent": intentPage, "provider": providerPage}
 
+const (
+	defaultGenerateMenu = "https://stack.menu/generators/"
+	generateUsage       = "usage: kogen generate [--menu <prefix>] [--starting-point <n>] <stack> <app> <dir> [-- <generator-flag>...]"
+)
+
+type generateResult struct {
+	Exit  int     `json:"exit"`
+	Path  *string `json:"path"`
+	Error *string `json:"error"`
+}
+
+func printGenerateResult(exit int, path string, err error) int {
+	res := generateResult{Exit: exit}
+	if path != "" {
+		p := path
+		res.Path = &p
+	}
+	if err != nil {
+		msg := err.Error()
+		res.Error = &msg
+	}
+	b, _ := json.Marshal(res)
+	fmt.Println(string(b))
+	return exit
+}
+
 // invocation is a parsed command line.
 type invocation struct {
-	provider string
-	json     bool
-	command  string // init, shape, approve, build, login, list, uninstall, version
-	slug     string
-	file     string
-	hash     string
-	by       string
-	project  string
-	context  *string
-	output   string
+	provider      string
+	json          bool
+	command       string // generate, init, shape, approve, build, login, list, uninstall, version
+	slug          string
+	file          string
+	hash          string
+	by            string
+	project       string
+	context       *string
+	output        string
+	stack         string
+	app           string
+	dir           string
+	menu          string
+	startingPoint int
+	extraFlags    []string
 }
 
 type usageError struct{ msg, page string }
@@ -99,6 +135,7 @@ type spec struct {
 }
 
 var leaves = map[string]spec{
+	"generate":                {path: "generate", command: "generate", page: "generate", options: []string{"menu", "starting-point"}, positional: []string{"<stack>", "<app>", "<dir>"}},
 	"init":                    {path: "init", command: "init", page: "top"},
 	"uninstall":               {path: "uninstall", command: "uninstall", page: "top"},
 	"version":                 {path: "version", command: "version", page: "top"},
@@ -158,6 +195,8 @@ func parse(args []string) (*invocation, string, *usageError) {
 			return nil, "", &usageError{fmt.Sprintf("kogen %s: unknown command '%s'", group, args[1]), group}
 		}
 		leaf, rest = l, args[2:]
+	case "generate":
+		return parseGenerate(args[1:])
 	case "init", "uninstall", "version":
 		leaf, rest = leaves[args[0]], args[1:]
 	default:
@@ -278,6 +317,70 @@ func parse(args []string) (*invocation, string, *usageError) {
 	return inv, "", nil
 }
 
+func parseGenerate(rest []string) (*invocation, string, *usageError) {
+	fail := func(msg string) (*invocation, string, *usageError) {
+		return nil, "", &usageError{msg, "generate"}
+	}
+	menu := defaultGenerateMenu
+	startingPoint := 1
+	var pos []string
+	var extraFlags []string
+	help := false
+	for i := 0; i < len(rest); i++ {
+		tok := rest[i]
+		switch {
+		case tok == "--":
+			extraFlags = append([]string(nil), rest[i+1:]...)
+			i = len(rest)
+		case isHelpFlag(tok):
+			help = true
+		case tok == "-" || !strings.HasPrefix(tok, "-"):
+			pos = append(pos, tok)
+		case !strings.HasPrefix(tok, "--"):
+			return fail(generateUsage)
+		default:
+			name, value, hasValue := strings.Cut(tok[2:], "=")
+			if name != "menu" && name != "starting-point" {
+				return fail(generateUsage)
+			}
+			if !hasValue {
+				if i+1 >= len(rest) {
+					return fail(generateUsage)
+				}
+				i++
+				value = rest[i]
+			}
+			if value == "" {
+				return fail(generateUsage)
+			}
+			if name == "menu" {
+				menu = value
+			} else {
+				n, err := strconv.Atoi(value)
+				if err != nil || n < 1 {
+					return fail(generateUsage)
+				}
+				startingPoint = n
+			}
+		}
+	}
+	if help {
+		return nil, commandHelp("generate"), nil
+	}
+	if len(pos) != 3 {
+		return fail(generateUsage)
+	}
+	return &invocation{
+		command:       "generate",
+		stack:         pos[0],
+		app:           pos[1],
+		dir:           pos[2],
+		menu:          menu,
+		startingPoint: startingPoint,
+		extraFlags:    extraFlags,
+	}, "", nil
+}
+
 func contains(list []string, s string) bool {
 	for _, x := range list {
 		if x == s {
@@ -325,12 +428,18 @@ func run(args []string, locate func() (string, error)) int {
 		uerr = &usageError{"kogen provider login: missing <provider>", "provider"}
 	}
 	if uerr != nil {
+		if uerr.page == "generate" {
+			return printGenerateResult(2, "", errors.New(generateUsage))
+		}
 		fmt.Print(uerr.msg + "\n\n" + pages[uerr.page])
 		return 2
 	}
 	if inv == nil {
 		fmt.Print(page)
 		return 0
+	}
+	if inv.command == "generate" {
+		return runEngine(engineJob{inv: inv})
 	}
 	root, err := locate()
 	if err != nil {

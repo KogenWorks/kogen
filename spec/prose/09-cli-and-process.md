@@ -12,6 +12,7 @@ kogen intent usage [RUN-ID] [--lineage] [--json]
 kogen intent export <run-id> --output <file> [--project <checkout>]
 kogen intent inspect <run-id> [--json]
 kogen intent preflight <slug> [--json]
+kogen generate [--menu <prefix>] [--starting-point <n>] <stack> <app> <dir> [-- <generator-flag>...]
 kogen init
 kogen intent shape <slug> <file|-> [--revise <sha256>]
 kogen intent approve <slug> [<hash>] [--by <name>]
@@ -40,6 +41,7 @@ kogen help
 Commands:
   context    Read checkout-local facts (JSON)
   completion zsh  Print standalone Zsh completion
+  generate   Create a new app from a stack menu
   init       Prepare this Git repository for Kogen
   intent     Shape, approve and build an Intent
   provider   Sign in to a provider and show logins

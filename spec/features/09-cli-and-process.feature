@@ -15,6 +15,7 @@ Feature: CLI and process
       Commands:
         context    Read checkout-local facts (JSON)
         completion zsh  Print standalone Zsh completion
+        generate   Create a new app from a stack menu
         init       Prepare this Git repository for Kogen
         intent     Shape, approve and build an Intent
         provider   Sign in to a provider and show logins
@@ -32,6 +33,7 @@ Feature: CLI and process
       Commands:
         context    Read checkout-local facts (JSON)
         completion zsh  Print standalone Zsh completion
+        generate   Create a new app from a stack menu
         init       Prepare this Git repository for Kogen
         intent     Shape, approve and build an Intent
         provider   Sign in to a provider and show logins
@@ -48,6 +50,7 @@ Feature: CLI and process
       Commands:
         context    Read checkout-local facts (JSON)
         completion zsh  Print standalone Zsh completion
+        generate   Create a new app from a stack menu
         init       Prepare this Git repository for Kogen
         intent     Shape, approve and build an Intent
         provider   Sign in to a provider and show logins

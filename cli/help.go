@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -8,6 +9,7 @@ import (
 type helpInfo struct{ usage, purpose, arguments, options, prerequisites, changes, next string }
 
 var helpPages = map[string]helpInfo{
+	"generate":                {"[--menu <prefix>] [--starting-point <n>] <stack> <app> <dir> [-- <generator-flag>...]", "Create a new application from a stack menu.", "stack: stack menu name; app: application directory name; dir: parent directory; flags after -- are passed literally to the generator.", "--menu <prefix> (default: https://stack.menu/generators/); --starting-point <n> (default: 1).", "None. Requires no provider login and no existing project.", "Creates <dir>/<app> using the selected starting point. Generator output goes to stderr; stdout receives one JSON object.", "kogen init"},
 	"init":                    {"", "Prepare a repository for Kogen.", "None.", "None.", "A clean Git tree, Git identity and a provider login. For a signed-in agy, use KOGEN_INIT_ROUTE=antigravity kogen init.", "Writes and commits .kogen/project.yaml and .kogen/models.yaml.", "kogen intent shape <slug> <file>"},
 	"uninstall":               {"", "Remove the installed Kogen.", "None.", "None.", "An installation made by install.sh.", "Removes the installation and Kogen's Claude Code runtime; retains logins.", "kogen help"},
 	"version":                 {"", "Show the Kogen version.", "None.", "None.", "None.", "None.", "kogen help"},
@@ -106,6 +108,9 @@ func helpDispatch(args []string) (bool, int) {
 		if strings.HasPrefix(a, "-") && a != "-" {
 			name, _, eq := strings.Cut(strings.TrimPrefix(a, "--"), "=")
 			if !strings.HasPrefix(a, "--") || !allowed[name] || (eq && (name == "json" || name == "lineage")) {
+				if path == "generate" {
+					return true, printGenerateResult(2, "", errors.New(generateUsage))
+				}
 				fmt.Printf("kogen %s: unknown option '%s'\n", path, a)
 				return true, 2
 			}
