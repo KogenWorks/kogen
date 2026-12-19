@@ -7,15 +7,7 @@ import (
 	"testing"
 )
 
-const qwenLabel = "experimental: Build connection tested in Lab with Claude Review (qwen4-max, medium); Shape and Review not qualified"
-
 const qualificationRecord = "spec/reference/model-family-qualification.md"
-
-const studioPrefix = "https://app.kogen.studio/workspaces/optimum/projects/kogen/documents/"
-const qwenBuildLink = studioPrefix + "qwen-build-vs-sonnet-20261118"
-const qwenScreenLink = studioPrefix + "providers-role-screen-20261120"
-
-var allowedStudioLinks = []string{qwenScreenLink, studioPrefix + "qwencloud-evaluation-20261116", qwenBuildLink}
 
 const reviewModelSentence = "The default review model has no qualification record; the verified Review is gpt-6.1-sol at high or claude-sonnet-5-5 at medium."
 
@@ -87,17 +79,11 @@ var fixedRoleClaims = map[string][3]roleClaim{
 		{state: "role verified", model: "anthropic/claude-sonnet-5-5", effort: "medium"},
 	},
 	"claude-code": {{state: "configurable"}, {state: "configurable"}, {state: "configurable"}},
-	"qwencloud": {
-		{state: "configurable"},
-		{state: "connection tested", model: "qwen4-max", effort: "medium"},
-		{state: "configurable"},
-	},
 }
 
 var (
 	verifiedWord     = regexp.MustCompile(`(?i)\bverified\b`)
 	worksOrSupported = regexp.MustCompile(`(?i)\b(works|supported)\b`)
-	connectionEntry  = regexp.MustCompile(`^connection tested: Build \(\[([^\]]+)\]\(([^)]+)\)\)$`)
 	studioLink       = regexp.MustCompile(`(?:https?://)?app\.kogen\.studio[^\s)\]>]*`)
 )
 
@@ -139,19 +125,6 @@ func roleCellProblem(provider, cell string) string {
 			if info, err := os.Stat("../" + qualificationRecord); err != nil || !info.Mode().IsRegular() {
 				return who + ": the qualification record " + qualificationRecord + " does not exist"
 			}
-		case "connection tested":
-			m := connectionEntry.FindStringSubmatch(entry)
-			if m == nil {
-				return who + ": the cell must read 'connection tested: Build ([text](link))': " + entry
-			}
-			if m[2] != qwenBuildLink {
-				return who + ": the connection tested cell links another document: " + m[2]
-			}
-			for _, part := range []string{claim.model, claim.effort, "2026-11-18"} {
-				if !strings.Contains(m[1], part) {
-					return who + ": the link text must name " + part + ": " + m[1]
-				}
-			}
 		}
 	}
 	return ""
@@ -188,8 +161,6 @@ func TestProvidersGuideHasARowForEveryAcceptedProvider(t *testing.T) {
 	if len(names) == 0 {
 		t.Fatal("no accepted provider names")
 	}
-	// qwencloud is the documented openai-compatible host row of the same table.
-	names = append(names, "qwencloud")
 	if problem := guideProblem(readProvidersGuide(t), names); problem != "" {
 		t.Error(problem)
 	}
@@ -213,12 +184,10 @@ func TestProvidersGuideRejectsAMissingRowAndAMissingRecord(t *testing.T) {
 }
 
 func TestProvidersGuideChecksTheFixedCellStates(t *testing.T) {
-	qwenGood := "configurable: Shape; connection tested: Build ([Lab run, qwen4-max at medium, 2026-11-18](" + qwenBuildLink + ")); configurable: Review"
 	anthropicGood := "configurable: Shape; configurable: Build; role verified: Review: verified (`" + qualificationRecord + "`, `anthropic/claude-sonnet-5-5`, `medium`)"
 	for _, good := range []struct{ provider, cell string }{
 		{"chatgpt", chatgptRolesCell},
 		{"anthropic", anthropicGood},
-		{"qwencloud", qwenGood},
 		{"supergrok", "configurable: Shape; configurable: Build; configurable: Review"},
 	} {
 		if problem := roleCellProblem(good.provider, good.cell); problem != "" {
@@ -230,9 +199,9 @@ func TestProvidersGuideChecksTheFixedCellStates(t *testing.T) {
 		{"a supergrok cell reading connection tested", "supergrok", "connection tested: Shape; configurable: Build; configurable: Review"},
 		{"a missing record path", "chatgpt", strings.ReplaceAll(chatgptRolesCell, "model-family-qualification.md", "no-such-record.md")},
 		{"missing model and effort", "chatgpt", strings.Replace(chatgptRolesCell, "role verified: Shape: verified (`"+qualificationRecord+"`, `chatgpt/gpt-6.1-sol`, `high`)", "role verified: Shape: verified (`"+qualificationRecord+"`)", 1)},
-		{"verified inside a connection tested cell", "qwencloud", strings.Replace(qwenGood, "connection tested: Build (", "connection tested: Build verified (", 1)},
+		{"verified inside a configurable cell", "supergrok", "configurable: Shape; configurable: Build verified; configurable: Review"},
 		{"an opencode-go cell reading role verified", "opencode-go", "configurable: Shape; configurable: Build; role verified: Review: verified (`" + qualificationRecord + "`, `opencode-go/x`, `high`)"},
-		{"a bare not qualified cell", "qwencloud", strings.Replace(qwenGood, "configurable: Shape", "Shape: not qualified", 1)},
+		{"a bare not qualified cell", "supergrok", "Shape: not qualified; configurable: Build; configurable: Review"},
 		{"a works claim", "supergrok", "configurable: Shape works; configurable: Build; configurable: Review"},
 	}
 	for _, c := range bad {
@@ -242,53 +211,18 @@ func TestProvidersGuideChecksTheFixedCellStates(t *testing.T) {
 	}
 }
 
-func TestProvidersGuideKeepsTheQwenCloudFacts(t *testing.T) {
+func TestProvidersGuideKeepsTheCompatibleRouteFacts(t *testing.T) {
 	page := readProvidersGuide(t)
 	for _, want := range []string{
-		qwenLabel,
-		"https://token-plan.maas.qwencloudapi.com/compatible-mode/v1",
-		"https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1",
 		"kogen provider login openai-compatible",
-		"build: {provider: openai-compatible, base_url: https://token-plan.maas.qwencloudapi.com/compatible-mode/v1, model: qwen4-max, effort: medium}",
-		"Effort `high` is configurable and untested for Build.",
-		"Token Plan terms",
-		"pay-as-you-go",
-		"The pay-as-you-go URL is configurable and has not been tested through Kogen.",
 		"The Chat Completions route streams its reply, and a first byte that arrives 60 seconds late is still waited for.",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("docs/providers.md does not contain: %s", want)
 		}
 	}
-	buildEvidence, screenLine := false, false
-	for _, line := range strings.Split(page, "\n") {
-		if strings.HasPrefix(line, "Build evidence:") && strings.Contains(line, "("+qwenBuildLink+")") {
-			buildEvidence = true
-		}
-		if strings.HasPrefix(line, "Shape and Review are not qualified") && strings.Contains(line, "("+qwenScreenLink+")") {
-			screenLine = true
-		}
-	}
-	if !buildEvidence {
-		t.Error("docs/providers.md has no 'Build evidence:' line linking " + qwenBuildLink)
-	}
-	if !screenLine {
-		t.Error("docs/providers.md has no 'Shape and Review are not qualified' line linking " + qwenScreenLink)
-	}
-	links := studioLink.FindAllString(page, -1)
-	if len(links) == 0 {
-		t.Error("docs/providers.md holds no Studio link")
-	}
-	for _, link := range links {
-		allowed := false
-		for _, a := range allowedStudioLinks {
-			if link == a {
-				allowed = true
-			}
-		}
-		if !allowed {
-			t.Errorf("docs/providers.md links to %s, which is not one of the three allowed links", link)
-		}
+	for _, link := range studioLink.FindAllString(page, -1) {
+		t.Errorf("docs/providers.md links to %s, which is not an allowed link", link)
 	}
 	for _, obsolete := range []string{"does not yet stream", "arrives whole", "45 seconds", "45-second"} {
 		if strings.Contains(page, obsolete) {
@@ -359,48 +293,5 @@ func messagesCompatibleProblem(page string) string {
 			return "the messages-compatible section does not contain: " + want
 		}
 	}
-	if strings.Contains(section, "qwencloudapi.com") {
-		return "the messages-compatible section documents a QwenCloud endpoint, which is not verified for this route"
-	}
 	return ""
-}
-
-func TestProvidersGuideSaysTheQwenCloudBuildEvidenceCameViaTheFleetProxy(t *testing.T) {
-	page := readProvidersGuide(t)
-	start := strings.Index(page, "### QwenCloud\n")
-	if start < 0 {
-		t.Fatal("docs/providers.md has no QwenCloud section")
-	}
-	section := page[start:]
-	lines := strings.Split(section, "\n")
-	label, fence := -1, -1
-	for i, line := range lines {
-		if line == qwenLabel && label < 0 {
-			label = i
-		}
-		if strings.HasPrefix(line, "```") && fence < 0 {
-			fence = i
-		}
-	}
-	if label < 0 || fence <= label {
-		t.Fatal("the QwenCloud section needs the label line before its setup example")
-	}
-	var between []string
-	for _, line := range lines[label+1 : fence] {
-		if strings.TrimSpace(line) != "" {
-			between = append(between, line)
-		}
-	}
-	if len(between) == 0 || !strings.Contains(between[0], "fleet proxy") {
-		t.Fatalf("the line directly after the label line does not name the fleet proxy: %q", between)
-	}
-	sentence := between[0]
-	for _, want := range []string{"direct public-install Build", "still under test"} {
-		if !strings.Contains(sentence, want) {
-			t.Errorf("the fleet proxy sentence does not contain %q: %s", want, sentence)
-		}
-	}
-	if n := strings.Count(strings.ToLower(page), "fleet proxy"); n != 1 {
-		t.Errorf("docs/providers.md names the fleet proxy %d times, want once", n)
-	}
 }

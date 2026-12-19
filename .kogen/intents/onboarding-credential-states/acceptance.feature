@@ -3,7 +3,7 @@ Feature: Credential states in the CLI
 
   Scenario: A passing connection test shows key saved and connection tested, never role verified
     Given onboarding-credential-states: a fixture OpenAI-compatible server that answers every chat request with a completion
-    And onboarding-credential-states: a project whose QwenCloud build role uses the fixture, with a saved fake key
+    And onboarding-credential-states: a project whose openai-compatible build role uses the fixture, with a saved fake key
     When onboarding-credential-states: I run kogen provider test openai-compatible
     Then onboarding-credential-states: the command succeeds and prints connection tested with a time
     And onboarding-credential-states: the fixture received exactly one minimal streaming request carrying the fake key and no tools
@@ -15,7 +15,7 @@ Feature: Credential states in the CLI
 
   Scenario: A rejected key shows the auth class and drops connection tested
     Given onboarding-credential-states: a fixture OpenAI-compatible server that answers every chat request with a completion
-    And onboarding-credential-states: a project whose QwenCloud build role uses the fixture, with a saved fake key
+    And onboarding-credential-states: a project whose openai-compatible build role uses the fixture, with a saved fake key
     When onboarding-credential-states: I run kogen provider test openai-compatible
     Then onboarding-credential-states: the command succeeds and prints connection tested with a time
     Given onboarding-credential-states: the fixture now answers every request with HTTP 401 and a body that echoes the key
@@ -29,14 +29,14 @@ Feature: Credential states in the CLI
 
   Scenario: A first byte that never arrives shows the timeout class
     Given onboarding-credential-states: a fixture OpenAI-compatible server that never sends its first byte
-    And onboarding-credential-states: a project whose QwenCloud build role uses the fixture, with a saved fake key
+    And onboarding-credential-states: a project whose openai-compatible build role uses the fixture, with a saved fake key
     When onboarding-credential-states: I run kogen provider test openai-compatible
     Then onboarding-credential-states: the command ends by itself while the fixture still withholds its first byte, fails and prints the timeout failure class
     And onboarding-credential-states: the fake key appears nowhere in the output
 
   Scenario: The three labels in the CLI are the labels docs/providers.md defines
     Given onboarding-credential-states: a fixture OpenAI-compatible server that answers every chat request with a completion
-    And onboarding-credential-states: a project whose QwenCloud build role uses the fixture, with a saved fake key
+    And onboarding-credential-states: a project whose openai-compatible build role uses the fixture, with a saved fake key
     When onboarding-credential-states: I run kogen provider test openai-compatible
     And onboarding-credential-states: I run kogen provider list
     Then onboarding-credential-states: the CLI output contains the three labels key saved, connection tested and role verified exactly

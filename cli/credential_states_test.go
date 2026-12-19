@@ -228,7 +228,7 @@ func TestRoleVerifiedReadsOnlyTheQualificationTable(t *testing.T) {
 	if roleVerifiedIn("", "chatgpt", "shape") {
 		t.Error("a missing file verifies a role")
 	}
-	// The shipped table: chatgpt Build is verified, QwenCloud's build role is not.
+	// The shipped table: chatgpt Build is verified, openai-compatible's build role is not.
 	shipped, err := os.ReadFile("../docs/providers.md")
 	if err != nil {
 		t.Fatal(err)

@@ -11,13 +11,10 @@ const { Given, When, Then } = require('@cucumber/cucumber');
 const ROOT = path.resolve(__dirname, '../..');
 const DRIVER = path.join(__dirname, 'onboarding-account-first__driver', 'pty_run.py');
 const QUESTION = 'Which account do you want to use?';
-const LABELS = ['ChatGPT', 'Claude subscription', 'Anthropic API key', 'SuperGrok', 'OpenCode Go', 'QwenCloud', 'Advanced setup'];
-const TOKEN_URL = 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1';
-const SG_URL = 'https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1';
+const LABELS = ['ChatGPT', 'Claude subscription', 'Anthropic API key', 'SuperGrok', 'OpenCode Go', 'Advanced setup'];
 const FAKE_KEY = 'sk-fake-onboarding-0123456789';
 const MODELS = 'models:\n  shape:\n    provider: chatgpt\n    model: gpt-6.1-sol\n    effort: low\n  build:\n    provider: chatgpt\n    model: gpt-6.1-terra\n    effort: high\n  review:\n    provider: chatgpt\n    model: gpt-6.1-terra\n    effort: medium\n';
 const MENU_END = '^.*Advanced setup[^\\n]*\\n';
-const PLAN_END = '^.*Pay-as-you-go[^\\n]*\\n';
 const ENDPOINT_END = '^.*Chat Completions[^\\n]*\\n';
 
 let built;
@@ -63,10 +60,6 @@ When('onboarding-account-first: I run kogen provider login with piped empty inpu
   this.pipedExit = r.status;
 });
 
-When('onboarding-account-first: I choose QwenCloud then {string} with the fake key and answer {string} to the confirmation', { timeout: 110000 }, function (plan, answer) {
-  runPty(this, ['provider', 'login'], [[MENU_END, '@choice:QwenCloud'], [PLAN_END, '@choice:' + plan], ['API key:', FAKE_KEY], ['\\[y/N\\]', answer]]);
-});
-
 When('onboarding-account-first: I choose Advanced setup then Chat Completions with a base URL and the fake key', { timeout: 110000 }, function () {
   runPty(this, ['provider', 'login'], [[MENU_END, '@choice:Advanced setup'], [ENDPOINT_END, '@choice:Chat Completions'], ['Base URL:', 'https://example.com/v1'], ['API key:', FAKE_KEY]]);
 });
@@ -88,7 +81,7 @@ function assertMenu(w) {
   }
 }
 
-Then('onboarding-account-first: the question and the seven choices appear in order', function () {
+Then('onboarding-account-first: the question and the six choices appear in order', function () {
   assertMenu(this);
 });
 
@@ -100,33 +93,6 @@ Then('onboarding-account-first: the terminal run asked the question and the pipe
   assert.match(this.pipedOut, /usage|Usage/, this.pipedOut);
 });
 
-Then('onboarding-account-first: the Token Plan automation warning is printed exactly once', function () {
-  assert.equal(this.failed, null, 'driver: ' + this.failed + '\n' + this.out);
-  assert.match(this.out, /terms restrict automation and non-interactive batch use/);
-  assert.match(this.out, /pay-as-you-go suits unattended loops/);
-  assert.equal(this.out.split(/terms restrict automation/).length - 1, 1, this.out);
-});
-
-Then('onboarding-account-first: no automation warning is printed', function () {
-  assert.equal(this.failed, null, 'driver: ' + this.failed + '\n' + this.out);
-  assert.ok(!/restrict automation|non-interactive batch/.test(this.out), this.out);
-});
-
-Then('onboarding-account-first: the experimental label is printed', function () {
-  assert.ok(this.out.includes('experimental: Build verified with Claude Review; Shape and Review not qualified'), this.out);
-});
-
-Then('onboarding-account-first: the lineup preview names {string} with qwen4-max and effort high before the confirmation prompt', function (url) {
-  const preview = this.out.indexOf('qwen4-max');
-  const prompt = this.out.search(/\[y\/N\]/);
-  assert.ok(preview >= 0 && prompt >= 0 && preview < prompt, 'preview must precede the confirmation: ' + this.out);
-  const shown = this.out.slice(0, prompt);
-  assert.ok(shown.includes(url), 'base URL missing from preview: ' + this.out);
-  assert.match(shown, /high/);
-  const other = url === TOKEN_URL ? SG_URL : TOKEN_URL;
-  assert.ok(!this.out.includes(other), 'other base URL shown: ' + this.out);
-});
-
 Then('onboarding-account-first: the key never appears in the output', function () {
   assert.ok(!this.out.includes(FAKE_KEY), 'key echoed: ' + this.out);
 });
@@ -134,28 +100,6 @@ Then('onboarding-account-first: the key never appears in the output', function (
 Then('onboarding-account-first: an openai-compatible login bound to {string} is saved', function (origin) {
   assert.ok(fs.existsSync(credFile(this)), 'no credential file; output: ' + this.out);
   assert.ok(fs.readFileSync(credFile(this), 'utf8').includes(origin), 'login not bound to ' + origin);
-});
-
-Then('onboarding-account-first: models.yaml has the build role {string}, qwen4-max, effort high and the same shape and review', function (url) {
-  const text = fs.readFileSync(modelsFile(this), 'utf8');
-  const from = text.indexOf('build:');
-  assert.ok(from >= 0, text);
-  const rest = text.slice(from);
-  const stop = rest.search(/review:/);
-  const build = stop > 0 && rest.indexOf('shape:') < 0 ? rest.slice(0, stop) : rest;
-  assert.match(build, /openai-compatible/);
-  assert.ok(build.includes(url), text);
-  assert.match(build, /qwen4-max/);
-  assert.match(build, /effort:\s*high/);
-  assert.match(text, /shape:\s*\n\s*provider: chatgpt\s*\n\s*model: gpt-6\.1-sol\s*\n\s*effort: low/);
-  assert.match(text, /review:\s*\n\s*provider: chatgpt\s*\n\s*model: gpt-6\.1-terra\s*\n\s*effort: medium/);
-});
-
-Then('onboarding-account-first: no credential file exists and models.yaml is unchanged', function () {
-  assert.equal(this.failed, null, 'driver: ' + this.failed + '\n' + this.out);
-  assert.ok(this.out.includes(QUESTION), 'the account question was never shown: ' + this.out);
-  assert.ok(!fs.existsSync(credFile(this)), 'credential saved without confirmation');
-  assert.equal(fs.readFileSync(modelsFile(this), 'utf8'), MODELS);
 });
 
 Then('onboarding-account-first: the Base URL and API key prompts appear and only Chat Completions is offered', function () {
@@ -177,7 +121,7 @@ Then('onboarding-account-first: models.yaml is unchanged', function () {
   assert.equal(fs.readFileSync(modelsFile(this), 'utf8'), MODELS);
 });
 
-Then('onboarding-account-first: the getting-started provider section starts with the question and the seven choices in order', function () {
+Then('onboarding-account-first: the getting-started provider section starts with the question and the six choices in order', function () {
   const doc = fs.readFileSync(path.join(ROOT, 'docs', 'getting-started.md'), 'utf8');
   const from = doc.indexOf('## 2. Sign in');
   assert.ok(from >= 0, 'section heading missing');

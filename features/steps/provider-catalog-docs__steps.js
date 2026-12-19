@@ -5,7 +5,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const GUIDE = 'docs/providers.md';
-const LABEL = 'experimental: Build verified with Claude Review; Shape and Review not qualified';
 const ROLES = ['Shape', 'Build', 'Review'];
 const COLUMNS = ['Provider', 'Account or key needed', 'Roles verified', 'Built in or custom endpoint', 'Setup'];
 
@@ -72,15 +71,6 @@ function accepted() {
   const m = source.match(/unknown provider '%s' \(supported: ([a-z, -]+)\)/);
   assert.ok(m, 'cli/main.go has no unknown-provider message listing the accepted names');
   return m[1].split(',').map((s) => s.trim());
-}
-
-function qwen() {
-  const page = read(GUIDE);
-  const i = page.indexOf('### QwenCloud');
-  assert.ok(i >= 0, `${GUIDE} has no QwenCloud section`);
-  const start = page.indexOf('\n', i) + 1;
-  const next = page.slice(start).search(/^#{1,3} /m);
-  return page.slice(i, next < 0 ? undefined : start + next);
 }
 
 function slug(heading) {
@@ -153,11 +143,6 @@ Then('provider-catalog-docs: the Providers guide marks exactly these roles verif
   assert.deepEqual(got.sort(), expected);
 });
 
-Then('provider-catalog-docs: the QwenCloud section does not call Shape or Review verified', function () {
-  const rest = qwen().split(LABEL).join('');
-  assert.ok(!/verified/i.test(rest), 'the QwenCloud section uses the word verified outside its label');
-});
-
 Then('provider-catalog-docs: the role check rejects this table', function (docString) {
   assert.notEqual(tableProblem(docString), null, 'the role check accepted a verified role with a missing record');
 });
@@ -166,23 +151,8 @@ Then('provider-catalog-docs: the role check accepts this table', function (docSt
   assert.equal(tableProblem(docString), null);
 });
 
-Then('provider-catalog-docs: the QwenCloud section carries the exact label', function () {
-  assert.ok(qwen().includes(LABEL), `the QwenCloud section lacks the label: ${LABEL}`);
-});
-
 Then('provider-catalog-docs: the Providers guide contains the text {string}', function (text) {
   assert.ok(read(GUIDE).includes(text), `${GUIDE} does not contain: ${text}`);
-});
-
-Then('provider-catalog-docs: the QwenCloud section names Token Plan terms and pay-as-you-go in one sentence', function () {
-  const sentences = qwen().replace(/\s+/g, ' ').split(/(?<=\.) /);
-  assert.ok(sentences.some((s) => s.includes('Token Plan terms') && s.includes('pay-as-you-go')), 'no sentence names Token Plan terms and pay-as-you-go');
-});
-
-Then('provider-catalog-docs: the QwenCloud section says the Chat Completions route does not yet stream and names the 45 second first-byte watchdog', function () {
-  const text = qwen().replace(/\s+/g, ' ');
-  assert.ok(text.includes('does not yet stream'), 'no statement that the route does not yet stream');
-  assert.ok(text.includes('45 seconds') && text.includes('first-byte watchdog'), 'no 45 seconds first-byte watchdog statement');
 });
 
 Then('provider-catalog-docs: the Providers guide does not mention messages-compatible', function () {
@@ -200,9 +170,9 @@ Then('provider-catalog-docs: {word} links to the Providers guide', function (fil
   assert.ok(linksTo(file, GUIDE), `${file} has no link to ${GUIDE}`);
 });
 
-Then('provider-catalog-docs: docs\\/configuration.md names claude-code and QwenCloud', function () {
+Then('provider-catalog-docs: docs\\/configuration.md names claude-code', function () {
   const text = read('docs/configuration.md');
-  assert.ok(text.includes('claude-code') && text.includes('QwenCloud'));
+  assert.ok(text.includes('claude-code'));
 });
 
 Then('provider-catalog-docs: the packaging script copies the Providers guide into the archive docs folder', function () {

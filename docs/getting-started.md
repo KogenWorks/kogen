@@ -32,11 +32,10 @@ Which account do you want to use?
 3. Anthropic API key
 4. SuperGrok
 5. OpenCode Go
-6. QwenCloud
-7. Advanced setup
+6. Advanced setup
 
 On an interactive terminal, `kogen provider login` with no provider asks this same question and takes the number or the name of a choice. Each choice runs its login and saves it privately under `~/.kogen`.
-QwenCloud asks for a plan and then only for the key; it shows the build role it would write to `.kogen/models.yaml` and saves nothing until you answer `y`. Advanced setup is a custom endpoint: Chat Completions, a base URL and a key.
+Advanced setup is a custom endpoint: Chat Completions, a base URL and a key.
 Scripts and agents name the provider instead; each command saves the login privately under `~/.kogen`:
 
 ```sh

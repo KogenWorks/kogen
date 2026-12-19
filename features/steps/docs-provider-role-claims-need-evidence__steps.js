@@ -7,16 +7,7 @@ const { spawnSync } = require('node:child_process');
 
 const PAGE = 'docs/providers.md';
 const CONFIG = 'docs/configuration.md';
-const PREFIX = 'https://app.kogen.studio/workspaces/optimum/projects/kogen/documents/';
-const BUILD_LINK = PREFIX + 'qwen-build-vs-sonnet-20261118';
-const SCREEN_LINK = PREFIX + 'providers-role-screen-20261120';
-const ALLOWED = [SCREEN_LINK, PREFIX + 'qwencloud-evaluation-20261116', BUILD_LINK];
 const RECORD = 'spec/reference/model-family-qualification.md';
-const LABEL = 'experimental: Build connection tested in Lab with Claude Review (qwen4-max, medium); Shape and Review not qualified';
-const OLD_LABEL = 'experimental: Build verified with Claude Review; Shape and Review not qualified';
-const YAML = 'build: {provider: openai-compatible, base_url: https://token-plan.maas.qwencloudapi.com/compatible-mode/v1, model: qwen4-max, effort: medium}';
-const HIGH_SENTENCE = 'Effort `high` is configurable and untested for Build.';
-const PAYG_SENTENCE = 'The pay-as-you-go URL is configurable and has not been tested through Kogen.';
 const REVIEW_SENTENCE = 'The default review model has no qualification record; the verified Review is gpt-6.1-sol at high or claude-sonnet-5-5 at medium.';
 const ROLES = ['Shape', 'Build', 'Review'];
 const RV = (model, effort) => ({ state: 'role verified', model, effort });
@@ -27,7 +18,6 @@ const WANT = {
   'opencode-go': [CF, CF, CF],
   anthropic: [CF, CF, RV('anthropic/claude-sonnet-5-5', 'medium')],
   'claude-code': [CF, CF, CF],
-  qwencloud: [CF, { state: 'connection tested', model: 'qwen4-max', effort: 'medium', date: '2026-11-18', link: BUILD_LINK }, CF],
 };
 let binary = null;
 
@@ -41,17 +31,9 @@ function rowOf(text, provider) {
   return cells;
 }
 
-function qwenSection(text) {
-  const start = text.indexOf('### QwenCloud\n');
-  assert.ok(start >= 0, 'docs/providers.md has no QwenCloud section');
-  const rest = text.slice(start + 1);
-  const end = rest.search(/\n## /);
-  return end >= 0 ? rest.slice(0, end) : rest;
-}
-
-Then('docs-provider-role-claims-need-evidence: the eighteen provider and role cells of the providers page hold the fixed states', function () {
+Then('docs-provider-role-claims-need-evidence: the fifteen provider and role cells of the providers page hold the fixed states', function () {
   const text = read(PAGE);
-  const seen = { 'role verified': 0, 'connection tested': 0, configurable: 0 };
+  const seen = { 'role verified': 0, configurable: 0 };
   for (const [provider, wants] of Object.entries(WANT)) {
     const entries = rowOf(text, provider)[2].split('; ');
     assert.equal(entries.length, 3, provider + ': the roles cell must hold three entries, one per role: ' + entries.join(' ; '));
@@ -72,35 +54,18 @@ Then('docs-provider-role-claims-need-evidence: the eighteen provider and role ce
         assert.deepEqual(ticks, [RECORD, want.model, want.effort], who + ': the role verified cell must hold the record path, the provider/model and the effort in that order: ' + entry);
         assert.ok(fs.existsSync(ticks[0]) && fs.statSync(ticks[0]).isFile(), who + ': the record ' + ticks[0] + ' does not exist');
       }
-      if (want.state === 'connection tested') {
-        const l = rest.match(/\[([^\]]+)\]\(([^)]+)\)/);
-        assert.ok(l, who + ': the connection tested cell holds no link: ' + entry);
-        assert.equal(l[2], want.link, who + ': the connection tested cell links another document: ' + l[2]);
-        for (const part of [want.model, want.effort, want.date]) assert.ok(l[1].includes(part), who + ': the link text must name ' + part + ': ' + l[1]);
-      }
       seen[m[1]] += 1;
     });
   }
-  assert.deepEqual(seen, { 'role verified': 4, 'connection tested': 1, configurable: 13 }, 'the states of the 18 cells');
+  assert.deepEqual(seen, { 'role verified': 4, configurable: 11 }, 'the states of the 15 cells');
 });
 
-Then('docs-provider-role-claims-need-evidence: the QwenCloud section and every Studio link of the providers page are as fixed', function () {
+Then('docs-provider-role-claims-need-evidence: the Chat Completions sentence is kept and the providers page holds no Studio link', function () {
   const text = read(PAGE);
-  const section = qwenSection(text);
-  const lines = section.split('\n');
-  assert.ok(lines.includes(LABEL), 'the QwenCloud section lacks the exact label line: ' + LABEL);
-  assert.ok(!text.includes(OLD_LABEL) && !/Build verified/.test(text), 'docs/providers.md still says Build verified');
-  assert.ok(lines.includes(YAML), 'the QwenCloud example line must use effort medium: ' + YAML);
-  assert.ok(!/effort: high/.test(section), 'the QwenCloud section still has an example at effort high');
-  assert.ok(section.includes(HIGH_SENTENCE), 'the QwenCloud section lacks: ' + HIGH_SENTENCE);
-  assert.ok(text.includes(PAYG_SENTENCE), 'docs/providers.md lacks: ' + PAYG_SENTENCE);
-  assert.ok(lines.some((l) => l.startsWith('Build evidence:') && l.includes('(' + BUILD_LINK + ')')), 'no "Build evidence:" line links ' + BUILD_LINK);
-  assert.ok(lines.some((l) => l.startsWith('Shape and Review are not qualified') && l.includes('(' + SCREEN_LINK + ')')), 'no "Shape and Review are not qualified" line links ' + SCREEN_LINK);
-  assert.ok(text.includes('Token Plan terms restrict automation and non-interactive batch use'), 'the Token Plan note is gone');
+  assert.ok(!/Build verified/.test(text), 'docs/providers.md still says Build verified');
   assert.ok(text.includes('The Chat Completions route streams its reply, and a first byte that arrives 60 seconds late is still waited for.'), 'the Chat Completions sentence is gone');
   const links = text.match(/(?:https?:\/\/)?app\.kogen\.studio[^\s)\]>]*/g) || [];
-  assert.ok(links.length > 0, 'docs/providers.md holds no Studio link');
-  for (const l of links) assert.ok(ALLOWED.includes(l), 'docs/providers.md links to ' + l + ', which is not one of the three allowed links');
+  assert.deepEqual(links, [], 'docs/providers.md links to ' + links.join(' '));
 });
 
 Then('docs-provider-role-claims-need-evidence: the configuration page has the default review model sentence directly after the defaults line', function () {
@@ -143,23 +108,19 @@ Then('docs-provider-role-claims-need-evidence: the providers guide Go tests pass
   const anthropicReview = 'role verified: Review: verified (`' + RECORD + '`, `anthropic/claude-sonnet-5-5`, `medium`)';
   const pageMutations = {
     'anthropic Review verified without a state word, model and effort': (t) => replaceOnce(t, anthropicReview, 'Review: verified', 'the anthropic Review over-claim'),
-    'a bare not qualified QwenCloud Shape cell': (t) => inRow(t, 'qwencloud', 'configurable: Shape', 'Shape: not qualified', 'a bare not qualified cell'),
+    'a bare not qualified supergrok Shape cell': (t) => inRow(t, 'supergrok', 'configurable: Shape', 'Shape: not qualified', 'a bare not qualified cell'),
     'a supergrok cell that reads connection tested': (t) => inRow(t, 'supergrok', 'configurable: Shape', 'connection tested: Shape', 'supergrok connection tested'),
     'an opencode-go cell that reads role verified': (t) => inRow(t, 'opencode-go', 'configurable: Review', 'role verified: Review: verified (`' + RECORD + '`, `opencode-go/x`, `high`)', 'opencode-go role verified'),
     'a role verified cell with a missing record path': (t) => inRow(t, 'chatgpt', 'model-family-qualification.md', 'no-such-record.md', 'a missing record path'),
     'a role verified cell without model and effort': (t) => inRow(t, 'chatgpt', 'role verified: Shape: verified (`' + RECORD + '`, `chatgpt/gpt-6.1-sol`, `high`)', 'role verified: Shape: verified (`' + RECORD + '`)', 'a cell without model and effort'),
     'the whole-provider verified marking for chatgpt': (t) => inRow(t, 'chatgpt', 'role verified: Build: verified (`' + RECORD + '`, `chatgpt/gpt-6.1-sol`, `medium`)', 'Build: verified (`' + RECORD + '`)', 'the old chatgpt marking'),
-    'a connection tested cell containing the word verified': (t) => inRow(t, 'qwencloud', 'connection tested: Build (', 'connection tested: Build verified (', 'verified in a connection tested cell'),
-    'the old QwenCloud label': (t) => replaceOnce(t, LABEL, OLD_LABEL, 'the old label'),
-    'a reworded QwenCloud label': (t) => replaceOnce(t, LABEL, LABEL.replace('connection tested in Lab', 'tested in the Lab'), 'a reworded label'),
-    'the QwenCloud example at effort high': (t) => replaceOnce(t, YAML, YAML.replace('effort: medium', 'effort: high'), 'the example at high'),
-    'a Studio link of another form': (t) => replaceOnce(t, SCREEN_LINK, 'https://app.kogen.studio/documents/providers-role-screen-20261120', 'a link of another form'),
-    'the pay-as-you-go sentence missing': (t) => replaceOnce(t, PAYG_SENTENCE + '\n', '', 'the pay-as-you-go sentence removed'),
+    'a configurable cell containing the word verified': (t) => inRow(t, 'supergrok', 'configurable: Build', 'configurable: Build verified', 'verified in a configurable cell'),
+    'a Studio link': (t) => t.trimEnd() + '\nhttps://app.kogen.studio/documents/example\n',
   };
   try {
     const good = runBinary();
     assert.equal(good.status, 0, command + ' failed on the current page (status ' + good.status + '):\n' + good.out);
-    for (const name of ['TestProvidersGuideHasARowForEveryAcceptedProvider', 'TestProvidersGuideKeepsTheQwenCloudFacts']) {
+    for (const name of ['TestProvidersGuideHasARowForEveryAcceptedProvider', 'TestProvidersGuideKeepsTheCompatibleRouteFacts']) {
       assert.ok(good.out.includes('--- PASS: ' + name), command + ' did not run and pass ' + name + ':\n' + good.out);
     }
     const cases = Object.entries(pageMutations).map(([name, fn]) => ({ name, file: PAGE, original: page, changed: fn(page) }));

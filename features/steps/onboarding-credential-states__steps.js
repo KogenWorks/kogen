@@ -13,7 +13,7 @@ const { Given, When, Then, After } = require('@cucumber/cucumber');
 
 const ROOT = path.resolve(__dirname, '../..');
 const FAKE_KEY = 'sk-fake-credential-states-0123456789';
-const MODEL = 'qwen4-max';
+const MODEL = 'fixture-model';
 const TIME_RE = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z/;
 const LABELS = ['key saved', 'connection tested', 'role verified'];
 const MODELS = (base) => 'models:\n  shape:\n    provider: chatgpt\n    model: gpt-6.1-sol\n    effort: low\n  build:\n    provider: openai-compatible\n    model: ' + MODEL + '\n    effort: high\n    base_url: ' + base + '\n  review:\n    provider: chatgpt\n    model: gpt-6.1-terra\n    effort: medium\n';
@@ -117,7 +117,7 @@ function listFiles(dir) {
   return out.sort();
 }
 
-Given('onboarding-credential-states: a project whose QwenCloud build role uses the fixture, with a saved fake key', function () {
+Given('onboarding-credential-states: a project whose openai-compatible build role uses the fixture, with a saved fake key', function () {
   this.project = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ocs-project-')));
   this.home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ocs-home-')));
   spawnSync('git', ['init', '-q'], { cwd: this.project });

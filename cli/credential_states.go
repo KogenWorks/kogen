@@ -130,9 +130,6 @@ func (r connectionResult) line(name string) string {
 	return fmt.Sprintf("%s: connection test failed, class: %s (%s)", name, r.Class, r.Detail)
 }
 
-// connectionTester runs one connection test of a role; the guided login replaces it in tests.
-var connectionTester = testConnection
-
 // normalizeOrigin is the origin of an http(s) URL: lower-case scheme and host, the port unless it
 // is the scheme's default; path, query, fragment and user info are dropped.
 func normalizeOrigin(raw string) (string, bool) {
@@ -329,7 +326,7 @@ func providerTest(inv *invocation) int {
 	s := sys.New()
 	stop := s.WatchSignals()
 	defer stop()
-	res, err := connectionTester(s.Context(), home, role)
+	res, err := testConnection(s.Context(), home, role)
 	if err != nil {
 		if ie := s.Err(); ie != nil {
 			return exitFor(ie)

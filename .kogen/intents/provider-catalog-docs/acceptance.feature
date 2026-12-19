@@ -21,7 +21,6 @@ Feature: The Providers guide documents every provider and cannot drift from the 
       | chatgpt   | Build  |
       | chatgpt   | Review |
       | anthropic | Review |
-    And provider-catalog-docs: the QwenCloud section does not call Shape or Review verified
 
   Scenario: The role check rejects a verified role whose record path is missing and accepts an existing one
     Then provider-catalog-docs: the role check rejects this table
@@ -37,21 +36,15 @@ Feature: The Providers guide documents every provider and cannot drift from the 
       | `chatgpt` | account | Shape: verified (`spec/reference/model-family-qualification.md`); Build: not qualified; Review: not qualified | Built in | [Sign in](getting-started.md) |
       """
 
-  Scenario: The QwenCloud section carries its label, both base URLs, the setup and the honesty note
-    Then provider-catalog-docs: the QwenCloud section carries the exact label
-    And provider-catalog-docs: the Providers guide contains the text 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1'
-    And provider-catalog-docs: the Providers guide contains the text 'https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1'
-    And provider-catalog-docs: the Providers guide contains the text 'kogen provider login openai-compatible'
-    And provider-catalog-docs: the Providers guide contains the text 'build: {provider: openai-compatible, base_url: https://token-plan.maas.qwencloudapi.com/compatible-mode/v1, model: qwen4-max, effort: high}'
-    And provider-catalog-docs: the QwenCloud section names Token Plan terms and pay-as-you-go in one sentence
-    And provider-catalog-docs: the QwenCloud section says the Chat Completions route does not yet stream and names the 45 second first-byte watchdog
+  Scenario: The Providers guide documents the direct setup and makes no unqualified claim
+    Then provider-catalog-docs: the Providers guide contains the text 'kogen provider login openai-compatible'
     And provider-catalog-docs: the Providers guide does not mention messages-compatible
     And provider-catalog-docs: the Providers guide uses no emoji and no unqualified works or supported claim
 
   Scenario: README.md and docs/configuration.md each link to the Providers guide
     Then provider-catalog-docs: README.md links to the Providers guide
     And provider-catalog-docs: docs/configuration.md links to the Providers guide
-    And provider-catalog-docs: docs/configuration.md names claude-code and QwenCloud
+    And provider-catalog-docs: docs/configuration.md names claude-code
 
   Scenario: The packaging script ships the Providers guide in the archive docs folder
     Then provider-catalog-docs: the packaging script copies the Providers guide into the archive docs folder

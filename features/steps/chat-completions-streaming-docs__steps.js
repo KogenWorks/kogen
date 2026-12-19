@@ -56,7 +56,7 @@ Then('chat-completions-streaming-docs: the provider guide Go test passes on the 
   try {
     const good = runBinary();
     assert.equal(good.status, 0, command + ' failed on the current page (status ' + good.status + '):\n' + good.out);
-    assert.ok(good.out.includes('--- PASS: TestProvidersGuideKeepsTheQwenCloudFacts'), command + ' did not run and pass TestProvidersGuideKeepsTheQwenCloudFacts:\n' + good.out);
+    assert.ok(good.out.includes('--- PASS: TestProvidersGuideKeepsTheCompatibleRouteFacts'), command + ' did not run and pass TestProvidersGuideKeepsTheCompatibleRouteFacts:\n' + good.out);
     const lines = original.split('\n');
     const at = lines.findIndex((l) => /Chat Completions route/.test(l));
     assert.ok(at >= 0, 'docs/providers.md has no Chat Completions line to mutate');
