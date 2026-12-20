@@ -1,0 +1,51 @@
+{
+  "correct": {
+    "files": {
+      "cli/consumes/kogen-loop/provider_login_test.go": {
+        "patch": "--- a/cli/consumes/kogen-loop/provider_login_test.go\n+++ b/cli/consumes/kogen-loop/provider_login_test.go\n@@ -230,7 +230,7 @@\n \tif got := provider.Status(f.home)[0]; got != \"chatgpt: signed in (user@example.invalid)\" {\n \t\tt.Fatalf(\"Status = %q\", got)\n \t}\n-\tif err := provider.RequireLogin(f.home, []provider.Role{{}}); err != nil {\n+\tif err := provider.RequireLogin(f.home, []provider.Role{{Provider: \"chatgpt\"}}); err != nil {\n \t\tt.Fatal(err)\n \t}\n }\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "wrong provider name in RequireLogin",
+      "scenario": "ChatGPT login consumer test passes and checks chatgpt",
+      "step": "And login-test-names-its-provider: \"TestLoginSignsInToChatGPTThroughTheRedirectFunc\" in \"cli/consumes/kogen-loop/provider_login_test.go\" calls RequireLogin naming \"chatgpt\"",
+      "files": {
+        "cli/consumes/kogen-loop/provider_login_test.go": {
+          "patch": "--- a/cli/consumes/kogen-loop/provider_login_test.go\n+++ b/cli/consumes/kogen-loop/provider_login_test.go\n@@ -230,7 +230,7 @@\n \tif got := provider.Status(f.home)[0]; got != \"chatgpt: signed in (user@example.invalid)\" {\n \t\tt.Fatalf(\"Status = %q\", got)\n \t}\n-\tif err := provider.RequireLogin(f.home, []provider.Role{{Provider: \"chatgpt\"}}); err != nil {\n+\tif err := provider.RequireLogin(f.home, []provider.Role{{Provider: \"openai-compatible\"}}); err != nil {\n \t\tt.Fatal(err)\n \t}\n }\n"
+        }
+      }
+    },
+    {
+      "name": "TestLoginSignsInToChatGPTThroughTheRedirectFunc fails at runtime",
+      "scenario": "ChatGPT login consumer test passes and checks chatgpt",
+      "step": "Then login-test-names-its-provider: the named Go test passes",
+      "files": {
+        "cli/consumes/kogen-loop/provider_login_test.go": {
+          "patch": "--- a/cli/consumes/kogen-loop/provider_login_test.go\n+++ b/cli/consumes/kogen-loop/provider_login_test.go\n@@ -230,7 +230,7 @@\n \tif got := provider.Status(f.home)[0]; got != \"chatgpt: signed in (user@example.invalid)\" {\n \t\tt.Fatalf(\"Status = %q\", got)\n \t}\n-\tif err := provider.RequireLogin(f.home, []provider.Role{{Provider: \"chatgpt\"}}); err != nil {\n+\tif err := provider.RequireLogin(f.home, []provider.Role{{Provider: \"chatgpt\"}, {Provider: \"supergrok\"}}); err != nil {\n \t\tt.Fatal(err)\n \t}\n }\n"
+        }
+      }
+    },
+    {
+      "name": "unnamed role alongside chatgpt in RequireLogin",
+      "scenario": "No kogen-loop consumer test passes RequireLogin a role without a provider name",
+      "step": "Then login-test-names-its-provider: no RequireLogin call passes a role without a provider name",
+      "files": {
+        "cli/consumes/kogen-loop/provider_login_test.go": {
+          "patch": "--- a/cli/consumes/kogen-loop/provider_login_test.go\n+++ b/cli/consumes/kogen-loop/provider_login_test.go\n@@ -230,7 +230,7 @@\n \tif got := provider.Status(f.home)[0]; got != \"chatgpt: signed in (user@example.invalid)\" {\n \t\tt.Fatalf(\"Status = %q\", got)\n \t}\n-\tif err := provider.RequireLogin(f.home, []provider.Role{{Provider: \"chatgpt\"}}); err != nil {\n+\tif err := provider.RequireLogin(f.home, []provider.Role{{Provider: \"chatgpt\"}, {}}); err != nil {\n \t\tt.Fatal(err)\n \t}\n }\n"
+        }
+      }
+    },
+    {
+      "name": "explicit empty provider string in RequireLogin",
+      "scenario": "No kogen-loop consumer test passes RequireLogin a role without a provider name",
+      "step": "Then login-test-names-its-provider: no RequireLogin call passes a role without a provider name",
+      "files": {
+        "cli/consumes/kogen-loop/provider_login_test.go": {
+          "patch": "--- a/cli/consumes/kogen-loop/provider_login_test.go\n+++ b/cli/consumes/kogen-loop/provider_login_test.go\n@@ -230,7 +230,7 @@\n \tif got := provider.Status(f.home)[0]; got != \"chatgpt: signed in (user@example.invalid)\" {\n \t\tt.Fatalf(\"Status = %q\", got)\n \t}\n-\tif err := provider.RequireLogin(f.home, []provider.Role{{Provider: \"chatgpt\"}}); err != nil {\n+\tif err := provider.RequireLogin(f.home, []provider.Role{{Provider: \"\"}}); err != nil {\n \t\tt.Fatal(err)\n \t}\n }\n"
+        }
+      }
+    }
+  ]
+}

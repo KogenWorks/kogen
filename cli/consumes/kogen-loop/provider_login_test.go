@@ -230,7 +230,7 @@ func TestLoginSignsInToChatGPTThroughTheRedirectFunc(t *testing.T) {
 	if got := provider.Status(f.home)[0]; got != "chatgpt: signed in (user@example.invalid)" {
 		t.Fatalf("Status = %q", got)
 	}
-	if err := provider.RequireLogin(f.home, []provider.Role{{}}); err != nil {
+	if err := provider.RequireLogin(f.home, []provider.Role{{Provider: "chatgpt"}}); err != nil {
 		t.Fatal(err)
 	}
 }
