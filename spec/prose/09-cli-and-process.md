@@ -85,7 +85,6 @@ Commands:
   login                    On an interactive terminal, ask which account to use and guide the sign-in
   login chatgpt            Sign in with a ChatGPT account
   login supergrok          Sign in with a SuperGrok subscription
-  login opencode-go        Save your OpenCode Go workspace key from stdin
   login anthropic          Save your Anthropic API key privately from stdin
   login claude-code        Sign in with Kogen's Claude Code on an interactive terminal; piped input is token storage only
   login openai-compatible  Save a key for an OpenAI-compatible host: its base URL line, then the key line (stdin or terminal)

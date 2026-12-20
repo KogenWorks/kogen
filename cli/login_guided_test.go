@@ -58,7 +58,7 @@ func sysText(err error) string {
 }
 
 func TestGuidedAdvancedOffersOnlyChatCompletions(t *testing.T) {
-	_, home, out, err := guidedRun(t, guidedModels, "6\n1\nhttps://example.com/v1\nsk-fake-guided-key\n")
+	_, home, out, err := guidedRun(t, guidedModels, "5\n1\nhttps://example.com/v1\nsk-fake-guided-key\n")
 	if err != nil {
 		t.Fatal(err)
 	}

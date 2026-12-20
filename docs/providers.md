@@ -1,14 +1,13 @@
 # Providers
 
 This page compares every provider name that `kogen provider login` accepts. The names come from `cli/main.go`, and a Go test in `cli/` fails when a name is missing from the table.
-For `chatgpt`, `supergrok`, `opencode-go`, `anthropic` and `claude-code`, each role entry begins with one of three states: `configurable` means the role can be set without claiming a tested connection or qualification; `connection tested` means a recorded run tested the connection and the cell links its evidence; `role verified` means the cell names an existing qualification record with the exact provider/model and effort.
+For `chatgpt`, `supergrok`, `anthropic` and `claude-code`, each role entry begins with one of three states: `configurable` means the role can be set without claiming a tested connection or qualification; `connection tested` means a recorded run tested the connection and the cell links its evidence; `role verified` means the cell names an existing qualification record with the exact provider/model and effort.
 A qualification record is not a promise of access or availability; it names the exact evidence behind one role.
 
 | Provider | Account or key needed | Roles verified | Built in or custom endpoint | Setup |
 | --- | --- | --- | --- | --- |
 | `chatgpt` | ChatGPT account, browser sign-in | role verified: Shape: verified (`spec/reference/model-family-qualification.md`, `chatgpt/gpt-6.1-sol`, `high`); role verified: Build: verified (`spec/reference/model-family-qualification.md`, `chatgpt/gpt-6.1-sol`, `medium`); role verified: Review: verified (`spec/reference/model-family-qualification.md`, `chatgpt/gpt-6.1-sol`, `high`) | Built in | [Sign in](getting-started.md#2-sign-in) |
 | `supergrok` | SuperGrok subscription | configurable: Shape; configurable: Build; configurable: Review | Built in | [Sign in](getting-started.md#2-sign-in) |
-| `opencode-go` | OpenCode Go subscription | configurable: Shape; configurable: Build; configurable: Review | Built in | [Sign in](getting-started.md#2-sign-in) |
 | `anthropic` | Anthropic API key on stdin | configurable: Shape; configurable: Build; role verified: Review: verified (`spec/reference/model-family-qualification.md`, `anthropic/claude-sonnet-5-5`, `medium`) | Built in | [Sign in](getting-started.md#2-sign-in) |
 | `claude-code` | Claude subscription, signed in through Kogen's pinned Claude Code | configurable: Shape; configurable: Build; configurable: Review | Built in | [Sign in](getting-started.md#2-sign-in) |
 | `openai-compatible` | Base URL and key of the host | Shape: not qualified; Build: not qualified; Review: not qualified | Custom endpoint | [openai-compatible](#openai-compatible) |

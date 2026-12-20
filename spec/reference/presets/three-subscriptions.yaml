@@ -3,5 +3,5 @@
 # acceptance stay in .kogen/project.yaml.
 models:
   shape: {provider: chatgpt, model: gpt-6.1-sol, effort: high}
-  build: {provider: opencode-go, model: kimi-k3, effort: high}
+  build: {provider: anthropic, model: claude-sonnet-5-5, effort: high}
   review: {provider: supergrok, model: grok-4.7, effort: high}

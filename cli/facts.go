@@ -732,7 +732,7 @@ _kogen() {
     completion) compadd zsh; return ;;
     provider)
       if (( CURRENT == 3 )); then compadd login list update
-      elif [[ $words[3] == login ]]; then compadd chatgpt supergrok opencode-go anthropic claude-code openai-compatible
+      elif [[ $words[3] == login ]]; then compadd chatgpt supergrok anthropic claude-code openai-compatible
       elif [[ $words[3] == update ]]; then compadd claude-code; fi
       return ;;
     intent)

@@ -246,14 +246,12 @@ func TestProviderStatesLines(t *testing.T) {
 	lines := providerStates(home, []string{
 		"chatgpt: signed in (a@b.c)",
 		"anthropic: not signed in",
-		"opencode-go: key saved (not verified)",
 		"claude-code: token saved (not verified)",
 		"supergrok: saved login cannot be used; run kogen provider login supergrok",
 	})
 	want := []string{
 		"states chatgpt: key saved",
 		"states anthropic: none",
-		"states opencode-go: key saved",
 		"states claude-code: key saved",
 		"states supergrok: none",
 	}

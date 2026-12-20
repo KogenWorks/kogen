@@ -1,6 +1,6 @@
 # 08 Subscription provider connections
 
-ChatGPT, SuperGrok, explicitly selected OpenCode Go, Anthropic API-key Claude and explicitly selected OpenAI-compatible local or self-hosted servers are supported providers. ChatGPT remains the default when a role omits `provider`. Kogen signs in with its own login flow, stores and refreshes its own credentials, streams responses with tool calls and usage, and reports provider problems precisely. It never borrows another tool's credentials, never automatically falls back to a paid API key and never switches accounts. The route is OpenAI's official "Sign in with ChatGPT" plan usage for open-source apps, with dynamic client registration (developers.openai.com/siwc): authorization at `https://auth.openai.com/api/accounts/authorize`, tokens at `https://auth.openai.com/api/accounts/oauth/token`, inference at `https://api.openai.com/v1/responses`.
+ChatGPT, SuperGrok, Anthropic API-key Claude and explicitly selected OpenAI-compatible local or self-hosted servers are supported providers. ChatGPT remains the default when a role omits `provider`. Kogen signs in with its own login flow, stores and refreshes its own credentials, streams responses with tool calls and usage, and reports provider problems precisely. It never borrows another tool's credentials, never automatically falls back to a paid API key and never switches accounts. The route is OpenAI's official "Sign in with ChatGPT" plan usage for open-source apps, with dynamic client registration (developers.openai.com/siwc): authorization at `https://auth.openai.com/api/accounts/authorize`, tokens at `https://auth.openai.com/api/accounts/oauth/token`, inference at `https://api.openai.com/v1/responses`.
 
 **GPT-1 — Own login only.** Kogen uses only credentials from its own `kogen provider login chatgpt`. It never reads Codex, ChatGPT desktop, browser or Claude credential stores, and accepts no token from the environment or arguments.
 
@@ -8,7 +8,7 @@ ChatGPT, SuperGrok, explicitly selected OpenCode Go, Anthropic API-key Claude an
 
 **GPT-3 — Storage.** Credentials (issued client ID, tokens, granted scope) live in `~/.kogen/credentials/chatgpt.json` (mode 0600, directory 0700), written atomically; the `ext_agent_host_id` lives in `~/.kogen/host-id`. The user signs in once per machine: every later command reuses these credentials, refreshes them (GPT-6) and saves each rotated refresh token, and a new login is needed only when a refresh fails for good. Kogen holds an exclusive lock on the credentials while it reads, refreshes and saves them: the lock file `~/.kogen/credentials/chatgpt.lock` is created exclusively (`O_EXCL`) and holds the pid; a process that finds it held waits, and a lock whose process is gone is removed. Under the lock Kogen re-reads `chatgpt.json` and uses a newer token if another process already refreshed.
 
-**GPT-4 — Status.** The offline list prints ChatGPT, SuperGrok, OpenCode Go and Anthropic in that order, then OpenAI-compatible only once a key for it is saved, using the provider-specific statuses described here. After those provider lines it always prints `claude-code: token saved (not verified)` when a token is saved or `claude-code: not signed in` otherwise, followed by `claude-code runtime: Claude Code 2.1.318 installed (<path>)` or `claude-code runtime: Claude Code 2.1.318 not installed`, then the official compatibility text. `kogen provider list` prints `chatgpt: signed in[ (<email>)]` only when `~/.kogen/credentials/chatgpt.json` contains the issued `client_id`, `refresh_token`, `access_token` and `expires_at`. A missing credentials file prints `chatgpt: not signed in`; a saved file missing any required value prints `chatgpt: saved login cannot be used; run kogen provider login chatgpt` (exit 0). It makes no request.
+**GPT-4 — Status.** The offline list prints ChatGPT, SuperGrok and Anthropic in that order, then OpenAI-compatible only once a key for it is saved, using the provider-specific statuses described here. After those provider lines it always prints `claude-code: token saved (not verified)` when a token is saved or `claude-code: not signed in` otherwise, followed by `claude-code runtime: Claude Code 2.1.318 installed (<path>)` or `claude-code runtime: Claude Code 2.1.318 not installed`, then the official compatibility text. `kogen provider list` prints `chatgpt: signed in[ (<email>)]` only when `~/.kogen/credentials/chatgpt.json` contains the issued `client_id`, `refresh_token`, `access_token` and `expires_at`. A missing credentials file prints `chatgpt: not signed in`; a saved file missing any required value prints `chatgpt: saved login cannot be used; run kogen provider login chatgpt` (exit 0). It makes no request.
 
 **GPT-5 — Login required.** For provider-aware roles, check only the providers used: Shape plus enabled workers, Refine Shape, Build/resume Build and Review. Init remains ChatGPT. `init` (on a repository with commits), shaping and Builds refuse before any request when no credentials file exists: `provider/login: not signed in; run kogen provider login chatgpt`. A saved credentials file missing any required value in GPT-4 is refused as `provider/login: saved login cannot be used; run kogen provider login chatgpt`. Both exit 4.
 
@@ -30,7 +30,7 @@ ChatGPT, SuperGrok, explicitly selected OpenCode Go, Anthropic API-key Claude an
 
 On shared Responses routes, nested SSE `error`, flat SSE `error` and `response.failed` error objects retry for codes `server_error`, `rate_limit_exceeded`, `subscription_sharing_usage_unavailable`, `subscription_sharing_user_unavailable` and `server_is_overloaded` (including subtype `service_unavailable_error`). SuperGrok alone also retries message exactly `Internal error during token generation` when code and error subtype are each absent, null or the empty string. A flat frame's `type: error` is the event kind, not an error subtype. Unknown or malformed codes, conflicting nonempty subtypes, other messages and the same codeless message on ChatGPT do not qualify; no substring, case-folding or type-only retry is inferred. This message rule does not apply to HTTP errors or `response.incomplete`. Existing usage-limit, model, context, authentication and other non-transient classifications remain unchanged.
 
-These stream transients use the same three total attempts and 2 s then 8 s backoff within the entry-established budget, or one attempt in single-attempt mode. Every retry resends the unchanged complete logical request and discards failed partial output. No tool from a failed stream executes, and already completed tools are not repeated. Exhaustion is `provider/unavailable` (exit 4) with the last actual allowlisted diagnostics; codeless failures acquire no fabricated code. Failed attempts retain separate unknown usage, never successful usage charged to failures. No provider, account or model switch, paid fallback or new authentication input is added; OpenCode Go's non-stream adapter is unchanged.
+These stream transients use the same three total attempts and 2 s then 8 s backoff within the entry-established budget, or one attempt in single-attempt mode. Every retry resends the unchanged complete logical request and discards failed partial output. No tool from a failed stream executes, and already completed tools are not repeated. Exhaustion is `provider/unavailable` (exit 4) with the last actual allowlisted diagnostics; codeless failures acquire no fabricated code. Failed attempts retain separate unknown usage, never successful usage charged to failures. No provider, account or model switch, paid fallback or new authentication input is added.
 
 Provider failures retain an allowlisted diagnostic map `provider_failure`: string `code` and error `type`, the enclosing SSE `event_kind` when supplied, and numeric `http_status` when known. Unknown codes remain diagnostic data and follow the same existing fallback classification; retaining them never adds a retry or changes the 2 s/8 s backoff, attempt count or exit. A final exhausted transient retains its last failure fields. Missing or nonstring fields are omitted safely, rather than copying malformed payloads. The existing error rendering adds a `provider failure: <JSON>` line; Build results, existing outcome log events and refinement failure results retain the same map, including when Build context exhaustion wraps the provider error. A flat SSE `error` frame's `type` names its event kind, not an error subtype; `response.incomplete`'s synthetic internal marker is not a provider code. No raw stream/event body, prompt, request payload, authentication field or credential is added to these diagnostics. Terminal invalid Anthropic Messages responses (`invalid_response`) retain the same kind of diagnostic: `{"anthropic_invalid": <category>}` plus at most one of `error_type`, `stop_reason`, `block_type` or `delta_type`, where an unknown or ill-typed value is replaced by `unknown`; the error rendering adds a `provider failure: <JSON>` line, and the refinement result, shape batch diagnostic and Build `result.json` and outcome event carry the map unchanged and without any raw payload. These diagnostics never change retry or validity decisions. `kogen intent usage` reads only `provider_failure["code"]`, so an `anthropic_invalid` map yields `provider_failure_code: null`; the usage allowlist is not widened beyond bounded identifiers.
 
@@ -64,7 +64,6 @@ This section replaces the earlier prompt-reuse contract (ChatGPT implicit 30m ca
 | --- | --- | --- |
 | ChatGPT | `store: false`, `include: ["reasoning.encrypted_content"]`, body `prompt_cache_key` and underscore headers `session_id` and `conversation_id` = the same cache identity; headers remain even when the body key is suppressed; never `prompt_cache_options` or `prompt_cache_breakpoint` | one exact-param routing-key-only compatibility retry, under the same original deadline; only unknown_parameter/unsupported_parameter or invalid_parameter with the exact documented key-unsupported message |
 | SuperGrok | body `prompt_cache_key` = the cache identity (same stateless Responses request otherwise) | one retry removing only that key after a synchronous HTTP 400 `unknown_parameter`/`unsupported_parameter` with param exactly `prompt_cache_key`; the refusal is remembered in that conversation's checkpoint only |
-| OpenCode Go | header `x-opencode-session` = the cache identity on every request; no cache body field | none |
 | Anthropic | `cache_control: {"type": "ephemeral"}` (default five-minute lifetime) on the last tool definition, the last system block and one rolling breakpoint on the last block of the newest message (never on a thinking block); never more than four | none |
 | OpenAI-compatible | no vendor cache field or header, because strict hosts refuse unknown fields; the frozen front and append-only history still apply | none |
 
@@ -81,10 +80,10 @@ exercise login/refusals, Shape/Refine/Build/fresh Review, limits and legacy resu
 
 ### Selection and identity
 
-Every model role accepts optional `provider: chatgpt|supergrok|opencode-go|anthropic|openai-compatible`.
+Every model role accepts optional `provider: chatgpt|supergrok|anthropic|openai-compatible`.
 Omission preserves exact legacy maps and version-3 checkpoint comparisons and produces exactly the same request as an explicit `chatgpt` role (both carry the caching fields above); explicit ChatGPT adds only the selected provider key.
 No provider has a model or effort allowlist: any nonempty `model` and `effort` is accepted and sent unchanged. SuperGrok recommends `grok-4.7` with effort `low|medium|high|xhigh`; these are defaults and hints, not validation. Invalid provider
-values report `models.<role>.provider must be chatgpt, supergrok, opencode-go, anthropic or openai-compatible`
+values report `models.<role>.provider must be chatgpt, supergrok, anthropic or openai-compatible`
 A role naming a provider needs a nonempty `model` and `effort`. It uses the existing
 line-numbered `environment/project_config_invalid`, exit 3. A provider edit changes
 approval and refuses resume; no migration of existing saved configuration occurs.
@@ -186,41 +185,6 @@ Intent 2, with actual nullable request evidence and separately observed account
 Usage/Extra Usage; unobserved facts remain UNKNOWN. No live probe is part of tests.
 
 
-### OpenCode Go subscription adapter
-
-The Go Intent acceptance scenarios exercise the native installed CLI, transport,
-review/resume, presets, inclusive rendered budget and provider-specific cache routing.
-`opencode-go` recommends kimi-k3 with requested default/high and sends any other nonempty model or effort unchanged; default omits
-reasoning_effort. Only Kogen login stdin supplies a key; offline status says key saved
-(not verified), not account eligibility. Atomic private key/lock custody survives
-failed or interrupted input. Selected roles alone need their logins.
-
-Go POSTs only /inference/go/openai/v1/chat/completions at opencode.ai, with Kogen's
-User-Agent, Bearer key and x-opencode-session set to the conversation's cache identity. No paid/model/provider
-fallback exists. Ordered Chat Completions messages start with system policy; nested
-function schemas retain order; stream/store are false. No Responses, body cache or max-token
-controls are sent. Canonical opencode_go_message holds the full assistant message,
-including scalar reasoning and unknown reasoning_details, for exact single replay;
-normalized calls must not duplicate it. All tool calls validate before execution;
-length/malformed/refusal/error/missing-choice completions fail. Images stop before
-inference with external preparation/pixel-review handoff. Counts normalize honestly
-with unknown/null writes, missing counts, effective effort and TTL. Credentials,
-reasoning and raw envelopes never enter analytics. The 30-minute deadline,
-three-attempt transient bounds, 524288-byte inclusive serialized ceiling, 131072-token
-local reserve, source custody, independent review and version-3 resume stay intact.
-
-The routing identity is the conversation's cache identity: one per conversation,
-kept by append-only turns, retries, working-window resets and resume, and never
-shared with another conversation (fresh Shape/Refine/reviewer conversations get
-their own). Caching never establishes approval or verification.
-The docs/presets files are explicit lineup choices, each a team models file to copy to
-`.kogen/models.yaml`, not verified project checks. Configuration-first bootstrap uses the
-existing init leftover path; bare discovery still needs ChatGPT or Claude Code. Installed qualification requires explicit human
-key handoff, single-member workspace, Extra usage and auto-recharge OFF and consent;
-no package test accesses live accounts. External observations do not qualify Kogen,
-images, effort strength, savings, unlimited promotions or cache miss causes.
-
-
 ### Native Anthropic Messages adapter
 
 Anthropic is an explicit, independently mixable selection in Shape/Refine, enabled
@@ -235,7 +199,7 @@ Whitespace/one terminal newline trim; blank, invalid UTF-8, internal controls an
 multiline input refuse without replacing old bytes. Cancellation/error preserves
 custody. Atomic 0600 `~/.kogen/credentials/anthropic.json` stores provider/api_key,
 under 0700 directories and `anthropic.lock`. Offline status is `anthropic: key saved
-(not verified)` or `anthropic: not signed in`; provider list includes those four provider entries, plus OpenAI-compatible once its key is saved, followed by the Claude Code login and runtime lines.
+(not verified)` or `anthropic: not signed in`; provider list includes those three provider entries, plus OpenAI-compatible once its key is saved, followed by the Claude Code login and runtime lines.
 No borrowed environment, CLI/browser/external-agent or subscription credentials,
 key argument, account switch or automatic fallback exists. Missing/unusable keys
 stop as provider/login (exit 4) naming the login command before inference. API
@@ -288,9 +252,9 @@ qualification, Linux and release real-use gates remain separate later obligation
 
 ### Open model selection and OpenAI-compatible servers
 
-No provider has a model or effort allowlist. `.kogen/models.yaml` and `.kogen/local/models.yaml` accept any nonempty `model` and `effort` for every role and every provider, and Kogen sends them unchanged. OpenCode Go and OpenAI-compatible effort `default` sends no `reasoning_effort`. Known models are recommended defaults and hints only. A provider's refusal of the model or request keeps its first error line and adds the line `model <model> with effort <effort> was sent to <Label> unchanged and not retried; if <Label> does not offer them, set another model or effort for this role in .kogen/project.yaml`. The request is never retried and no other model is tried.
+No provider has a model or effort allowlist. `.kogen/models.yaml` and `.kogen/local/models.yaml` accept any nonempty `model` and `effort` for every role and every provider, and Kogen sends them unchanged. OpenAI-compatible effort `default` sends no `reasoning_effort`. Known models are recommended defaults and hints only. A provider's refusal of the model or request keeps its first error line and adds the line `model <model> with effort <effort> was sent to <Label> unchanged and not retried; if <Label> does not offer them, set another model or effort for this role in .kogen/project.yaml`. The request is never retried and no other model is tried.
 
-`provider: openai-compatible` serves local and self-hosted OpenAI-compatible servers (for example Ollama `http://localhost:11434/v1`, LM Studio `http://localhost:1234/v1`, vLLM `http://localhost:8000/v1`). Each role using it needs `base_url`, an `http://` or `https://` URL with a host and no query; a trailing slash is trimmed. A role on any other provider that has `base_url` is refused. The request is the non-streaming Chat Completions wire of OpenCode Go, POSTed to `<base_url>/chat/completions`. A key is optional: `kogen provider login openai-compatible` prompts `Base URL:` and reads one line, the base URL the key is for, then prompts `API key:` and reads the key from the same input (stdin or terminal; the key line is not echoed on a terminal). The URL is the user's own input: it is never taken from `.kogen/project.yaml` or any other repository file. The key must be for an HTTPS base URL; the login saves it privately (0600), bound to that URL's origin (scheme, host and effective port; path, query and fragment are not part of it), and prints `openai-compatible: key saved (not verified)`. A refused URL saves nothing and keeps any saved login. With a key the request to that origin carries `Authorization: Bearer <key>`; a role at a different origin is refused before any request with `provider/refused` naming both origins, and a saved key that predates origin binding is refused before any request with `provider/login`; both tell the user to run `kogen provider login openai-compatible` again. Without a saved key the request carries no Authorization header. A keyless host, such as `http://localhost:11434/v1`, needs no login, and `kogen provider list` shows `openai-compatible: key saved (not verified)` only once a key is saved. The request carries no vendor cache field or header; usage reads `prompt_tokens_details.cached_tokens`, `prompt_cache_hit_tokens` or `cached_tokens` when reported. Images are unsupported, as for OpenCode Go. The unknown-provider message, help, Zsh completion and uninstall message name the provider. A role without `provider` stays ChatGPT.
+`provider: openai-compatible` serves local and self-hosted OpenAI-compatible servers (for example Ollama `http://localhost:11434/v1`, LM Studio `http://localhost:1234/v1`, vLLM `http://localhost:8000/v1`). Each role using it needs `base_url`, an `http://` or `https://` URL with a host and no query; a trailing slash is trimmed. A role on any other provider that has `base_url` is refused. The request is a Chat Completions request, POSTed to `<base_url>/chat/completions`. A key is optional: `kogen provider login openai-compatible` prompts `Base URL:` and reads one line, the base URL the key is for, then prompts `API key:` and reads the key from the same input (stdin or terminal; the key line is not echoed on a terminal). The URL is the user's own input: it is never taken from `.kogen/project.yaml` or any other repository file. The key must be for an HTTPS base URL; the login saves it privately (0600), bound to that URL's origin (scheme, host and effective port; path, query and fragment are not part of it), and prints `openai-compatible: key saved (not verified)`. A refused URL saves nothing and keeps any saved login. With a key the request to that origin carries `Authorization: Bearer <key>`; a role at a different origin is refused before any request with `provider/refused` naming both origins, and a saved key that predates origin binding is refused before any request with `provider/login`; both tell the user to run `kogen provider login openai-compatible` again. Without a saved key the request carries no Authorization header. A keyless host, such as `http://localhost:11434/v1`, needs no login, and `kogen provider list` shows `openai-compatible: key saved (not verified)` only once a key is saved. The request carries no vendor cache field or header; usage reads `prompt_tokens_details.cached_tokens`, `prompt_cache_hit_tokens` or `cached_tokens` when reported. Images are unsupported. The unknown-provider message, help, Zsh completion and uninstall message name the provider. A role without `provider` stays ChatGPT.
 
 
 ## Exact model-family qualification (remaining KOGEN-057 outcome)

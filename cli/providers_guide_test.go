@@ -71,8 +71,7 @@ var fixedRoleClaims = map[string][3]roleClaim{
 		{state: "role verified", model: "chatgpt/gpt-6.1-sol", effort: "medium"},
 		{state: "role verified", model: "chatgpt/gpt-6.1-sol", effort: "high"},
 	},
-	"supergrok":   {{state: "configurable"}, {state: "configurable"}, {state: "configurable"}},
-	"opencode-go": {{state: "configurable"}, {state: "configurable"}, {state: "configurable"}},
+	"supergrok": {{state: "configurable"}, {state: "configurable"}, {state: "configurable"}},
 	"anthropic": {
 		{state: "configurable"},
 		{state: "configurable"},
@@ -200,7 +199,7 @@ func TestProvidersGuideChecksTheFixedCellStates(t *testing.T) {
 		{"a missing record path", "chatgpt", strings.ReplaceAll(chatgptRolesCell, "model-family-qualification.md", "no-such-record.md")},
 		{"missing model and effort", "chatgpt", strings.Replace(chatgptRolesCell, "role verified: Shape: verified (`"+qualificationRecord+"`, `chatgpt/gpt-6.1-sol`, `high`)", "role verified: Shape: verified (`"+qualificationRecord+"`)", 1)},
 		{"verified inside a configurable cell", "supergrok", "configurable: Shape; configurable: Build verified; configurable: Review"},
-		{"an opencode-go cell reading role verified", "opencode-go", "configurable: Shape; configurable: Build; role verified: Review: verified (`" + qualificationRecord + "`, `opencode-go/x`, `high`)"},
+		{"a claude-code cell reading role verified", "claude-code", "configurable: Shape; configurable: Build; role verified: Review: verified (`" + qualificationRecord + "`, `claude-code/x`, `high`)"},
 		{"a bare not qualified cell", "supergrok", "Shape: not qualified; configurable: Build; configurable: Review"},
 		{"a works claim", "supergrok", "configurable: Shape works; configurable: Build; configurable: Review"},
 	}

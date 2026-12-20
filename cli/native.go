@@ -40,7 +40,14 @@ func runNative(inv *invocation, root string) (code int, ok bool) {
 			return 0, true
 		}
 		home, _ := os.UserHomeDir()
-		status := provider.Status(home)
+		var status []string
+		for _, line := range provider.Status(home) {
+			name, _, ok := strings.Cut(line, ":")
+			if !ok || !contains(loginProviders, name) {
+				continue
+			}
+			status = append(status, line)
+		}
 		for _, line := range status {
 			if strings.HasPrefix(line, "messages-compatible: ") {
 				line += " (experimental)"

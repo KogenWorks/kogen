@@ -78,7 +78,7 @@ models:
 - `shape`: the role for Shape and Refine.
 - `build`: the role that implements the Intent.
 - `review`: the independent reviewer; it starts its own conversation.
-- `provider`: `chatgpt`, `supergrok`, `opencode-go`, `anthropic`, `openai-compatible` or `messages-compatible` (experimental); omitted means `chatgpt`. `claude-code` is an `executor`, not a `provider`; [providers.md](providers.md) compares them all.
+- `provider`: `chatgpt`, `supergrok`, `anthropic`, `openai-compatible` or `messages-compatible` (experimental); omitted means `chatgpt`. `claude-code` is an `executor`, not a `provider`; [providers.md](providers.md) compares them all.
 - `executor`: `native` (the default) or an external executor. Omit `provider` and `base_url` for external roles. Use `claude-code` for Kogen's pinned Claude Code. For experimental Antigravity support, install and sign in to `agy` on the host and set any of Shape, Build or Review to `{executor: antigravity, model: gemini-4-neon, effort: high}`. Kogen checks that the command exists. Authentication and model availability are checked by agy at runtime. Feedback uses the same conversation within a live session. Pending Shape questions can also continue across CLI invocations with the original saved Antigravity conversation. Use the same checkout, slug, model, guidance and executor version. Supply the numbered answers to Shape. A missing conversation or uncertain previous send stops the command. This does not enable general Build restart recovery.
 - `model`: any nonempty name; Kogen sends it unchanged.
 - `effort`: any nonempty value; for `anthropic` and `claude-code` it is `low`, `medium`, `high`, `xhigh` or `max`.
@@ -106,7 +106,7 @@ An optional override in the same form, for one machine. Git ignores `.kogen/loca
 
 ```yaml
 models:
-  build: {provider: opencode-go, model: kimi-k3, effort: high}
+  build: {provider: anthropic, model: claude-sonnet-5-5, effort: high}
 ```
 
 Precedence is the defaults, then `.kogen/models.yaml`, then `.kogen/local/models.yaml`.

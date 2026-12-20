@@ -40,7 +40,7 @@ models:
   review: {model: gpt-6.1-terra, effort: medium}
 ```
 
-`.kogen/local/models.yaml` is an optional host-local override in the same form. It is not committed (`.kogen/local/` is ignored by Git), so it changes the lineup on one machine only. The precedence is defaults, then `.kogen/models.yaml`, then `.kogen/local/models.yaml`, and each role a file names replaces the whole role: a local `build: {provider: opencode-go, model: kimi-k3, effort: high}` leaves `shape` and `review` as the team file says. Every command (shape, refine, build, review) and the `models` line of the readiness report use this lineup.
+`.kogen/local/models.yaml` is an optional host-local override in the same form. It is not committed (`.kogen/local/` is ignored by Git), so it changes the lineup on one machine only. The precedence is defaults, then `.kogen/models.yaml`, then `.kogen/local/models.yaml`, and each role a file names replaces the whole role: a local `build: {provider: anthropic, model: claude-sonnet-5-5, effort: high}` leaves `shape` and `review` as the team file says. Every command (shape, refine, build, review) and the `models` line of the readiness report use this lineup.
 
 `.kogen/project.yaml` refuses a root `models:` key as `environment/project_config_invalid` (exit 3) with its file and `line N: models is no longer read from .kogen/project.yaml; move the model lineup to .kogen/models.yaml`. A models file with a bad role is refused the same way, naming that file. `docs/presets/` holds ready lineups to copy to `.kogen/models.yaml`: each is only a `models:` mapping.
 
@@ -139,7 +139,6 @@ check remain mandatory.
 | --- | --- |
 | ChatGPT | `store:false`, `include:["reasoning.encrypted_content"]`, body `prompt_cache_key` and underscore headers `session_id` and `conversation_id`, each equal to the cache identity. No private-backend `session-id` header. The headers remain when the body key is stripped or suppressed; a header refusal is an ordinary provider refusal with no new retry or fallback. Never `prompt_cache_options` or `prompt_cache_breakpoint`. Only a definite HTTP400 naming param exactly prompt_cache_key permits one retry with that key removed; unknown_parameter/unsupported_parameter qualify, and ChatGPT alone also accepts invalid_parameter with message exactly "prompt_cache_key is not supported on this model". The original deadline and complete replay remain; refusal stays with that conversation. |
 | SuperGrok | body `prompt_cache_key` = the cache identity; one bounded retry without that key after a definite refusal (below). |
-| OpenCode Go | header `x-opencode-session` = the cache identity on every request. |
 | Anthropic | `cache_control` ephemeral (five minutes) on the last tool, the last system block and the newest message's last block; at most four. |
 | OpenAI-compatible | no vendor field or header, because strict hosts refuse unknown fields. The frozen front and append-only history still let a host with prefix caching reuse the prefix. |
 
@@ -154,8 +153,7 @@ earlier Kogen versions are gone; the exact body-key compatibility retry above re
 An independent review that answers with prose only is sent one reminder to call `submit_review`.
 The request right after that reminder, and only that one, requires `submit_review` through the
 provider's named tool selection on routes that support it: ChatGPT and SuperGrok
-(Responses: `tool_choice: {"type":"function","name":"submit_review"}`) and OpenCode Go (Chat
-Completions: `{"type":"function","function":{"name":"submit_review"}}`). Anthropic's
+(Responses: `tool_choice: {"type":"function","name":"submit_review"}`). Anthropic's
 adaptive-thinking route, OpenAI-compatible hosts (their support is not assumed) and external
 executors keep today's reminder text with no forcing field, and the run log's `review_tool_choice`
 event says which was used (`api_forced` or `text_fallback`) with both allowance counters. Forcing is
@@ -179,7 +177,7 @@ Native shell/read_file tools remain text-only; explicit view_image alone deliver
 
 ## Providers
 
-`models.shape`, `models.build` and `models.review` of `.kogen/models.yaml` accept optional `provider: chatgpt`, `provider: supergrok`, `provider: opencode-go`,
+`models.shape`, `models.build` and `models.review` of `.kogen/models.yaml` accept optional `provider: chatgpt`, `provider: supergrok`,
 `provider: anthropic` or `provider: openai-compatible`.
 Omission preserves the exact legacy `{model, effort}` map and defaults; explicit
 `chatgpt` routes identically. No template migration is required. An unknown provider
@@ -256,27 +254,13 @@ No automatic login, live probe, release/global installation or automatic provide
 or account charging claim is authorized by this handoff.
 
 
-### OpenCode Go and role presets
-
-Select `provider: opencode-go` explicitly. The recommended setting is `model: kimi-k3`
-with `effort: high` or `default`. `default` omits `reasoning_effort`; any other effort
-sends that string unchanged. Effective effort remains null unless actually reported:
-accepted high is not evidence of stronger reasoning. Any other nonempty model is sent
-unchanged too; Kogen has qualified only `kimi-k3` with retained tools/reasoning
-evidence. If Go refuses the model, the refusal line above applies.
-GPT stays on ChatGPT, Grok on SuperGrok, Claude uses the independently selected Anthropic API-key connection below.
-The [upstream catalogue](https://opencode.ai/docs/go/) is discovery only. Free promotions
-are not unlimited: time, region, availability and rate restrictions apply. None is
-a default or fallback. ChatGPT can build again (steering-13 supersedes its temporary
-conservation window); there is no account-credit toggle.
+### Role presets
 
 Starting lineups, each a team models file holding only a root `models:` mapping (not verified project checks):
-- [OpenCode Go only](presets/opencode-go-only.yaml): Kimi/high for all roles.
 - [Anthropic only](presets/anthropic-only.yaml): Sonnet 5.5/medium for shape and build, Opus 5.5/medium for review.
 - [SuperGrok only](presets/supergrok-only.yaml): Grok high/medium/high.
 - [Three subscriptions](presets/three-subscriptions.yaml): ChatGPT GPT-6.1-sol/high,
-  Go Kimi/high, SuperGrok Grok/high.
-- [SuperGrok and Go](presets/supergrok-opencode-go.yaml): Grok/high, Kimi/high, Grok/high.
+  Anthropic Sonnet 5.5/high, SuperGrok Grok/high.
 
 These are explicit starting tradeoffs, not benchmark winners or a fallback policy.
 No preset is automatically applied to this repository.
@@ -286,42 +270,6 @@ checks, protect and acceptance run/steps_dir), then use the existing `kogen init
 leftover-configuration commit path. Commit your application first. Bare init discovery works with any
 supported signed-in discovery route, including Claude Code and Anthropic, and does not require a ChatGPT account.
 No preset command, init provider selector or automatic router is added.
-
-`kogen provider login opencode-go` accepts only your personal workspace key on stdin
-(piped input supported; interactive input is not echoed). Do not put keys in argv,
-environment, operator files or another harness. Kogen stores only provider and api_key
-in `~/.kogen/credentials/opencode-go.json`, atomically under `opencode-go.lock`, with
-0600 file and 0700 custody directories. Empty, invalid, interrupted or failed saves
-leave the prior credential unchanged. Login performs no network calls; `opencode-go:
-key saved (not verified)` is local presence only. Offline provider list shows absent,
-locally usable or saved-login-unusable guidance. Selected roles alone require their
-logins; missing Go credentials exit 4 and name the login command. Uninstall keeps and
-names all five providers' credential/lock paths.
-
-Go sends Kogen Bearer auth only to
-`https://opencode.ai/inference/go/openai/v1/chat/completions`, never pay-as-you-go
-`/inference/openai/` or legacy Zen. The loopback-only test seam retains that Go path.
-Kogen sends its own `User-Agent: kogen/<version id>` and the conversation's nonsecret cache
-identity as `x-opencode-session`, not another harness's identity. JSON is non-streaming, store
-false, ordered messages with system policy first, ordered nested function tools and
-auto tool choice. No Responses include/input controls, body cache fields, previous_response_id,
-truncation, sampling knobs or guessed max_completion_tokens are sent. Complete raw
-assistant `reasoning` and `reasoning_details` (including unknown fields and order)
-are retained in private `opencode_go_message` replay, alongside normalized tool calls.
-Replay sends the raw message once and actual tool outputs in order. No raw reasoning
-is analytical telemetry. Images are unqualified: stop before inference with
-`provider/unsupported_capability`, exit 4, and external preparation/pixel-review
-handoff, never substituted text or a delivered-pixels claim. Other providers retain
-native image custody. Full rendered requests, including escaped raw reasoning,
-retain the inclusive 524288-byte ceiling and 131072-token local output/reasoning
-reserve, not a vendor output-token setting. Fresh owners/windows get distinct
-cache identities; append-only turns, retries, window resets and saved-owner resume keep theirs.
-
-401 rejects the Go key without OAuth refresh; 402/403 are honest access/billing
-refusals, not fallback permission. Model/capability refusals do not retry. The
-logical deadline (10 minutes for Build and Review) includes credential/network/retry waits and cancellation;
-network/429/5xx alone use bounded 3-attempt 2s/8s retries. Malformed, truncated,
-refused or incomplete completions never execute a partial tool batch.
 
 SuperGrok Responses sends body `prompt_cache_key`, not a redundant
 Chat Completions header. Its value is the conversation's cache identity.
@@ -336,34 +284,6 @@ remain on every attempt, including when that key is suppressed. It never sends
 `prompt_cache_options` or `prompt_cache_breakpoint`, and its policy/tools/effort and
 full stateless replay are unchanged. There is no cross-conversation persistent
 refusal registry or component diagnostics.
-
-### OpenCode Go installed security handoff
-
-This package never accesses a live provider or private key. Separate installed
-qualification requires an explicit human handoff: supply your key only through
-`kogen provider login opencode-go` stdin, confirm the intended single-member Go/Go
-Plus workspace, confirm **Extra usage OFF and auto-recharge OFF**, and consent to
-minimal own-transport calls. Refuse live qualification without those facts; never
-read operator key storage or mutate account settings. Record actual installed
-model/effort/routes, tool/reasoning replay, outcomes and nullable usage. Separately
-retain human-observed Console usage/credits before/after. Route/key alone cannot
-prove subscription eligibility or charging. Go and Go Plus limits differ; exact
-remaining allowances are account facts, not rounded percentages.
-
-The external 22 October observation was three kimi-k3/requested-high HTTP 200 calls
-with tools/reasoning replay: aggregate input 902, cached 192, output 179, reasoning
-90. Credits $0.00 and Extra usage/auto-recharge OFF were observed before/after;
-rounded weekly 0% and monthly 11% did not measure consumption. This did not qualify
-Kogen, other efforts/models/images or effective strength. Grok cached tokens do not
-qualify its cache routing key. SuperGrok's observed
-`403 personal-team-blocked:spending-limit` is exhaustion, not route-switch permission.
-Cache042 stays OPEN: 20.624% and 0.9168% from different sessions and same-prefix
-hit/miss examples prove neither benefit, quota effects nor miss causes. Historical
-KOGEN-042 param remains UNKNOWN; synthetic absence is not historical evidence.
-API acceptance, cache hits, account savings and visual interpretation are separate
-facts. No universal cache guarantee, paid benchmark, endpoint/settings sweep,
-savings claim, release/global installation or billing change follows.
-
 
 ### Anthropic Claude API-key roles
 
@@ -380,7 +300,7 @@ own explicit selections. Credentials are required only for invoked roles.
 ```yaml
 models:
   shape: {provider: anthropic, model: claude-opus-5-5, effort: high}
-  build: {provider: opencode-go, model: kimi-k3, effort: high}
+  build: {provider: anthropic, model: claude-sonnet-5-5, effort: high}
   review: {provider: supergrok, model: grok-4.7, effort: high}
 ```
 
@@ -445,11 +365,11 @@ unchanged. Known models are only recommended defaults and hints. Efforts are che
 when `.kogen/models.yaml` or `.kogen/local/models.yaml` is read, for every `models` role,
 by exact case-sensitive match: `provider: anthropic` and `executor: claude-code`
 accept `low`, `medium`, `high`, `xhigh`, `max`; `provider: supergrok` accepts `low`,
-`medium`, `high`, `xhigh`. ChatGPT, OpenCode Go and OpenAI-compatible have no known
+`medium`, `high`, `xhigh`. ChatGPT and OpenAI-compatible have no known
 list, so any nonempty effort is passed through, except `ultra`, which is rejected on
 every route. A bad effort fails as `environment/project_config_invalid` with
 `line N: models.build.effort "ultra" is not supported; accepted: ...`. The one
-exception to sending the effort is `default` on OpenCode Go and OpenAI-compatible: it
+exception to sending the effort is `default` on OpenAI-compatible: it
 sends no `reasoning_effort`.
 
 Kogen cannot know what an account or host offers. If a provider refuses the model or
@@ -466,7 +386,7 @@ for that role in `.kogen/models.yaml` (the line above is the pinned library's wo
 shown too, as one line `OpenAI-compatible said: …` (control characters removed, at
 most 300 bytes, a saved key redacted), because a local server's message, such as
 Ollama's "try pulling it first", is often the fix. ChatGPT and SuperGrok already put
-their message in the first line; OpenCode Go and Anthropic bodies are never shown.
+their message in the first line; Anthropic bodies are never shown.
 
 The remaining official-family-settings outcome of KOGEN-057 is documented in
 [qualified model-family profiles](model-family-qualification.md). Official scope is
@@ -486,12 +406,11 @@ Recommended model per role and provider (a starting point, not a requirement):
 | --- | --- | --- | --- |
 | ChatGPT | `gpt-6.1-sol` high | `gpt-6.1-sol` medium | `gpt-6.1-sol` high |
 | SuperGrok | `grok-4.7` high | `grok-4.7` medium | `grok-4.7` high |
-| OpenCode Go | `kimi-k3` high | `kimi-k3` high | `kimi-k3` high |
 | Anthropic | `claude-opus-5-5` high | `claude-opus-5-5` high | `claude-opus-5-5` high |
 | OpenAI-compatible | the model your host serves | the same | the same |
 
 Efforts the provider's own documentation lists: SuperGrok `low`, `medium`, `high`,
-`xhigh`; Sonnet 5.5 `low`, `medium`, `high`, `xhigh`, `max`; OpenCode Go `high` or `default`.
+`xhigh`; Sonnet 5.5 `low`, `medium`, `high`, `xhigh`, `max`.
 Shape workers (below) use `gpt-6-luna` as an experimental setting. A model or effort
 outside these still reaches the provider unchanged.
 
@@ -513,9 +432,7 @@ models:
 Usual addresses: Ollama `http://localhost:11434/v1`, LM Studio
 `http://localhost:1234/v1`, vLLM `http://localhost:8000/v1`.
 
-- **Request.** A non-streaming Chat Completions POST to `<base_url>/chat/completions`,
-  the same wire as OpenCode Go. The model is sent unchanged. Effort `default` sends no
-  `reasoning_effort`; any other effort is sent as `reasoning_effort`.
+- **Request.** A non-streaming Chat Completions POST to `<base_url>/chat/completions`. The model is sent unchanged. Effort `default` sends no `reasoning_effort`; any other effort is sent as `reasoning_effort`.
 - **Key.** A key is optional. `kogen provider login openai-compatible` prompts
   `Base URL:` and reads one line, then prompts `API key:` and reads the key from the
   same input, stdin or a terminal (the key is not echoed on a terminal):
@@ -536,7 +453,7 @@ Usual addresses: Ollama `http://localhost:11434/v1`, LM Studio
 - **Caching.** No vendor cache field or header is sent (see [Prompt caching](#prompt-caching)).
   Usage reads `prompt_tokens_details.cached_tokens`, `prompt_cache_hit_tokens` or
   `cached_tokens` when the host reports one.
-- **Images.** Unsupported, like OpenCode Go: Kogen stops before inference with
+- **Images.** Unsupported: Kogen stops before inference with
   `provider/unsupported_capability` and the external pixel-review handoff.
 - **Refusals.** A host that refuses the model or request gets the refusal line from
   [Open model selection](#open-model-selection). There is no retry.

@@ -64,7 +64,6 @@ Commands:
   login                    On an interactive terminal, ask which account to use and guide the sign-in
   login chatgpt            Sign in with a ChatGPT account
   login supergrok          Sign in with a SuperGrok subscription
-  login opencode-go        Save your OpenCode Go workspace key from stdin
   login anthropic          Save your Anthropic API key privately from stdin
   login claude-code        Sign in with Kogen's Claude Code on an interactive terminal; piped input is token storage only
   login openai-compatible  Save a key for an OpenAI-compatible host: its base URL line, then the key line (stdin or terminal)
@@ -153,7 +152,7 @@ var leaves = map[string]spec{
 }
 
 // loginProviders are the names `kogen provider login <provider>` accepts.
-var loginProviders = []string{"chatgpt", "supergrok", "opencode-go", "anthropic", "claude-code", "openai-compatible", "messages-compatible"}
+var loginProviders = []string{"chatgpt", "supergrok", "anthropic", "claude-code", "openai-compatible", "messages-compatible"}
 
 var hashRe = regexp.MustCompile(`^[0-9a-f]{6,64}$`)
 var slugRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -268,7 +267,7 @@ func parse(args []string) (*invocation, string, *usageError) {
 		if len(pos) == 1 {
 			inv.provider = pos[0]
 			if !contains(loginProviders, pos[0]) {
-				return fail("unknown provider '%s' (supported: chatgpt, supergrok, opencode-go, anthropic, claude-code, openai-compatible)", pos[0])
+				return fail("unknown provider '%s' (supported: chatgpt, supergrok, anthropic, claude-code, openai-compatible)", pos[0])
 			}
 		}
 	case "test":

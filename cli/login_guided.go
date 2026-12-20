@@ -15,7 +15,7 @@ import (
 const accountQuestion = "Which account do you want to use?"
 
 // accountChoices are the answers to the account question, in the order they are listed.
-var accountChoices = []string{"ChatGPT", "Claude subscription", "Anthropic API key", "SuperGrok", "OpenCode Go", "Advanced setup"}
+var accountChoices = []string{"ChatGPT", "Claude subscription", "Anthropic API key", "SuperGrok", "Advanced setup"}
 
 // accountProviders maps the choices that run an existing login to the provider it signs in.
 var accountProviders = map[string]string{
@@ -23,7 +23,6 @@ var accountProviders = map[string]string{
 	"Claude subscription": "claude-code",
 	"Anthropic API key":   "anthropic",
 	"SuperGrok":           "supergrok",
-	"OpenCode Go":         "opencode-go",
 }
 
 const chatCompletions = "Chat Completions (openai-compatible)"
@@ -45,7 +44,7 @@ func loginGuided(s *sys.Session, client *provider.Client, in provider.Input) err
 	switch choice {
 	case "Advanced setup":
 		return loginAdvanced(s, client, in, lines)
-	case "Anthropic API key", "OpenCode Go":
+	case "Anthropic API key":
 		// Their existing login reads the key from the terminal with echo off.
 		s.Puts("API key:")
 		client.Input = &in

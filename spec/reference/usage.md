@@ -62,8 +62,7 @@ Every model conversation has one cache identity (at most 64 characters), created
 when it starts and kept across retries, working-context resets and resume;
 different conversations, including independent reviewers, never share one. The
 identity goes to the provider as ChatGPT body `prompt_cache_key` and underscore headers
-`session_id` and `conversation_id`, each with the same value, SuperGrok `prompt_cache_key`, OpenCode Go
-`x-opencode-session`, and Anthropic ephemeral `cache_control` breakpoints on the
+`session_id` and `conversation_id`, each with the same value, SuperGrok `prompt_cache_key`, and Anthropic ephemeral `cache_control` breakpoints on the
 last tool, last system block and newest message's last block (at most four).
 OpenAI-compatible hosts get no vendor field or header; the frozen front and
 append-only history still let a host with prefix caching reuse the prefix. No
@@ -229,26 +228,17 @@ fact. Kogen never reads another harness's stores, `~/.grok`, browser cookies or
 `XAI_API_KEY`; only its own private credentials file holds its tokens.
 
 
-## OpenCode Go and provider routing
+## Provider routing
 
-Go normalizes prompt_tokens, prompt_tokens_details.cached_tokens, completion_tokens
-and completion_tokens_details.reasoning_tokens to input/cached/output/reasoning.
-Missing counts, cache writes, effective effort, applied TTL and miss causes remain
-unknown/null, never invented zero. Requested high is not measured effective strength.
-Rows retain opencode-go/model/configured effort, actual request/response IDs when
-present, physical attempts and logical operation identity. Weighted ratios, failure
-and unknown coverage, deduplication and lineage apply unchanged. A refused attempt
-is not a cache miss with zero cost. Analytical events contain no key, prompt,
-reasoning, tool output or raw envelope. Complete replay lives only in private custody.
+SuperGrok sends the conversation's cache identity as `prompt_cache_key` in the Responses
+body with the narrowly guarded one-time unsupported-parameter fallback (see
+configuration.md). Acceptance is not a benefit or savings claim. ChatGPT retains its
+exact body-key compatibility retry while keeping both underscore affinity headers (see
+above); there is no cross-run registry. Cache042 remains OPEN, with miss causes UNKNOWN.
 
-Go sends the conversation's cache identity as x-opencode-session with no inferred explicit controls/TTL. SuperGrok sends
-it as prompt_cache_key in the Responses body with the narrowly guarded one-time
-unsupported-parameter fallback (see configuration.md). Acceptance is not a benefit
-or savings claim. ChatGPT retains its exact body-key compatibility retry while keeping
-both underscore affinity headers (see above); there is no cross-run registry.
-Cache042 remains OPEN, with miss causes UNKNOWN.
-
-OpenAI-compatible roles use the same Chat Completions counts as Go. They send no
+OpenAI-compatible roles normalize Chat Completions token counts (`prompt_tokens`,
+`prompt_tokens_details.cached_tokens`, `completion_tokens` and
+`completion_tokens_details.reasoning_tokens`). They send no
 cache field or header, and the cached count is read from
 `prompt_tokens_details.cached_tokens`, `prompt_cache_hit_tokens` or `cached_tokens`
 when the host reports one; otherwise it stays unknown. A host that does no prefix

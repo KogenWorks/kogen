@@ -36,7 +36,7 @@ var (
 // TestLookupFindsTheProvidersKogenKnows: Lookup gives the Info of a provider name, whose Name is
 // the name, and reports an empty or unknown name as not found.
 func TestLookupFindsTheProvidersKogenKnows(t *testing.T) {
-	for _, name := range []string{"chatgpt", "supergrok", "opencode-go", "anthropic", "openai-compatible"} {
+	for _, name := range []string{"chatgpt", "supergrok", "anthropic", "openai-compatible"} {
 		info, ok := provider.Lookup(name)
 		if !ok || info.Name != name {
 			t.Fatalf("Lookup(%q) = %q, %v", name, info.Name, ok)
@@ -105,26 +105,38 @@ func TestOfficialTextIsTheCompatibilityTextOfTheProviderList(t *testing.T) {
 	}
 }
 
+// offeredStatus returns provider.Status lines for the providers Kogen offers, ignoring any
+// retired provider an older bundled loop may still report.
+func offeredStatus(home string) []string {
+	var out []string
+	for _, line := range provider.Status(home) {
+		name, _, ok := strings.Cut(line, ":")
+		if ok && slices.Contains([]string{"chatgpt", "supergrok", "anthropic", "openai-compatible", "claude-code"}, name) {
+			out = append(out, line)
+		}
+	}
+	return out
+}
+
 // TestStatusListsTheLocalLoginsInCatalogOrder: Status is the offline login list of `kogen
 // provider list`: one `name: state` line per provider in catalog order, `not signed in` when
 // nothing is saved, openai-compatible only once a key is saved, and the Claude Code token last.
 func TestStatusListsTheLocalLoginsInCatalogOrder(t *testing.T) {
 	home := t.TempDir()
-	want := []string{"chatgpt: not signed in", "supergrok: not signed in", "opencode-go: not signed in", "anthropic: not signed in"}
-	if got := provider.Status(home); !slices.Equal(got, want) {
+	want := []string{"chatgpt: not signed in", "supergrok: not signed in", "anthropic: not signed in"}
+	if got := offeredStatus(home); !slices.Equal(got, want) {
 		t.Fatalf("Status of an empty home = %q, want %q", got, want)
 	}
 	writeFile(t, credentialsFile(home, "chatgpt"), fmt.Sprintf(`{"client_id":"oaiapp_fixture","access_token":"a","refresh_token":"r","expires_at":%d,"email":"user@example.invalid"}`, time.Now().Unix()+3600))
 	writeFile(t, credentialsFile(home, "supergrok"), fmt.Sprintf(`{"client_id":"fixture","referrer":"kogen","access_token":"a","refresh_token":"r","expires_at":%d}`, time.Now().Unix()+3600))
-	writeFile(t, credentialsFile(home, "opencode-go"), `{"provider":"opencode-go","api_key":"fixture-key"}`)
 	writeFile(t, credentialsFile(home, "anthropic"), `{"provider":"anthropic","api_key":"fixture-key"}`)
 	writeFile(t, credentialsFile(home, "openai-compatible"), `{"provider":"openai-compatible","api_key":"fixture-key","origin":"https://llm.example.invalid"}`)
 	writeFile(t, credentialsFile(home, "claude-code"), `{"provider":"claude-code","api_key":"fixture-token.1"}`)
 	want = []string{
-		"chatgpt: signed in (user@example.invalid)", "supergrok: signed in", "opencode-go: key saved (not verified)",
+		"chatgpt: signed in (user@example.invalid)", "supergrok: signed in",
 		"anthropic: key saved (not verified)", "openai-compatible: key saved (not verified)", "claude-code: token saved (not verified)",
 	}
-	if got := provider.Status(home); !slices.Equal(got, want) {
+	if got := offeredStatus(home); !slices.Equal(got, want) {
 		t.Fatalf("Status = %q, want %q", got, want)
 	}
 }
@@ -135,8 +147,8 @@ func TestStatusSaysWhenASavedLoginCannotBeUsed(t *testing.T) {
 	home := t.TempDir()
 	writeFile(t, credentialsFile(home, "chatgpt"), `{"client_id":"not-an-app"}`)
 	writeFile(t, credentialsFile(home, "anthropic"), `{"provider":"anthropic","api_key":"   "}`)
-	got := provider.Status(home)
-	if got[0] != "chatgpt: saved login cannot be used; run kogen provider login chatgpt" || got[3] != "anthropic: not signed in" {
+	got := offeredStatus(home)
+	if got[0] != "chatgpt: saved login cannot be used; run kogen provider login chatgpt" || got[2] != "anthropic: not signed in" {
 		t.Fatalf("Status = %q", got)
 	}
 }
@@ -174,7 +186,6 @@ func TestRequireLoginRefusesARoleWithoutAStoredLogin(t *testing.T) {
 		t.Fatalf("keyless openai-compatible: %v", err)
 	}
 	wantFailure(t, provider.RequireLogin(home, role("chatgpt")), 4, "provider/login: not signed in; run kogen provider login chatgpt\n")
-	wantFailure(t, provider.RequireLogin(home, role("opencode-go")), 4, "provider/login: no usable OpenCode Go key; run kogen provider login opencode-go\n")
 	wantFailure(t, provider.RequireLogin(home, role("anthropic")), 4, "provider/login: no usable Anthropic key; run kogen provider login anthropic\n")
 
 	writeFile(t, credentialsFile(home, "anthropic"), `{"provider":"anthropic","api_key":"fixture-key"}`)
@@ -182,8 +193,8 @@ func TestRequireLoginRefusesARoleWithoutAStoredLogin(t *testing.T) {
 	if err := provider.RequireLogin(home, []provider.Role{{Provider: "anthropic"}, {Provider: "chatgpt"}}); err != nil {
 		t.Fatalf("saved logins: %v", err)
 	}
-	wantFailure(t, provider.RequireLogin(home, []provider.Role{{Provider: "anthropic"}, {Provider: "opencode-go"}}), 4,
-		"provider/login: no usable OpenCode Go key; run kogen provider login opencode-go\n")
+	wantFailure(t, provider.RequireLogin(home, []provider.Role{{Provider: "anthropic"}, {Provider: "supergrok"}}), 4,
+		"provider/login: not signed in; run kogen provider login supergrok\n")
 	if _, err := os.Stat(filepath.Join(home, ".kogen", "host-id")); err == nil {
 		t.Fatalf("RequireLogin wrote a file")
 	}

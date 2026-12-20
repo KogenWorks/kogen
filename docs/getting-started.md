@@ -31,8 +31,7 @@ Which account do you want to use?
 2. Claude subscription
 3. Anthropic API key
 4. SuperGrok
-5. OpenCode Go
-6. Advanced setup
+5. Advanced setup
 
 On an interactive terminal, `kogen provider login` with no provider asks this same question and takes the number or the name of a choice. Each choice runs its login and saves it privately under `~/.kogen`.
 Advanced setup is a custom endpoint: Chat Completions, a base URL and a key.

@@ -71,10 +71,10 @@ func TestStdinInputReadsTheProcessStandardInput(t *testing.T) {
 	f := newFixture(t)
 	c := provider.NewClient("kogen dev+12345678 (test)")
 	c.Input = &in
-	if err := c.Login(context.Background(), f.s, "opencode-go", nil); err != nil {
+	if err := c.Login(context.Background(), f.s, "anthropic", nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.out(); got != "opencode-go: key saved (not verified)\n" {
+	if got := f.out(); got != "anthropic: key saved (not verified)\n" {
 		t.Fatalf("output %q", got)
 	}
 }
@@ -87,7 +87,6 @@ func TestLoginSavesAKeyReadFromTheInput(t *testing.T) {
 	f := newFixture(t)
 	c := provider.NewClient("kogen dev+12345678 (test)")
 	for name, line := range map[string]string{
-		"opencode-go": "opencode-go: key saved (not verified)\n",
 		"anthropic":   "anthropic: key saved (not verified)\n",
 		"claude-code": "claude-code: token saved (not verified)\n",
 	} {
@@ -113,12 +112,12 @@ func TestLoginSavesAKeyReadFromTheInput(t *testing.T) {
 	if tok, ok := provider.ClaudeCodeToken(f.home); !ok || tok != "fixture.key_1-x" {
 		t.Fatalf("ClaudeCodeToken = %q, %v", tok, ok)
 	}
-	if err := provider.RequireLogin(f.home, []provider.Role{{Provider: "opencode-go"}, {Provider: "anthropic"}}); err != nil {
+	if err := provider.RequireLogin(f.home, []provider.Role{{Provider: "anthropic"}}); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"opencode-go: key saved (not verified)", "anthropic: key saved (not verified)", "claude-code: token saved (not verified)"}
-	got := provider.Status(f.home)
-	if got[2] != want[0] || got[3] != want[1] || got[len(got)-1] != want[2] {
+	want := []string{"anthropic: key saved (not verified)", "claude-code: token saved (not verified)"}
+	got := offeredStatus(f.home)
+	if got[2] != want[0] || got[len(got)-1] != want[1] {
 		t.Fatalf("Status = %q", got)
 	}
 }
@@ -135,11 +134,10 @@ func TestLoginRefusalsAreProviderErrorsWithExit4(t *testing.T) {
 		return c.Login(f.s.Context(), f.s, name, nil)
 	}
 	wantFailure(t, login("no-such-provider", "x\n"), 4, "provider/login_failed: unknown provider no-such-provider\n")
-	wantFailure(t, login("opencode-go", "\n"), 4, "provider/login_failed: no OpenCode Go key supplied; saved login unchanged\n")
 	wantFailure(t, login("anthropic", "\n"), 4, "provider/login: no Anthropic key supplied; saved login unchanged\n")
 	wantFailure(t, login("claude-code", "two words\n"), 4,
 		"provider/login_failed: invalid Claude Code token input: the token must be one line of letters, digits, dot, underscore and hyphen only; saved login unchanged\n")
-	if _, err := os.Stat(f.home + "/.kogen/credentials/opencode-go.json"); err == nil {
+	if _, err := os.Stat(f.home + "/.kogen/credentials/anthropic.json"); err == nil {
 		t.Fatalf("a refused login saved a file")
 	}
 }

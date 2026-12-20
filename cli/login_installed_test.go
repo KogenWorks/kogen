@@ -217,7 +217,7 @@ func TestInstalledKeyLoginUnderPipesAndATerminal(t *testing.T) {
 	t.Parallel()
 	bin := sharedCLI(t)
 	ran := map[string]int{}
-	for _, provider := range []string{"opencode-go", "anthropic", "openai-compatible"} {
+	for _, provider := range []string{"anthropic", "openai-compatible"} {
 		url := ""
 		if provider == "openai-compatible" {
 			url = "https://a.example/v1"

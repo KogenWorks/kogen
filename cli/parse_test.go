@@ -65,7 +65,6 @@ Commands:
   login                    On an interactive terminal, ask which account to use and guide the sign-in
   login chatgpt            Sign in with a ChatGPT account
   login supergrok          Sign in with a SuperGrok subscription
-  login opencode-go        Save your OpenCode Go workspace key from stdin
   login anthropic          Save your Anthropic API key privately from stdin
   login claude-code        Sign in with Kogen's Claude Code on an interactive terminal; piped input is token storage only
   login openai-compatible  Save a key for an OpenAI-compatible host: its base URL line, then the key line (stdin or terminal)
@@ -194,7 +193,7 @@ func TestParseGrammarCLI2(t *testing.T) {
 		{name: "test other provider", args: []string{"provider", "test", "chatgpt"}, msg: "kogen provider test: unknown provider 'chatgpt' (only openai-compatible can be tested)", page: "provider"},
 		{name: "update missing provider", args: []string{"provider", "update"}, msg: "kogen provider update: missing <provider>", page: "provider"},
 		{name: "update unknown provider", args: []string{"provider", "update", "chatgpt"}, msg: "kogen provider update: unknown provider 'chatgpt' (only claude-code updates)", page: "provider"},
-		{name: "unknown provider", args: []string{"provider", "login", "grok"}, msg: "kogen provider login: unknown provider 'grok' (supported: chatgpt, supergrok, opencode-go, anthropic, claude-code, openai-compatible)", page: "provider"},
+		{name: "unknown provider", args: []string{"provider", "login", "grok"}, msg: "kogen provider login: unknown provider 'grok' (supported: chatgpt, supergrok, anthropic, claude-code, openai-compatible)", page: "provider"},
 		{name: "revision needs full hash", args: []string{"intent", "shape", "feature", "-", "--revise", "abcdef"}, msg: "kogen intent shape: --revise must be 64 lowercase hex characters", page: "intent"},
 		{name: "revision rejects uppercase hash", args: []string{"intent", "shape", "feature", "-", "--revise", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}, msg: "kogen intent shape: --revise must be 64 lowercase hex characters", page: "intent"},
 		{name: "standalone refine removed", args: []string{"intent", "refine"}, msg: "kogen intent: unknown command 'refine'", page: "intent"},
