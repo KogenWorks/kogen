@@ -32,7 +32,6 @@ func TestProviderWireGoldens(t *testing.T) {
 		{"supergrok", provider.Role{Provider: "supergrok", Model: "grok-4.7", Effort: "low"}},
 		{"anthropic", provider.Role{Provider: "anthropic", Model: "claude-opus-5-5", Effort: "high"}},
 		{"anthropic-profile", provider.Role{Provider: "anthropic", Model: "claude-sonnet-5-5", Effort: "high"}},
-		{"opencode-go", provider.Role{Provider: "opencode-go", Model: "kimi-k3", Effort: "high"}},
 		{"openai-compatible", provider.Role{Provider: "openai-compatible", Model: "m", Effort: "default", BaseURL: "http://127.0.0.1:1/v1"}},
 	}
 	tool := func(name string) any {

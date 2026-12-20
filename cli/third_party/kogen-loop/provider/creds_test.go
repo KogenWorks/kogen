@@ -18,14 +18,14 @@ func TestStatusLines(t *testing.T) {
 			t.Fatalf("Status = %q, want %q", got, want)
 		}
 	}
-	check("chatgpt: not signed in", "supergrok: not signed in", "opencode-go: not signed in", "anthropic: not signed in")
+	check("chatgpt: not signed in", "supergrok: not signed in", "anthropic: not signed in")
 	e.saveCreds("chatgpt", e.chatgptCreds("email", "user@example.com"))
-	check("chatgpt: signed in (user@example.com)", "supergrok: not signed in", "opencode-go: not signed in", "anthropic: not signed in")
+	check("chatgpt: signed in (user@example.com)", "supergrok: not signed in", "anthropic: not signed in")
 	e.saveCreds("chatgpt", e.chatgptCreds())
-	check("chatgpt: signed in", "supergrok: not signed in", "opencode-go: not signed in", "anthropic: not signed in")
+	check("chatgpt: signed in", "supergrok: not signed in", "anthropic: not signed in")
 	// GPT-4: an incomplete saved login is not reported as signed in.
 	e.saveCreds("chatgpt", map[string]any{"client_id": "oaiapp_test", "refresh_token": "refresh-token", "email": "user@example.com"})
-	check("chatgpt: saved login cannot be used; run kogen provider login chatgpt", "supergrok: not signed in", "opencode-go: not signed in", "anthropic: not signed in")
+	check("chatgpt: saved login cannot be used; run kogen provider login chatgpt", "supergrok: not signed in", "anthropic: not signed in")
 	for name, creds := range map[string]map[string]any{
 		"short client id": e.chatgptCreds("client_id", "oaiapp_"),
 		"foreign client":  e.chatgptCreds("client_id", "dynamic_agent_client"),
@@ -38,12 +38,12 @@ func TestStatusLines(t *testing.T) {
 		}
 	}
 	os.WriteFile(e.credPath("chatgpt"), []byte("not json"), 0o600)
-	check("chatgpt: saved login cannot be used; run kogen provider login chatgpt", "supergrok: not signed in", "opencode-go: not signed in", "anthropic: not signed in")
+	check("chatgpt: saved login cannot be used; run kogen provider login chatgpt", "supergrok: not signed in", "anthropic: not signed in")
 	os.Remove(e.credPath("chatgpt"))
 	e.saveCreds("supergrok", e.supergrokCreds("email", "grok@example.com", "expires_at", int64(0)))
-	check("chatgpt: not signed in", "supergrok: signed in (grok@example.com)", "opencode-go: not signed in", "anthropic: not signed in")
+	check("chatgpt: not signed in", "supergrok: signed in (grok@example.com)", "anthropic: not signed in")
 	e.saveCreds("supergrok", e.supergrokCreds("referrer", "another-harness"))
-	check("chatgpt: not signed in", "supergrok: saved login cannot be used; run kogen provider login supergrok", "opencode-go: not signed in", "anthropic: not signed in")
+	check("chatgpt: not signed in", "supergrok: saved login cannot be used; run kogen provider login supergrok", "anthropic: not signed in")
 }
 
 // supergrok_test: selected roles check only their own providers; a saved borrowed login is

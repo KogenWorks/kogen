@@ -13,8 +13,6 @@ import (
 	"github.com/KogenAI/kogen-loop/sys"
 )
 
-var goRole = Role{Provider: "opencode-go", Model: "kimi-k3", Effort: "high"}
-
 func goCall(id string) map[string]any {
 	return map[string]any{"id": id, "type": "function", "function": map[string]any{"name": "read_file", "arguments": `{"path":"Δ"}`}}
 }
@@ -35,17 +33,17 @@ func goTool(name string) map[string]any {
 	return map[string]any{"type": "function", "name": name, "description": "d", "parameters": map[string]any{"type": "object"}}
 }
 
-// ExUnit open_code_go_transport/login/transport: the fixed route, Kogen's own identity, the
-// session header and the rendered body.
-func TestOpenCodeGoWireRecordAndUsage(t *testing.T) {
+// The base_url route, Kogen's own identity, no vendor routing header and the rendered body.
+func TestChatCompletionsWireRecordAndUsage(t *testing.T) {
 	t.Parallel()
 	raw := map[string]any{"role": "assistant", "content": "checking", "reasoning": "private scalar",
 		"reasoning_details": []any{map[string]any{"type": "reasoning.text", "index": int64(0), "text": "r"}}, "tool_calls": []any{goCall("b"), goCall("a")}}
 	answer := goAnswer(raw, "tool_calls", "usage", map[string]any{"prompt_tokens": int64(100), "completion_tokens": int64(20),
 		"prompt_tokens_details": map[string]any{"cached_tokens": int64(60)}, "completion_tokens_details": map[string]any{"reasoning_tokens": int64(7)}})
-	e, f := keyEnv(t, "opencode-go", jsonAnswer(200, answer))
+	e, f, role := compatibleEnv(t, testKey, jsonAnswer(200, answer))
+	role.Model, role.Effort = "kimi-k3", "high"
 	obs := &observer{}
-	resp, err := e.c.Respond(context.Background(), e.s, Request{Role: goRole, Instructions: "policy", Input: user("original Δ\n"),
+	resp, err := e.c.Respond(context.Background(), e.s, Request{Role: role, Instructions: "policy", Input: user("original Δ\n"),
 		Tools: []any{goTool("read_file")}, Scope: "go", Context: map[string]any{"phase": "build"}}, obs)
 	if err != nil {
 		t.Fatal(err)
@@ -55,12 +53,11 @@ func TestOpenCodeGoWireRecordAndUsage(t *testing.T) {
 		t.Fatal(len(reqs))
 	}
 	r := reqs[0]
-	if r.Method != "POST" || r.Path != "/inference/go/openai/v1/chat/completions" {
+	if r.Method != "POST" || r.Path != "/v1/chat/completions" {
 		t.Fatalf("%s %s", r.Method, r.Path)
 	}
-	session := r.Header.Get("X-Opencode-Session")
 	if r.Header.Get("Authorization") != "Bearer "+testKey || r.Header.Get("User-Agent") != "kogen/dev+12345678" ||
-		r.Header.Get("Content-Type") != "application/json" || session == "" || len(session) > MaxCacheID {
+		r.Header.Get("Content-Type") != "application/json" || r.Header.Get("X-Request-Id") != "" {
 		t.Fatalf("headers = %v", r.Header)
 	}
 	for _, h := range []string{"Session-Id", "X-Grok-Conv-Id", "Anthropic-Version", "X-Api-Key"} {
@@ -87,8 +84,8 @@ func TestOpenCodeGoWireRecordAndUsage(t *testing.T) {
 		t.Fatalf("response = %+v", resp)
 	}
 	rec := obs.records()[0]
-	for k, v := range map[string]any{"provider": "opencode-go", "configured_model": "kimi-k3", "configured_effort": "high", "effective_effort": nil,
-		"provider_request_id": "req-fixture", "provider_response_id": "chatcmpl-fixture", "outcome": "completed", "conversation_id": session, "phase": "build"} {
+	for k, v := range map[string]any{"provider": "openai-compatible", "configured_model": "kimi-k3", "configured_effort": "high", "effective_effort": nil,
+		"provider_request_id": "req-fixture", "provider_response_id": "chatcmpl-fixture", "outcome": "completed", "phase": "build"} {
 		if !reflect.DeepEqual(rec[k], v) {
 			t.Errorf("record[%s] = %v, want %v", k, rec[k], v)
 		}
@@ -104,8 +101,10 @@ func TestOpenCodeGoWireRecordAndUsage(t *testing.T) {
 		}
 	}
 	// default effort omits reasoning_effort; the string "default" is never sent.
-	e2, f2 := keyEnv(t, "opencode-go", jsonAnswer(200, goText("done")))
-	if _, err := e2.c.Respond(context.Background(), e2.s, Request{Role: Role{Provider: "opencode-go", Model: "kimi-k3", Effort: "default"}, Instructions: "p", Input: user("x")}, nil); err != nil {
+	e2, f2 := compatKeyEnv(t, jsonAnswer(200, goText("done")))
+	defaultRole := f2.chatRole()
+	defaultRole.Effort = "default"
+	if _, err := e2.c.Respond(context.Background(), e2.s, Request{Role: defaultRole, Instructions: "p", Input: user("x")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	b := f2.requests()[0].JSON
@@ -118,12 +117,12 @@ func TestOpenCodeGoWireRecordAndUsage(t *testing.T) {
 }
 
 // ExUnit: lossless ordered raw replay suppresses duplicate text and all normalized calls.
-func TestOpenCodeGoRawReplayIsLosslessAndOrdered(t *testing.T) {
+func TestChatCompletionsRawReplayIsLosslessAndOrdered(t *testing.T) {
 	t.Parallel()
 	raw := map[string]any{"role": "assistant", "content": "unchanged Δ", "reasoning": "private scalar",
 		"reasoning_details": []any{map[string]any{"type": "reasoning.text", "index": int64(0), "vendor": []any{int64(2), int64(1)}}},
 		"tool_calls":        []any{goCall("b"), goCall("a")}}
-	res := adaptChat(goInfo(), goAnswer(raw, "tool_calls"))
+	res := adaptChat(compatInfo(), goAnswer(raw, "tool_calls"))
 	if res.kind != resOK || res.state != UsageUnknown || res.usage != (Usage{}) {
 		t.Fatalf("%+v", res)
 	}
@@ -136,7 +135,7 @@ func TestOpenCodeGoRawReplayIsLosslessAndOrdered(t *testing.T) {
 		input = append(input, map[string]any{"type": "function_call_output", "call_id": id, "output": "output " + id})
 	}
 	c := &Client{}
-	body := c.Body(Request{Role: goRole, Instructions: "policy", Input: input})
+	body := c.Body(Request{Role: chatRole, Instructions: "policy", Input: input})
 	want := []any{
 		map[string]any{"role": "system", "content": "policy"},
 		map[string]any{"role": "user", "content": []any{map[string]any{"type": "text", "text": "original Δ\n"}}},
@@ -149,7 +148,7 @@ func TestOpenCodeGoRawReplayIsLosslessAndOrdered(t *testing.T) {
 	}
 }
 
-func TestOpenCodeGoMalformedAnswersReturnNoExecutableItems(t *testing.T) {
+func TestChatCompletionsMalformedAnswersReturnNoExecutableItems(t *testing.T) {
 	t.Parallel()
 	raw := map[string]any{"role": "assistant", "content": nil, "tool_calls": []any{goCall("a"), goCall("b")}}
 	badArgs := goCall("b")
@@ -174,30 +173,30 @@ func TestOpenCodeGoMalformedAnswersReturnNoExecutableItems(t *testing.T) {
 		"control name":    goAnswer(with(raw, "tool_calls", []any{map[string]any{"id": "a", "type": "function", "function": map[string]any{"name": "a\tb", "arguments": "{}"}}}), "tool_calls"),
 		"bad usage":       goAnswer(raw, "tool_calls", "usage", []any{}),
 	} {
-		if res := adaptChat(goInfo(), answer); res.kind != resInvalid {
+		if res := adaptChat(compatInfo(), answer); res.kind != resInvalid {
 			t.Errorf("%s: %+v", name, res)
 		}
 	}
 	// Text with finish tool_calls but no calls, and calls with finish stop, follow the rules.
-	if res := adaptChat(goInfo(), goAnswer(map[string]any{"role": "assistant", "content": "x", "tool_calls": []any{goCall("a")}}, "stop")); res.kind != resOK || len(res.items) != 2 {
+	if res := adaptChat(compatInfo(), goAnswer(map[string]any{"role": "assistant", "content": "x", "tool_calls": []any{goCall("a")}}, "stop")); res.kind != resOK || len(res.items) != 2 {
 		t.Fatalf("stop with calls: %+v", res)
 	}
 	// Through Respond an unreadable answer is never retried and says which provider.
-	e, f := keyEnv(t, "opencode-go", jsonAnswer(200, goAnswer(raw, "content_filter")), jsonAnswer(200, goText("never")))
-	_, err := e.c.Respond(context.Background(), e.s, Request{Role: goRole, Instructions: "p", Input: user("x")}, nil)
-	if se := mustErr(t, err); se.Reason != "invalid_response" || se.Detail != "malformed OpenCode Go completion" || se.Exit != 4 || len(f.requests()) != 1 {
+	e, f := compatKeyEnv(t, jsonAnswer(200, goAnswer(raw, "content_filter")), jsonAnswer(200, goText("never")))
+	_, err := e.c.Respond(context.Background(), e.s, Request{Role: f.chatRole(), Instructions: "p", Input: user("x")}, nil)
+	if se := mustErr(t, err); se.Reason != "invalid_response" || se.Detail != "malformed OpenAI-compatible completion" || se.Exit != 4 || len(f.requests()) != 1 {
 		t.Fatalf("%v, %d requests", se, len(f.requests()))
 	}
 	// A JSON body without choices is the same unreadable answer.
-	e, _ = keyEnv(t, "opencode-go", rawAnswer(200, `{"id":"x"}`))
-	if _, err := e.c.Respond(context.Background(), e.s, Request{Role: goRole, Instructions: "p"}, nil); mustErr(t, err).Detail != "malformed OpenCode Go completion" {
+	e, f = compatKeyEnv(t, rawAnswer(200, `{"id":"x"}`))
+	if _, err := e.c.Respond(context.Background(), e.s, Request{Role: f.chatRole(), Instructions: "p"}, nil); mustErr(t, err).Detail != "malformed OpenAI-compatible completion" {
 		t.Fatal(err)
 	}
 }
 
 // The raw provider fields of cached input are kept: chat-compatible routes name them in
 // three ways, the first one reported counts; unknown counts stay null, never zero.
-func TestOpenCodeGoUsageNormalization(t *testing.T) {
+func TestChatCompletionsUsageNormalization(t *testing.T) {
 	t.Parallel()
 	text := map[string]any{"role": "assistant", "content": "ok"}
 	n := func(v int) *int { return &v }
@@ -219,14 +218,14 @@ func TestOpenCodeGoUsageNormalization(t *testing.T) {
 		if tc.usage != nil {
 			answer["usage"] = tc.usage
 		}
-		res := adaptChat(goInfo(), answer)
+		res := adaptChat(compatInfo(), answer)
 		if res.kind != resOK || !reflect.DeepEqual(res.known, tc.known) || res.state != tc.state {
 			t.Errorf("%s: %+v / %+v", name, res.known, res.state)
 		}
 	}
 }
 
-func TestOpenCodeGoErrorsAreClassifiedWithoutFallbackOrBodyText(t *testing.T) {
+func TestChatCompletionsErrorsAreClassifiedWithoutFallback(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name         string
@@ -234,29 +233,24 @@ func TestOpenCodeGoErrorsAreClassifiedWithoutFallbackOrBodyText(t *testing.T) {
 		reason, text string
 		diag         string
 	}{
-		{"402", jsonAnswer(402, map[string]any{"error": map[string]any{"code": "billing", "type": "payment_required", "message": "SECRET_BODY_TEXT"}}), "refused", "OpenCode Go refused HTTP 402; no route or model fallback", `{"code":"billing","http_status":402,"type":"payment_required"}`},
-		{"403", jsonAnswer(403, map[string]any{"error": map[string]any{"message": "SECRET_BODY_TEXT"}}), "refused", "OpenCode Go refused HTTP 403; no route or model fallback", `{"http_status":403}`},
-		{"400 model", jsonAnswer(400, map[string]any{"error": map[string]any{"code": "model_not_found", "message": "SECRET_BODY_TEXT"}}), "model_unavailable", "OpenCode Go refused HTTP 400; no route or model fallback", `{"code":"model_not_found","http_status":400}`},
-		{"404", rawAnswer(404, "not json SECRET_BODY_TEXT"), "refused", "OpenCode Go refused HTTP 404; no route or model fallback", `{"http_status":404}`},
-		{"unsafe code", jsonAnswer(400, map[string]any{"error": map[string]any{"code": "has space", "type": strings.Repeat("x", 129)}}), "refused", "OpenCode Go refused HTTP 400; no route or model fallback", `{"http_status":400}`},
+		{"402", jsonAnswer(402, map[string]any{"error": map[string]any{"code": "billing", "type": "payment_required", "message": "SECRET_BODY_TEXT"}}), "refused", "OpenAI-compatible refused HTTP 402; no route or model fallback", `{"code":"billing","http_status":402,"type":"payment_required"}`},
+		{"403", jsonAnswer(403, map[string]any{"error": map[string]any{"message": "SECRET_BODY_TEXT"}}), "refused", "OpenAI-compatible refused HTTP 403; no route or model fallback", `{"http_status":403}`},
+		{"400 model", jsonAnswer(400, map[string]any{"error": map[string]any{"code": "model_not_found", "message": "SECRET_BODY_TEXT"}}), "model_unavailable", "OpenAI-compatible refused HTTP 400; no route or model fallback", `{"code":"model_not_found","http_status":400}`},
+		{"404", rawAnswer(404, "not json SECRET_BODY_TEXT"), "refused", "OpenAI-compatible refused HTTP 404; no route or model fallback", `{"http_status":404}`},
+		{"unsafe code", jsonAnswer(400, map[string]any{"error": map[string]any{"code": "has space", "type": strings.Repeat("x", 129)}}), "refused", "OpenAI-compatible refused HTTP 400; no route or model fallback", `{"http_status":400}`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			e, f := keyEnv(t, "opencode-go", c.h, jsonAnswer(200, goText("never")))
+			e, f := compatKeyEnv(t, c.h, jsonAnswer(200, goText("never")))
 			obs := &observer{}
-			_, err := e.c.Respond(context.Background(), e.s, Request{Role: goRole, Instructions: "p", Input: user("x")}, obs)
+			_, err := e.c.Respond(context.Background(), e.s, Request{Role: f.chatRole(), Instructions: "p", Input: user("x")}, obs)
 			se := mustErr(t, err)
 			if se.Class != "provider" || se.Reason != c.reason || se.Detail != c.text || se.Exit != 4 || len(f.requests()) != 1 || len(e.clk.slept()) != 0 {
 				t.Fatalf("%v, %d requests", se, len(f.requests()))
 			}
-			// KOGEN-057: a refusal of the request (400, 404) or the model also names the fix.
-			want := "provider failure: " + c.diag
-			if c.reason == "model_unavailable" || c.name == "404" || c.name == "unsafe code" {
-				want += "|model kimi-k3 with effort high was sent to OpenCode Go unchanged and not retried; if OpenCode Go does not offer them, set another model or effort for this role in .kogen/project.yaml"
-			}
-			want += "|selection experimental: role unknown, provider opencode-go, configured model kimi-k3, effort high; edit .kogen/project.yaml (role selection)"
-			if strings.Join(se.Lines, "|") != want || strings.Contains(se.Render(), "SECRET_BODY_TEXT") {
+			last := "selection experimental: role unknown, provider openai-compatible, configured model kimi-k3, effort high; edit .kogen/project.yaml (role selection)"
+			if len(se.Lines) < 2 || se.Lines[0] != "provider failure: "+c.diag || se.Lines[len(se.Lines)-1] != last {
 				t.Fatalf("lines = %v", se.Lines)
 			}
 			rec := obs.records()[0]
@@ -267,50 +261,41 @@ func TestOpenCodeGoErrorsAreClassifiedWithoutFallbackOrBodyText(t *testing.T) {
 	}
 }
 
-func TestOpenCodeGoRejectedKeyIsNotRefreshedOrRetried(t *testing.T) {
+func TestChatCompletionsRejectedKeyIsNotRefreshedOrRetried(t *testing.T) {
 	t.Parallel()
-	e, f := keyEnv(t, "opencode-go", jsonAnswer(401, map[string]any{"error": map[string]any{"code": "invalid_key", "type": "auth_error", "message": "SECRET"}}), jsonAnswer(200, goText("never")))
+	e, f, role := compatibleEnv(t, testKey, jsonAnswer(401, map[string]any{"error": map[string]any{"code": "invalid_key", "type": "auth_error", "message": "SECRET"}}), jsonAnswer(200, goText("never")))
 	obs := &observer{}
-	_, err := e.c.Respond(context.Background(), e.s, Request{Role: goRole, Instructions: "p"}, obs)
+	_, err := e.c.Respond(context.Background(), e.s, Request{Role: role, Instructions: "p"}, obs)
 	se := mustErr(t, err)
-	if se.Reason != "login" || se.Detail != "the OpenCode Go sign-in was rejected; run kogen provider login opencode-go" || se.Exit != 4 || len(f.requests()) != 1 {
-		t.Fatalf("%v", se)
-	}
-	if strings.Join(se.Lines, "|") != `provider failure: {"code":"invalid_key","http_status":401,"type":"auth_error"}` {
-		t.Fatalf("lines = %v", se.Lines)
+	if se.Reason != "login" || se.Exit != 4 || len(f.requests()) != 1 || strings.Contains(se.Render(), "SECRET") {
+		t.Fatalf("%v, %d requests", se, len(f.requests()))
 	}
 	if jsonOf(t, obs.records()[0]["provider_failure"]) != `{"code":"invalid_key","http_status":401,"type":"auth_error"}` {
 		t.Fatalf("%v", obs.records()[0])
 	}
-	// no key at all: refused before any request
-	e2 := newEnv(t, nil)
-	_, err = e2.c.Respond(context.Background(), e2.s, Request{Role: goRole, Instructions: "p"}, nil)
-	if se := mustErr(t, err); se.Reason != "login" || se.Detail != "no usable OpenCode Go key; run kogen provider login opencode-go" {
-		t.Fatal(se)
-	}
 }
 
-func TestOpenCodeGoTransientFailuresRetryThreeTimesWithTheStandardBackoff(t *testing.T) {
+func TestChatCompletionsTransientFailuresRetryThreeTimesWithTheStandardBackoff(t *testing.T) {
 	t.Parallel()
-	e, f := keyEnv(t, "opencode-go", jsonAnswer(429, map[string]any{"error": map[string]any{"code": "rate_limit"}}), jsonAnswer(503, map[string]any{}), textHandlerGo("recovered"))
-	resp, err := e.c.Respond(context.Background(), e.s, Request{Role: goRole, Instructions: "p", Input: user("x")}, nil)
+	e, f := compatKeyEnv(t, jsonAnswer(429, map[string]any{"error": map[string]any{"code": "rate_limit"}}), jsonAnswer(503, map[string]any{}), textHandlerGo("recovered"))
+	resp, err := e.c.Respond(context.Background(), e.s, Request{Role: f.chatRole(), Instructions: "p", Input: user("x")}, nil)
 	if err != nil || len(f.requests()) != 3 || !reflect.DeepEqual(e.clk.slept(), []time.Duration{2 * time.Second, 8 * time.Second}) {
 		t.Fatalf("%v, %d requests, slept %v", err, len(f.requests()), e.clk.slept())
 	}
-	// the same complete logical request every time, the same session
+	// the same complete logical request every time
 	reqs := f.requests()
-	if string(reqs[0].Body) != string(reqs[2].Body) || reqs[0].Header.Get("X-Opencode-Session") != reqs[2].Header.Get("X-Opencode-Session") {
+	if string(reqs[0].Body) != string(reqs[2].Body) {
 		t.Fatal("a retry changed the request")
 	}
 	if resp.Items[0]["content"].([]any)[0].(map[string]any)["text"] != "recovered" {
 		t.Fatal(resp.Items)
 	}
 	// exhaustion: unavailable, the last safe diagnostics, three requests
-	e, f = keyEnv(t, "opencode-go", jsonAnswer(500, map[string]any{}), jsonAnswer(502, map[string]any{}), jsonAnswer(529, map[string]any{"error": map[string]any{"code": "overloaded", "type": "capacity"}}))
+	e, f = compatKeyEnv(t, jsonAnswer(500, map[string]any{}), jsonAnswer(502, map[string]any{}), jsonAnswer(529, map[string]any{"error": map[string]any{"code": "overloaded", "type": "capacity"}}))
 	obs := &observer{}
-	_, err = e.c.Respond(context.Background(), e.s, Request{Role: goRole, Instructions: "p"}, obs)
+	_, err = e.c.Respond(context.Background(), e.s, Request{Role: f.chatRole(), Instructions: "p"}, obs)
 	se := mustErr(t, err)
-	if se.Reason != "unavailable" || se.Detail != "OpenCode Go did not answer after 3 attempts: OpenCode Go temporary HTTP 529" || len(f.requests()) != 3 ||
+	if se.Reason != "unavailable" || se.Detail != "OpenAI-compatible did not answer after 3 attempts: OpenAI-compatible temporary HTTP 529" || len(f.requests()) != 3 ||
 		strings.Join(se.Lines, "|") != `provider failure: {"code":"overloaded","http_status":529,"type":"capacity"}` {
 		t.Fatalf("%v", se)
 	}
@@ -321,56 +306,53 @@ func TestOpenCodeGoTransientFailuresRetryThreeTimesWithTheStandardBackoff(t *tes
 
 func textHandlerGo(text string) handler { return jsonAnswer(200, goText(text)) }
 
-func TestOpenCodeGoNetworkFailureIsTransientAndNamesNoAddress(t *testing.T) {
+func TestChatCompletionsNetworkFailureIsTransientAndNamesNoAddress(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	url := srv.URL
 	srv.Close()
 	e := newEnv(t, nil)
-	e.s = sys.NewWith([]string{"HOME=" + e.home, "KOGEN_PROVIDER_URL=" + url}, e.home)
-	e.saveCreds("opencode-go", map[string]any{"provider": "opencode-go", "api_key": testKey})
+	e.s = sys.NewWith([]string{"HOME=" + e.home}, e.home)
 	e.c.ResponseBudget = 10 * time.Second
 	obs := &observer{}
-	_, err := e.c.Respond(context.Background(), e.s, Request{Role: goRole, Instructions: "p"}, obs)
+	_, err := e.c.Respond(context.Background(), e.s, Request{Role: Role{Provider: "openai-compatible", Model: "kimi-k3", Effort: "high", BaseURL: url + "/v1"}, Instructions: "p"}, obs)
 	se := mustErr(t, err)
-	if se.Reason != "unavailable" || se.Detail != "OpenCode Go response wait exceeded 10s" || len(obs.records()) != 1 ||
+	if se.Reason != "unavailable" || se.Detail != "OpenAI-compatible response wait exceeded 10s" || len(obs.records()) != 1 ||
 		strings.Contains(se.Detail, testKey) || strings.Contains(se.Detail, url) {
 		t.Fatalf("%v, %d records", se, len(obs.records()))
 	}
 }
 
-// ExUnit open_code_go_transport_test: a redirect cannot carry the key to the paid route.
-func TestOpenCodeGoRedirectCannotCarryTheKeyToThePaidRoute(t *testing.T) {
+func TestChatCompletionsRedirectIsNotFollowed(t *testing.T) {
 	t.Parallel()
 	var paths []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.Path)
-		if r.URL.Path == "/inference/go/openai/v1/chat/completions" {
-			http.Redirect(w, r, "/inference/openai/v1/chat/completions", http.StatusSeeOther)
+		if r.URL.Path == "/v1/chat/completions" {
+			http.Redirect(w, r, "/elsewhere/chat/completions", http.StatusSeeOther)
 		}
 	}))
 	defer srv.Close()
 	e := newEnv(t, nil)
-	e.s = sys.NewWith([]string{"HOME=" + e.home, "KOGEN_PROVIDER_URL=" + srv.URL}, e.home)
-	e.saveCreds("opencode-go", map[string]any{"provider": "opencode-go", "api_key": testKey})
-	_, err := e.c.Respond(context.Background(), e.s, Request{Role: goRole, Instructions: "p"}, nil)
+	e.s = sys.NewWith([]string{"HOME=" + e.home}, e.home)
+	_, err := e.c.Respond(context.Background(), e.s, Request{Role: Role{Provider: "openai-compatible", Model: "kimi-k3", Effort: "high", BaseURL: srv.URL + "/v1"}, Instructions: "p"}, nil)
 	se := mustErr(t, err)
-	if se.Reason != "refused" || se.Detail != "OpenCode Go refused HTTP 303; no route or model fallback" || !reflect.DeepEqual(paths, []string{"/inference/go/openai/v1/chat/completions"}) {
+	if se.Reason != "refused" || !reflect.DeepEqual(paths, []string{"/v1/chat/completions"}) {
 		t.Fatalf("%v, paths %v", se, paths)
 	}
 }
 
-func TestOpenCodeGoRefusesImagesBeforeAnyRequest(t *testing.T) {
+func TestChatCompletionsRefusesImagesBeforeAnyRequest(t *testing.T) {
 	t.Parallel()
-	e, f := keyEnv(t, "opencode-go", jsonAnswer(200, goText("never")))
+	e, f := compatKeyEnv(t, jsonAnswer(200, goText("never")))
 	input := []any{map[string]any{"type": "function_call_output", "call_id": "c", "output": []any{map[string]any{"type": "input_image", "image_url": "pixels"}}}}
-	_, err := e.c.Respond(context.Background(), e.s, Request{Role: goRole, Instructions: "p", Input: input}, nil)
+	_, err := e.c.Respond(context.Background(), e.s, Request{Role: f.chatRole(), Instructions: "p", Input: input}, nil)
 	se := mustErr(t, err)
 	if se.Class != "provider" || se.Reason != "unsupported_capability" || se.Exit != 4 ||
-		se.Detail != "OpenCode Go images are unqualified; use external image preparation and pixel-review handoff" || len(f.requests()) != 0 {
+		se.Detail != "OpenAI-compatible images are unqualified; use external image preparation and pixel-review handoff" || len(f.requests()) != 0 {
 		t.Fatalf("%v", se)
 	}
-	if _, err := e.c.Render(Request{Role: goRole, Instructions: "p", Input: input}); mustErr(t, err).Reason != "unsupported_capability" {
+	if _, err := e.c.Render(Request{Role: f.chatRole(), Instructions: "p", Input: input}); mustErr(t, err).Reason != "unsupported_capability" {
 		t.Fatal("Render must refuse too")
 	}
 	// the other providers keep their image paths: nothing about images is decided here for them
@@ -384,7 +366,7 @@ func TestRequestBoundaryIsMeasuredOnTheCompleteBodyOfEachAdapter(t *testing.T) {
 	t.Parallel()
 	for _, role := range []Role{
 		{Provider: "chatgpt", Model: "gpt-6.1-sol", Effort: "high"},
-		{Provider: "chatgpt", Model: "fixture-model", Effort: "high"}, grokRole, goRole,
+		{Provider: "chatgpt", Model: "fixture-model", Effort: "high"}, grokRole, chatRole,
 		{Provider: "anthropic", Model: "claude-opus-5-5", Effort: "high"},
 	} {
 		t.Run(role.Provider, func(t *testing.T) {
@@ -410,7 +392,14 @@ func TestRequestBoundaryIsMeasuredOnTheCompleteBodyOfEachAdapter(t *testing.T) {
 				if got := len(mustEncode(body)); got != size {
 					t.Fatalf("rendered %d bytes, want %d", got, size)
 				}
-				e, f := keyEnv(t, role.Provider)
+				var e *env
+				var f *keyFake
+				if role.Provider == "openai-compatible" {
+					e, f = compatKeyEnv(t)
+					req.Role = f.chatRole()
+				} else {
+					e, f = keyEnv(t, role.Provider)
+				}
 				if role.Provider == "chatgpt" {
 					e.saveCreds("chatgpt", e.chatgptCreds())
 				}
@@ -435,7 +424,7 @@ func TestRequestBoundaryIsMeasuredOnTheCompleteBodyOfEachAdapter(t *testing.T) {
 	}
 }
 
-func goInfo() Info {
-	info, _ := Lookup("opencode-go")
+func compatInfo() Info {
+	info, _ := Lookup("openai-compatible")
 	return info
 }

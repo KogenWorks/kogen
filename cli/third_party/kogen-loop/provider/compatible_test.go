@@ -50,7 +50,7 @@ func TestOpenAICompatibleSendsTheRoleToItsBaseURLWithoutAKey(t *testing.T) {
 	if r.Header.Get("Authorization") != "" {
 		t.Fatalf("no key must send no Authorization, got %q", r.Header.Get("Authorization"))
 	}
-	for _, h := range []string{"X-Opencode-Session", "Session-Id", "session_id", "conversation_id", "X-Grok-Conv-Id"} {
+	for _, h := range []string{"Session-Id", "session_id", "conversation_id", "X-Grok-Conv-Id"} {
 		if r.Header.Get(h) != "" {
 			t.Errorf("vendor routing header %s sent to a generic host", h)
 		}
@@ -89,7 +89,7 @@ func TestOpenAICompatibleNeedsNoLoginButShowsItsKeyState(t *testing.T) {
 	if err := RequireLogin(home, []Role{role}); err != nil {
 		t.Fatalf("a keyless local host needs no login: %v", err)
 	}
-	if got := Status(home); len(got) != 4 {
+	if got := Status(home); len(got) != 3 {
 		t.Fatalf("a keyless openai-compatible host is not listed: %q", got)
 	}
 	e := newEnv(t, nil)
@@ -98,7 +98,7 @@ func TestOpenAICompatibleNeedsNoLoginButShowsItsKeyState(t *testing.T) {
 		t.Fatalf("status %q", Status(e.home))
 	}
 	// The other providers keep their exact lines.
-	if got := Status(home); !slices.Equal(got[:4], []string{"chatgpt: not signed in", "supergrok: not signed in", "opencode-go: not signed in", "anthropic: not signed in"}) {
+	if got := Status(home); !slices.Equal(got[:3], []string{"chatgpt: not signed in", "supergrok: not signed in", "anthropic: not signed in"}) {
 		t.Fatalf("%q", got)
 	}
 }
@@ -123,10 +123,11 @@ func TestOpenAICompatibleKeyLoginSavesPrivately(t *testing.T) {
 func TestAnyModelAndEffortAreSentUnchanged(t *testing.T) {
 	t.Parallel()
 	model, effort := "model-nobody-listed-1", "effort-nobody-listed"
-	t.Run("opencode-go", func(t *testing.T) {
+	t.Run("openai-compatible", func(t *testing.T) {
 		t.Parallel()
-		e, f := keyEnv(t, "opencode-go", jsonAnswer(200, goText("ok")))
-		if _, err := e.c.Respond(context.Background(), e.s, Request{Role: Role{Provider: "opencode-go", Model: model, Effort: effort}, Instructions: "p", Input: user("x"), Scope: "s"}, nil); err != nil {
+		e, f, role := compatibleEnv(t, "", jsonAnswer(200, goText("ok")))
+		role.Model, role.Effort = model, effort
+		if _, err := e.c.Respond(context.Background(), e.s, Request{Role: role, Instructions: "p", Input: user("x"), Scope: "s"}, nil); err != nil {
 			t.Fatal(err)
 		}
 		if r := f.requests()[0].JSON; r["model"] != model || r["reasoning_effort"] != effort {
@@ -166,26 +167,14 @@ func TestAModelRefusalIsClearAndNotRetried(t *testing.T) {
 		provider  string
 		withRetry bool
 	}{
-		{"opencode-go model_not_found", jsonAnswer(404, map[string]any{"error": map[string]any{"code": "model_not_found", "message": "no such model"}}),
-			"provider/model_unavailable: OpenCode Go refused HTTP 404; no route or model fallback", "model_unavailable", "opencode-go", false},
-		{"opencode-go invalid effort 400", jsonAnswer(400, map[string]any{"error": map[string]any{"code": "invalid_request_error", "message": "bad reasoning_effort"}}),
-			"provider/refused: OpenCode Go refused HTTP 400; no route or model fallback", "refused", "opencode-go", false},
 		{"openai-compatible unknown model 404", jsonAnswer(404, map[string]any{"error": map[string]any{"message": "model 'kimi-k9' not found"}}),
 			"provider/refused: OpenAI-compatible refused HTTP 404; no route or model fallback", "refused", "openai-compatible", false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			var e *env
-			var f *keyFake
-			role := Role{Provider: c.provider, Model: "kimi-k9", Effort: "high"}
-			if c.provider == "openai-compatible" {
-				var r Role
-				e, f, r = compatibleEnv(t, "", c.h, jsonAnswer(200, goText("must not be reached")))
-				role.BaseURL = r.BaseURL
-			} else {
-				e, f = keyEnv(t, c.provider, c.h, jsonAnswer(200, goText("must not be reached")))
-			}
+			e, f, role := compatibleEnv(t, "", c.h, jsonAnswer(200, goText("must not be reached")))
+			role.Model, role.Effort = "kimi-k9", "high"
 			_, err := e.c.Respond(context.Background(), e.s, Request{Role: role, Instructions: "p", Input: user("x"), Scope: "s"}, nil)
 			se := mustErr(t, err)
 			if se.Reason != c.reason || se.Exit != 4 || !strings.HasPrefix(se.Render(), c.first+"\n") {
@@ -207,8 +196,8 @@ func TestAModelRefusalIsClearAndNotRetried(t *testing.T) {
 // Other provider failures get no model hint.
 func TestNoModelHintOnOtherFailures(t *testing.T) {
 	t.Parallel()
-	e, _ := keyEnv(t, "opencode-go", jsonAnswer(401, map[string]any{}))
-	_, err := e.c.Respond(context.Background(), e.s, Request{Role: goRole, Instructions: "p", Input: user("x"), Scope: "s"}, nil)
+	e, _, role := compatibleEnv(t, testKey, jsonAnswer(401, map[string]any{}))
+	_, err := e.c.Respond(context.Background(), e.s, Request{Role: role, Instructions: "p", Input: user("x"), Scope: "s"}, nil)
 	for _, l := range mustErr(t, err).Lines {
 		if strings.Contains(l, "project.yaml") {
 			t.Fatalf("unexpected hint %q", l)
@@ -217,7 +206,7 @@ func TestNoModelHintOnOtherFailures(t *testing.T) {
 }
 
 // An OpenAI-compatible host's own refusal text is shown, made safe: one line, the key redacted,
-// at most 300 bytes. OpenCode Go's body text stays hidden (TestOpenCodeGoErrorsAreClassifiedWithoutFallbackOrBodyText).
+// at most 300 bytes.
 func TestOpenAICompatibleShowsTheHostsOwnRefusalSafely(t *testing.T) {
 	t.Parallel()
 	e, _, role := compatibleEnv(t, testKey, jsonAnswer(404, map[string]any{"error": "model 'kimi-k9' not found, try pulling it first\n\x1b[31m " + testKey}))

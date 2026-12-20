@@ -14,7 +14,7 @@ import (
 
 const testKey = "SYNTHETIC_API_KEY_0001"
 
-// keyFake serves a scripted OpenCode Go or Anthropic route at any path. Past the end of
+// keyFake serves a scripted Anthropic or OpenAI-compatible route at any path. Past the end of
 // the script it answers 400.
 type keyFake struct {
 	t    *testing.T

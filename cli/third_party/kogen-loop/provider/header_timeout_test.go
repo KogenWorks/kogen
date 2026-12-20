@@ -107,6 +107,7 @@ func (s *hdtServer) serve(w http.ResponseWriter, r *http.Request) {
 type hdtCall struct {
 	t        *testing.T
 	e        *env
+	role     Role
 	reads    chan readSignal
 	guard    <-chan time.Time
 	finished chan struct{}
@@ -119,12 +120,14 @@ func hdtStart(t *testing.T, srv *hdtServer, mod func(*Request)) *hdtCall {
 	old := idlePoll
 	idlePoll = 5 * time.Millisecond
 	t.Cleanup(func() { idlePoll = old })
-	e, _, req := obsEnv(t, "opencode-go")
+	e := newEnv(t, nil)
+	role := Role{Provider: "openai-compatible", Model: "kimi-k3", Effort: "high", BaseURL: srv.srv.URL + "/v1"}
+	req := Request{Role: role, Instructions: "p", Input: user("x"), CacheID: "streamobs-cache"}
 	st := &signalTransport{rt: &http.Transport{}, reads: make(chan readSignal, 1024)}
 	t.Cleanup(func() { st.rt.(*http.Transport).CloseIdleConnections() })
 	e.c.HTTP = &http.Client{Transport: st}
-	e.s = sys.NewWith([]string{"HOME=" + e.home, "PATH=" + os.Getenv("PATH"), "KOGEN_PROVIDER_URL=" + srv.srv.URL}, e.home)
-	c := &hdtCall{t: t, e: e, reads: st.reads, guard: time.After(hdtGuard)}
+	e.s = sys.NewWith([]string{"HOME=" + e.home, "PATH=" + os.Getenv("PATH")}, e.home)
+	c := &hdtCall{t: t, e: e, role: role, reads: st.reads, guard: time.After(hdtGuard)}
 	if mod != nil {
 		mod(&req)
 	}
@@ -340,7 +343,7 @@ func TestStreamToolCallRoundTrip(t *testing.T) {
 		input = append(input, it)
 	}
 	input = append(input, map[string]any{"type": "function_call_output", "call_id": "call_rt", "output": "hi from the tool"})
-	c.run(Request{Role: goRole, Instructions: "p", Input: input, CacheID: "streamobs-cache", Tools: []any{goTool("read_file")}})
+	c.run(Request{Role: c.role, Instructions: "p", Input: input, CacheID: "streamobs-cache", Tools: []any{goTool("read_file")}})
 	c.wait()
 	if c.err != nil || c.resp == nil {
 		t.Fatalf("the second call failed: %v", idleText(c.err))

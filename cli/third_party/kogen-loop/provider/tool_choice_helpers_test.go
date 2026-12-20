@@ -25,10 +25,6 @@ var tcRoutes = []tcRoute{
 		e.saveCreds("supergrok", e.supergrokCreds())
 		return e, grokRole, f.requests
 	}},
-	{"opencode-go", "chat", func(t *testing.T) (*env, Role, func() []recorded) {
-		e, f := keyEnv(t, "opencode-go", jsonAnswer(200, goText("ok")))
-		return e, goRole, f.requests
-	}},
 	{"openai-compatible", "chat", func(t *testing.T) (*env, Role, func() []recorded) {
 		e, f, role := compatibleEnv(t, "", jsonAnswer(200, goText("ok")))
 		return e, role, f.requests

@@ -146,9 +146,6 @@ func TestLCredOriginLogin(t *testing.T) {
 
 	// Other providers keep their format, with Login and with LoginWithBaseURL (URL ignored).
 	for name, call := range map[string]func(*env) error{
-		"opencode-go": func(o *env) error {
-			return o.c.Login(context.Background(), o.s, "opencode-go", nil)
-		},
 		"anthropic": func(o *env) error {
 			return o.c.LoginWithBaseURL(context.Background(), o.s, "anthropic", "http://ignored.example/v1", nil)
 		},

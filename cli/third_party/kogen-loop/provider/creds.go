@@ -203,7 +203,10 @@ func RequireLogin(home string, roles []Role) error {
 	seen := map[string]bool{}
 	for _, r := range roles {
 		p, ok := Lookup(r.Provider)
-		if !ok || seen[p.Name] {
+		if !ok {
+			return unknownProvider(r.Provider)
+		}
+		if seen[p.Name] {
 			continue
 		}
 		seen[p.Name] = true
@@ -212,6 +215,10 @@ func RequireLogin(home string, roles []Role) error {
 		}
 	}
 	return nil
+}
+
+func unknownProvider(name string) error {
+	return sys.Fail("provider", "refused", "unknown provider "+name+"; change the provider in .kogen/project.yaml", 4)
 }
 
 func providerFail(reason, detail string) *sys.Error {

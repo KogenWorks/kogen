@@ -17,9 +17,8 @@ import (
 	"github.com/KogenAI/kogen-loop/sys"
 )
 
-// The two key providers differ only in names and in the reason their login failures carry.
+// The key providers and the reason their login failures carry.
 var keyProviders = []struct{ name, label, reason string }{
-	{"opencode-go", "OpenCode Go", "login_failed"},
 	{"anthropic", "Anthropic", "login"},
 }
 
@@ -33,7 +32,7 @@ func (e *env) loginWith(name string, in Input) error {
 
 func piped(text string) Input { return Input{Reader: strings.NewReader(text)} }
 
-// ExUnit open_code_go_login_test / anthropic: own input trims whitespace without requiring a
+// Own input trims whitespace without requiring a
 // vendor prefix; invalid and interrupted input preserve the exact old bytes.
 func TestKeyLoginTrimsStoresPrivatelyAndPreservesBytesOnRejectedInput(t *testing.T) {
 	t.Parallel()
@@ -319,27 +318,23 @@ func TestKeyStatusAndRequiredLogin(t *testing.T) {
 			t.Errorf("malformed: %q", line(p.name))
 		}
 	}
-	// A blank Anthropic key is no key; OpenCode Go has no such rule beyond its character check.
+	// A blank Anthropic key is no key;
 	e.saveCreds("anthropic", map[string]any{"provider": "anthropic", "api_key": "   "})
 	if line("anthropic") != "anthropic: not signed in" {
 		t.Fatal(line("anthropic"))
 	}
-	e.saveCreds("opencode-go", map[string]any{"provider": "opencode-go", "api_key": "   "})
-	if line("opencode-go") != "opencode-go: key saved (not verified)" {
-		t.Fatal(line("opencode-go"))
-	}
 	// Only the providers the roles use are required.
 	e2 := newEnv(t, nil)
-	if err := RequireLogin(e2.home, []Role{{Provider: "opencode-go"}, {Provider: "anthropic"}}); mustErr(t, err).Detail != "no usable OpenCode Go key; run kogen provider login opencode-go" {
+	if err := RequireLogin(e2.home, []Role{{Provider: "anthropic"}}); mustErr(t, err).Detail != "no usable Anthropic key; run kogen provider login anthropic" {
 		t.Fatal(err)
 	}
 }
 
-func TestStatusIsFourLinesInCatalogOrder(t *testing.T) {
+func TestStatusIsThreeLinesInCatalogOrder(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, nil)
 	got := Status(e.home)
-	want := []string{"chatgpt: not signed in", "supergrok: not signed in", "opencode-go: not signed in", "anthropic: not signed in"}
+	want := []string{"chatgpt: not signed in", "supergrok: not signed in", "anthropic: not signed in"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("%q", got)
 	}
@@ -394,7 +389,6 @@ func (r *countingReader) Read(p []byte) (int, error) {
 
 // secretLogins are the logins that read a secret, with the exact refusal of invalid input.
 var secretLogins = []struct{ name, reason, invalid string }{
-	{"opencode-go", "login_failed", "invalid OpenCode Go key input; saved login unchanged"},
 	{"anthropic", "login", "invalid Anthropic key input; saved login unchanged"},
 	{ClaudeCodeName, "login_failed", "invalid Claude Code token input: the token must be one line of letters, digits, dot, underscore and hyphen only; saved login unchanged"},
 }
@@ -556,7 +550,7 @@ func TestZeroByteSecretInputNamesStandardInput(t *testing.T) {
 	t.Parallel()
 	const hint = "printf '%s' \"$KEY\" | kogen provider login "
 	for _, p := range secretLogins {
-		want := "no " + map[string]string{"opencode-go": "OpenCode Go", "anthropic": "Anthropic", ClaudeCodeName: "Claude Code"}[p.name] + " key input was read from standard input; pipe the key: " + hint + p.name + "; saved login unchanged"
+		want := "no " + map[string]string{"anthropic": "Anthropic", ClaudeCodeName: "Claude Code"}[p.name] + " key input was read from standard input; pipe the key: " + hint + p.name + "; saved login unchanged"
 		if p.name == ClaudeCodeName {
 			want = "no Claude Code token input was read from standard input; pipe the token: printf '%s' \"$TOKEN\" | kogen provider login claude-code; saved login unchanged"
 		}

@@ -147,7 +147,7 @@ func (f *fakeProvider) serve(w http.ResponseWriter, r *http.Request) {
 		h = f.script[len(f.paths)-1]
 	}
 	f.mu.Unlock()
-	if r.URL.Path != "/v1/responses" && r.URL.Path != "/v1/messages" && r.URL.Path != "/inference/go/openai/v1/chat/completions" {
+	if r.URL.Path != "/v1/responses" && r.URL.Path != "/v1/messages" {
 		http.NotFound(w, r)
 		return
 	}

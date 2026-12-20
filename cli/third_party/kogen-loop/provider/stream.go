@@ -17,7 +17,7 @@ const (
 	resError
 	resUnauthorized
 	resInvalid
-	// resRefused is a definite refusal of a key provider (OpenCode Go, Anthropic): reason is
+	// resRefused is a definite refusal of a key provider (Anthropic): reason is
 	// the error's reason, fail its safe diagnostics.
 	resRefused
 )

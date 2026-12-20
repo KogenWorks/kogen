@@ -87,7 +87,7 @@ func newIdleServer(t *testing.T, wire string, stalls int) *idleServer {
 	s := &idleServer{ctype: "text/event-stream"}
 	head, tail := idleAnswer(wire)
 	s.answer = head + tail
-	if wire == "opencode-go" {
+	if wire == "openai-compatible" {
 		s.ctype = "application/json"
 	}
 	for i := 0; i < stalls; i++ {
@@ -151,6 +151,10 @@ func driveIdle(t *testing.T, wire string, stalls int, steps []idleStep, endAfter
 	defer func() { idlePoll = old }()
 	srv := newIdleServer(t, wire, stalls)
 	e, _, req := obsEnv(t, wire)
+	if wire == "openai-compatible" {
+		e = newEnv(t, nil)
+		req.Role = Role{Provider: "openai-compatible", Model: "kimi-k3", Effort: "high", BaseURL: srv.srv.URL + "/v1"}
+	}
 	st := &signalTransport{rt: &http.Transport{}, reads: make(chan readSignal, 1024)}
 	t.Cleanup(func() { st.rt.(*http.Transport).CloseIdleConnections() })
 	e.c.HTTP = &http.Client{Transport: st}
@@ -266,9 +270,9 @@ func TestIdleStreamSilentServer(t *testing.T) {
 		{name: "anthropic progress then nothing", wire: "anthropic", steps: []idleStep{{time.Second, msgHead}}, endAfter: 180 * time.Second,
 			byteMS: int64(1000), progressMS: int64(1000), detail: "stream idle for 180 s"},
 		// the headers are the first byte of a body read whole
-		{name: "chat completions headers then nothing", wire: "opencode-go", endAfter: 180 * time.Second,
+		{name: "chat completions headers then nothing", wire: "openai-compatible", endAfter: 180 * time.Second,
 			byteMS: nil, progressMS: int64(0), detail: "stream idle for 180 s"},
-		{name: "chat completions body stops after 10 bytes", wire: "opencode-go", steps: []idleStep{{time.Second, good[:10]}}, endAfter: 180 * time.Second,
+		{name: "chat completions body stops after 10 bytes", wire: "openai-compatible", steps: []idleStep{{time.Second, good[:10]}}, endAfter: 180 * time.Second,
 			byteMS: int64(1000), progressMS: int64(1000), detail: "stream idle for 180 s"},
 	}
 	for _, c := range cases {
@@ -290,10 +294,10 @@ func TestIdleStreamKeepAlive(t *testing.T) {
 		{name: "messages comment and ping event after progress", wire: "anthropic",
 			steps:    []idleStep{{time.Second, msgHead}, {40 * time.Second, ": ping\n\n"}, {40 * time.Second, "event: ping\ndata: {\"type\":\"ping\"}\n\n"}},
 			endAfter: 100 * time.Second, byteMS: int64(81000), progressMS: int64(1000), detail: idle},
-		{name: "chat completions whitespace after 10 bytes", wire: "opencode-go",
+		{name: "chat completions whitespace after 10 bytes", wire: "openai-compatible",
 			steps:    []idleStep{{time.Second, good[:10]}, {40 * time.Second, "\n"}, {40 * time.Second, "   "}},
 			endAfter: 100 * time.Second, byteMS: int64(81000), progressMS: int64(1000), detail: idle},
-		{name: "chat completions whitespace before the value", wire: "opencode-go",
+		{name: "chat completions whitespace before the value", wire: "openai-compatible",
 			steps:    []idleStep{{80 * time.Second, " \n\t\r"}},
 			endAfter: 100 * time.Second, byteMS: int64(80000), progressMS: int64(0), detail: idle},
 		// keep-alives never meet the first-byte limit
@@ -424,20 +428,20 @@ func TestIdleStreamProgress(t *testing.T) {
 		good := string(mustEncode(goText("hello")))
 		hdr := 20 * ms1
 		// non-whitespace bytes within the limit complete; the record's progress is the last body read
-		rec := answered(t, "opencode-go", []obsStep{{advance: idleLimit - ms1, data: good[:10]}, {advance: idleLimit - ms1, data: good[10:]}}, hdr)
+		rec := answered(t, "openai-compatible", []obsStep{{advance: idleLimit - ms1, data: good[:10]}, {advance: idleLimit - ms1, data: good[10:]}}, hdr)
 		last := int64(20 + 2*179999)
 		wantFields(t, "healthy", rec, map[string]any{"last_progress_ms": last, "last_byte_ms": last, "headers_ms": int64(20)})
 		// whitespace between does not renew, a read at the limit is too late
-		answered(t, "opencode-go", []obsStep{{advance: ms1, data: good[:10]}, {advance: 100 * time.Second, data: "\n"}, {advance: 79999 * ms1, data: good[10:]}}, hdr)
-		rec = stalled(t, "opencode-go", []obsStep{{advance: ms1, data: good[:10]}, {advance: 100 * time.Second, data: "\n"}, {advance: 80 * time.Second, data: good[10:]}}, hdr)
+		answered(t, "openai-compatible", []obsStep{{advance: ms1, data: good[:10]}, {advance: 100 * time.Second, data: "\n"}, {advance: 79999 * ms1, data: good[10:]}}, hdr)
+		rec = stalled(t, "openai-compatible", []obsStep{{advance: ms1, data: good[:10]}, {advance: 100 * time.Second, data: "\n"}, {advance: 80 * time.Second, data: good[10:]}}, hdr)
 		wantFields(t, "whitespace", rec, map[string]any{"last_progress_ms": int64(21)})
 		// whitespace with a content byte in the same read is progress
-		answered(t, "opencode-go", []obsStep{{advance: ms1, data: good[:10]}, {advance: 100 * time.Second, data: good[10:11] + " "}, {advance: 179999 * ms1, data: good[11:]}}, hdr)
+		answered(t, "openai-compatible", []obsStep{{advance: ms1, data: good[:10]}, {advance: 100 * time.Second, data: good[10:11] + " "}, {advance: 179999 * ms1, data: good[11:]}}, hdr)
 	})
 
 	t.Run("http error bodies", func(t *testing.T) {
 		t.Parallel()
-		for _, wire := range []string{"chatgpt", "anthropic", "opencode-go"} {
+		for _, wire := range []string{"chatgpt", "anthropic", "openai-compatible"} {
 			// the headers are the first byte and start the idle clock; a whitespace-only read does not renew it
 			e, tr, req := idleEnv(t, wire, obsAttempt{status: 400, steps: []obsStep{{advance: 100 * time.Second, data: " \n"}, {advance: 80 * time.Second, data: `{}`}}},
 				obsAttempt{steps: []obsStep{{advance: ms1, data: idleFull(wire)}}})

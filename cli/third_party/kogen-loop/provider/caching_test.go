@@ -50,15 +50,6 @@ var cachingCases = []cachingCase{
 			key, _ := r.JSON["prompt_cache_key"].(string)
 			return key
 		}},
-	{name: "opencode-go", role: goRole, answer: func(n int) handler {
-		raw := map[string]any{"role": "assistant", "content": nil, "reasoning": fmt.Sprintf("thought %d", n), "tool_calls": []any{goCall(fmt.Sprintf("call_%d", n))}}
-		return jsonAnswer(200, goAnswer(raw, "tool_calls", "usage", map[string]any{"prompt_tokens": int64(1000 * n), "completion_tokens": int64(5), "prompt_cache_hit_tokens": int64(900 * n)}))
-	}, routing: func(r recorded) string {
-		if _, has := r.JSON["prompt_cache_key"]; has || r.Header.Get("Session-Id") != "" || r.Header.Get("session_id") != "" || r.Header.Get("conversation_id") != "" {
-			return "UNEXPECTED FIELD"
-		}
-		return r.Header.Get("X-Opencode-Session")
-	}},
 	{name: "anthropic", role: claudeRole, answer: func(n int) handler {
 		return sseAnswer(flat(one(start("input_tokens", int64(100*n), "cache_read_input_tokens", int64(900*n), "cache_creation_input_tokens", int64(0))),
 			block(0, map[string]any{"type": "thinking", "thinking": fmt.Sprintf("t%d", n), "signature": "sig"}), block(1, use(fmt.Sprintf("call_%d", n))), finish("tool_use"))...)
@@ -147,7 +138,7 @@ func TestEveryConversationHasOneCacheIdentityAndAppendOnlyRequests(t *testing.T)
 				t.Fatalf("%d requests", len(reqs))
 			}
 			field := "input"
-			if c.name == "opencode-go" || c.name == "anthropic" {
+			if c.name == "anthropic" {
 				field = "messages"
 			}
 			var ids []string
@@ -245,9 +236,6 @@ func TestCacheIdentitySurvivesResumeFromCheckpointStates(t *testing.T) {
 			if c.prep != nil {
 				c.prep(e2)
 			}
-			if c.name == "opencode-go" {
-				e2 = keyEnvAt(t, f)
-			}
 			e2.c.Cache = NewCache(states)
 			if _, err := e2.c.Respond(context.Background(), e2.s, Request{Role: c.role, Instructions: "frozen policy Δ", Input: user("again"), Scope: "build"}, nil); err != nil {
 				t.Fatal(err)
@@ -261,9 +249,6 @@ func TestCacheIdentitySurvivesResumeFromCheckpointStates(t *testing.T) {
 			if c.prep != nil {
 				c.prep(e3)
 			}
-			if c.name == "opencode-go" {
-				e3 = keyEnvAt(t, f2)
-			}
 			if _, err := e3.c.Respond(context.Background(), e3.s, Request{Role: c.role, Instructions: "p", Input: user("x"), CacheID: first}, nil); err != nil {
 				t.Fatal(err)
 			}
@@ -274,24 +259,8 @@ func TestCacheIdentitySurvivesResumeFromCheckpointStates(t *testing.T) {
 	}
 }
 
-// keyEnvAt is a world with a saved OpenCode Go key whose route is the fake f.
-func keyEnvAt(t *testing.T, f *keyFake) *env {
-	e := newEnvWithURL(t, f.srv.URL)
-	e.saveCreds("opencode-go", map[string]any{"provider": "opencode-go", "api_key": testKey})
-	return e
-}
-
 func TestRetriesKeepTheConversationsIdentity(t *testing.T) {
 	t.Parallel()
-	// a transient failure and the retry both carry the routing value of the conversation
-	e, f := keyEnv(t, "opencode-go", jsonAnswer(503, map[string]any{}), cachingCases[2].answer(1))
-	if _, err := e.c.Respond(context.Background(), e.s, Request{Role: goRole, Instructions: "p", Input: user("x"), Scope: "s"}, nil); err != nil {
-		t.Fatal(err)
-	}
-	reqs := f.requests()
-	if reqs[0].Header.Get("X-Opencode-Session") == "" || reqs[0].Header.Get("X-Opencode-Session") != reqs[1].Header.Get("X-Opencode-Session") {
-		t.Fatal("a retry changed the session")
-	}
 	e2, f2 := chatEnv(t, events(map[string]any{"type": "error", "error": map[string]any{"code": "server_error"}}), responsesAnswer(1))
 	if _, err := e2.c.Respond(context.Background(), e2.s, Request{Role: Role{Provider: "chatgpt", Model: "gpt-6.1-sol", Effort: "high"}, Instructions: "p", Input: user("x"), Scope: "s"}, nil); err != nil {
 		t.Fatal(err)
@@ -327,7 +296,7 @@ func TestChatGPTSendsStatelessCachedRequestsOnEveryModel(t *testing.T) {
 // block of the newest message (which rolls forward), never on thinking blocks.
 func TestAnthropicBreakpointPositionsAndCount(t *testing.T) {
 	t.Parallel()
-	c := cachingCases[3]
+	c := cachingCases[2]
 	_, reqs, _ := conversation(t, c, 3, "s")
 	for i, r := range reqs {
 		body := r.JSON
@@ -424,10 +393,6 @@ func TestRequestBytesAreDeterministic(t *testing.T) {
 				if !bytes.Equal(b1, b2) || len(r1.headers) != 0 {
 					t.Fatal("Anthropic has no routing value")
 				}
-			case "opencode-go":
-				if !bytes.Equal(b1, b2) || r1.headers["x-opencode-session"] != "conversation-fixed" || r2.headers["x-opencode-session"] != "conversation-other" {
-					t.Fatal("OpenCode Go routes by header only")
-				}
 			default:
 				if !bytes.Equal(bytes.ReplaceAll(b1, []byte("conversation-fixed"), []byte("conversation-other")), b2) {
 					t.Fatal("the bodies differ by more than the cache key")
@@ -446,7 +411,7 @@ func TestUsageRecordsKeepEachProvidersRawCacheFields(t *testing.T) {
 			t.Parallel()
 			_, _, recs := conversation(t, c, 2, "s")
 			want := map[string][4]int{ // input, cached, write(-1 none), output
-				"chatgpt": {1000, 900, -1, 5}, "supergrok": {1000, 900, -1, 5}, "opencode-go": {1000, 900, -1, 5}, "anthropic": {100 + 900 + 0, 900, 0, 12},
+				"chatgpt": {1000, 900, -1, 5}, "supergrok": {1000, 900, -1, 5}, "anthropic": {100 + 900 + 0, 900, 0, 12},
 			}[c.name]
 			u := recs[0]["usage"].(map[string]any)
 			if u["input"] != want[0] || u["cached"] != want[1] || u["output"] != want[3] {

@@ -1,9 +1,12 @@
 package provider
 
 import (
+	"bytes"
 	"context"
 	"net/http"
+	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -121,12 +124,48 @@ func TestCheckLoginPreflight(t *testing.T) {
 	t.Parallel()
 	t.Run("unknown_provider", func(t *testing.T) {
 		t.Parallel()
+		const want = "unknown provider opencode-go; change the provider in .kogen/project.yaml"
 		f := newFake(t, textAnswer("unexpected model request"))
 		e := newEnv(t, f)
 		e.saveCreds("chatgpt", e.chatgptCreds())
-		se := mustErr(t, e.c.CheckLogin(context.Background(), e.s, Role{Provider: "nobody", Model: "fixture"}))
-		if se.Class != "provider" || se.Reason != "refused" || se.Exit != 4 || se.Detail != "unknown provider nobody" {
-			t.Fatalf("%v", se)
+		saved := map[string]any{"provider": "opencode-go", "api_key": testKey}
+		e.saveCreds("opencode-go", saved)
+		before, err := os.ReadFile(e.credPath("opencode-go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		role := Role{Provider: "opencode-go", Model: "kimi-k3", Effort: "high"}
+		req := Request{Role: role, Instructions: "p", Input: user("x")}
+		_, renderErr := e.c.Render(req)
+		_, respondErr := e.c.Respond(context.Background(), e.s, req, nil)
+		for name, err := range map[string]error{
+			"CheckLogin":   e.c.CheckLogin(context.Background(), e.s, role),
+			"RequireLogin": RequireLogin(e.home, []Role{role}),
+			"Render":       renderErr,
+			"Respond":      respondErr,
+		} {
+			se := mustErr(t, err)
+			if se.Class != "provider" || se.Reason != "refused" || se.Exit != 4 || se.Detail != want {
+				t.Errorf("%s: %v", name, se)
+			}
+		}
+		for name, err := range map[string]error{
+			"Login":            e.c.Login(context.Background(), e.s, "opencode-go", nil),
+			"LoginWithBaseURL": e.c.LoginWithBaseURL(context.Background(), e.s, "opencode-go", "https://opencode.example/v1", nil),
+		} {
+			se := mustErr(t, err)
+			if se.Class != "provider" || se.Reason != "login_failed" || se.Exit != 4 || se.Detail != "unknown provider opencode-go" {
+				t.Errorf("%s: %v", name, se)
+			}
+		}
+		for _, line := range Status(e.home) {
+			if strings.HasPrefix(line, "opencode-go") {
+				t.Errorf("status lists %q", line)
+			}
+		}
+		after, err := os.ReadFile(e.credPath("opencode-go"))
+		if err != nil || !bytes.Equal(before, after) {
+			t.Errorf("saved credential changed: %v", err)
 		}
 		checkLoginTraffic(t, f, 0, 0)
 	})

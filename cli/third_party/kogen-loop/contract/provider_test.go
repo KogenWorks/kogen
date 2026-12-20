@@ -320,7 +320,7 @@ func TestProviderRespondCredentialsFile(t *testing.T) {
 	if err := provider.RequireLogin(home, []provider.Role{chatgptRole}); err != nil {
 		t.Fatalf("RequireLogin: %v", err)
 	}
-	if got := provider.Status(home); len(got) != 4 || got[0] != "chatgpt: signed in (integration@example.invalid)" || got[1] != "supergrok: not signed in" {
+	if got := provider.Status(home); len(got) != 3 || got[0] != "chatgpt: signed in (integration@example.invalid)" || got[1] != "supergrok: not signed in" {
 		t.Fatalf("Status = %q", got)
 	}
 	if _, err := c.Respond(context.Background(), s, chatgptRequest("conversation-0123456789abcdef"), nil); err != nil {

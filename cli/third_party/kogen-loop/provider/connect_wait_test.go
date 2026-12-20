@@ -96,7 +96,7 @@ func (o *outage) reopenAfter(e *env, n int) {
 type outageRoute struct {
 	name, label string
 	env         func(t *testing.T, origin string) *env
-	req         Request
+	req         func(origin string) Request
 	ok          handler
 }
 
@@ -113,9 +113,13 @@ func outageRoutes() []outageRoute {
 			e := newEnvWithURL(t, origin)
 			e.saveCreds("chatgpt", e.chatgptCreds())
 			return e
-		}, Request{Role: fixtureRole, Instructions: "fixture", Input: user("x")}, textAnswer("done")},
-		{"opencode-go", "OpenCode Go", keyed("opencode-go"), Request{Role: goRole, Instructions: "p", Input: user("x")}, textHandlerGo("done")},
-		{"anthropic", "Anthropic", keyed("anthropic"), Request{Role: claudeRole, Instructions: "p", Input: user("x")}, claudeText("done")},
+		}, func(string) Request { return Request{Role: fixtureRole, Instructions: "fixture", Input: user("x")} }, textAnswer("done")},
+		{"openai-compatible", "OpenAI-compatible", func(t *testing.T, origin string) *env {
+			return newEnvWithURL(t, origin)
+		}, func(origin string) Request {
+			return Request{Role: Role{Provider: "openai-compatible", Model: "kimi-k3", Effort: "high", BaseURL: origin + "/v1"}, Instructions: "p", Input: user("x")}
+		}, textHandlerGo("done")},
+		{"anthropic", "Anthropic", keyed("anthropic"), func(string) Request { return Request{Role: claudeRole, Instructions: "p", Input: user("x")} }, claudeText("done")},
 	}
 }
 
@@ -128,7 +132,7 @@ func transportThenCompleted(t *testing.T, rt outageRoute, obs *observer) {
 		t.Fatalf("%d attempt records", len(recs))
 	}
 	var end any = "transport"
-	if rt.name == "opencode-go" {
+	if rt.name == "openai-compatible" {
 		end = nil
 	}
 	if recs[0]["outcome"] != "failed" || recs[0]["error"] != "provider_failure" || recs[0]["end_reason"] != end || recs[1]["outcome"] != "completed" {
@@ -165,7 +169,7 @@ func TestConnectionFailureWaitsForOrigin(t *testing.T) {
 			e := rt.env(t, o.url)
 			o.reopenAfter(e, 3)
 			obs := &observer{}
-			resp, err := e.c.Respond(context.Background(), e.s, rt.req, obs)
+			resp, err := e.c.Respond(context.Background(), e.s, rt.req(o.url), obs)
 			if err != nil || resp == nil {
 				t.Fatal(err)
 			}
@@ -181,7 +185,7 @@ func TestConnectionFailureWaitsForOrigin(t *testing.T) {
 			e.c.HTTP = failingDial(1, &net.OpError{Op: "dial", Net: "tcp", Err: timeoutErr{}})
 			o.reopenAfter(e, 3)
 			obs := &observer{}
-			if _, err := e.c.Respond(context.Background(), e.s, rt.req, obs); err != nil {
+			if _, err := e.c.Respond(context.Background(), e.s, rt.req(o.url), obs); err != nil {
 				t.Fatal(err)
 			}
 			if o.requests() != 1 || !reflect.DeepEqual(e.clk.slept(), secs(2, 1, 1, 1)) {
@@ -201,7 +205,7 @@ func TestConnectionFailureKeepsThreeAttempts(t *testing.T) {
 		e := rt.env(t, o.url)
 		o.reopenAfter(e, 2)
 		obs := &observer{}
-		_, err := e.c.Respond(context.Background(), e.s, rt.req, obs)
+		_, err := e.c.Respond(context.Background(), e.s, rt.req(o.url), obs)
 		se := mustErr(t, err)
 		if !strings.HasPrefix(se.Detail, "ChatGPT did not answer after 3 attempts: HTTP 503 ") || o.requests() != 2 || len(obs.records()) != 3 {
 			t.Fatalf("%v, %d requests, %d records", se, o.requests(), len(obs.records()))
@@ -216,7 +220,7 @@ func TestConnectionFailureKeepsThreeAttempts(t *testing.T) {
 		refused := &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}
 		e.c.HTTP = failingDial(100, refused)
 		obs := &observer{}
-		_, err := e.c.Respond(context.Background(), e.s, rt.req, obs)
+		_, err := e.c.Respond(context.Background(), e.s, rt.req(o.url), obs)
 		se := mustErr(t, err)
 		if !strings.HasPrefix(se.Detail, "ChatGPT did not answer after 3 attempts: network error: ") || !strings.HasSuffix(se.Detail, "connection refused") ||
 			len(obs.records()) != 3 || o.requests() != 0 || !reflect.DeepEqual(e.clk.slept(), secs(2, 8)) {
@@ -265,7 +269,7 @@ func TestClosedOriginIsWaitedForUntilTheBudget(t *testing.T) {
 			e := rt.env(t, o.url)
 			e.c.ResponseBudget = 10 * time.Second
 			obs := &observer{}
-			_, err := e.c.Respond(context.Background(), e.s, rt.req, obs)
+			_, err := e.c.Respond(context.Background(), e.s, rt.req(o.url), obs)
 			se := mustErr(t, err)
 			if se.Reason != "unavailable" || se.Detail != rt.label+" response wait exceeded 10s" || len(obs.records()) != 1 || o.requests() != 0 ||
 				strings.Contains(se.Detail, testKey) || strings.Contains(se.Detail, "fake-access-token") || strings.Contains(se.Detail, o.addr) {

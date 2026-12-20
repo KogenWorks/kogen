@@ -24,7 +24,7 @@ const RedirectWait = 300 * time.Second
 
 // Login signs in to the named provider (`kogen provider login <name>`): ChatGPT with the
 // browser PKCE flow (redirect supplies the redirect), SuperGrok with the device flow
-// (redirect is unused), OpenCode Go and Anthropic by saving the key read from Client.Input
+// (redirect is unused), Anthropic by saving the key read from Client.Input
 // (stdin by default; redirect is unused). OpenAI-compatible needs LoginWithBaseURL. Output lines go to s.Stdout; failures are
 // *sys.Error provider/login_failed (provider/login for Anthropic), exit 4.
 func (c *Client) Login(ctx context.Context, s *sys.Session, name string, redirect RedirectFunc) error {

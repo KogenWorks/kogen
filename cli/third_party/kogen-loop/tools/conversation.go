@@ -15,7 +15,7 @@ func ReplayItem(item map[string]any) map[string]any {
 		return take(item, "type", "id", "encrypted_content", "summary", "status")
 	case "message":
 		// Provider-owned assistant messages (Anthropic blocks with their signatures,
-		// OpenCode Go messages) replay exactly as received.
+		// OpenAI-compatible messages) replay exactly as received.
 		for _, key := range []string{"anthropic_message", "opencode_go_message"} {
 			if _, ok := item[key]; ok {
 				return item

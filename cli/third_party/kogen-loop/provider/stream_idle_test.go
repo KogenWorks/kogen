@@ -28,7 +28,7 @@ var idleWires = []struct {
 	{"chatgpt", 90 * time.Second, true},
 	{"supergrok", 45 * time.Second, true},
 	{"anthropic", 45 * time.Second, true},
-	{"opencode-go", DefaultHeaderTimeout, false},
+	{"openai-compatible", DefaultHeaderTimeout, false},
 }
 
 func idleEnv(t *testing.T, wire string, attempts ...obsAttempt) (*env, *obsTransport, Request) {
@@ -46,7 +46,7 @@ func idleEnv(t *testing.T, wire string, attempts ...obsAttempt) (*env, *obsTrans
 // idleAnswer is a complete answer of the wire, split into the stream's head and tail.
 func idleAnswer(wire string) (head, tail string) {
 	switch wire {
-	case "opencode-go":
+	case "openai-compatible":
 		good := string(mustEncode(goText("hello")))
 		return good[:10], good[10:]
 	case "anthropic":
@@ -356,7 +356,7 @@ func idleFirst(wire string) time.Duration {
 	if wire == "chatgpt" {
 		return 90 * time.Second
 	}
-	if wire == "opencode-go" {
+	if wire == "openai-compatible" {
 		return DefaultHeaderTimeout
 	}
 	return 45 * time.Second
@@ -410,7 +410,7 @@ func TestStreamIdleCompatibility(t *testing.T) {
 	t.Run("a healthy answer keeps its record", func(t *testing.T) {
 		t.Parallel()
 		good := string(mustEncode(goText("hello")))
-		e, _, req := idleEnv(t, "opencode-go", obsAttempt{headersAdvance: 20 * ms1, steps: []obsStep{{advance: 30 * ms1, data: good}}})
+		e, _, req := idleEnv(t, "openai-compatible", obsAttempt{headersAdvance: 20 * ms1, steps: []obsStep{{advance: 30 * ms1, data: good}}})
 		obs := &observer{}
 		if _, err := respondIdle(t, e, req, obs); err != nil {
 			t.Fatal(err)
@@ -601,7 +601,7 @@ func TestStreamIdleBlocked(t *testing.T) {
 			for _, c := range b.stall.chunks {
 				delivered += int64(len(c))
 			}
-			if b.wire != "opencode-go" && recs[0]["stream_bytes"] != nil && recs[0]["stream_bytes"].(int64) != delivered {
+			if b.wire != "openai-compatible" && recs[0]["stream_bytes"] != nil && recs[0]["stream_bytes"].(int64) != delivered {
 				t.Errorf("stream_bytes = %v, want %d", recs[0]["stream_bytes"], delivered)
 			}
 			if !reflect.DeepEqual(e.clk.slept(), []time.Duration{2 * time.Second}) {

@@ -269,7 +269,7 @@ func TestAnthropicWireStreamAndRecord(t *testing.T) {
 		r.Header.Get("Content-Type") != "application/json" || r.Header.Get("Authorization") != "" || r.Header.Get("User-Agent") != "kogen/dev+12345678" {
 		t.Fatalf("%s %s %v", r.Method, r.Path, r.Header)
 	}
-	for _, h := range []string{"Session-Id", "X-Opencode-Session", "Anthropic-Beta"} {
+	for _, h := range []string{"Session-Id", "Anthropic-Beta"} {
 		if r.Header.Get(h) != "" {
 			t.Errorf("%s sent", h)
 		}
@@ -513,46 +513,32 @@ func TestAnthropicOpaqueIdentifiersCannotEchoTheKeyAndWaitsEndTheRequest(t *test
 
 func TestKeyProviderInterruptEndsTheRequest(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{"anthropic", "opencode-go"} {
-		opened, closed := make(chan struct{}), make(chan struct{})
-		h := openEvents(opened, closed, ev("message_start", "message", map[string]any{"id": "m"}))
-		role := claudeRole
-		if name == "opencode-go" {
-			role = goRole
-			h = func(w http.ResponseWriter, r *http.Request) {
-				close(opened)
-				select {
-				case <-r.Context().Done():
-				case <-time.After(5 * time.Second):
-				}
-				close(closed)
-			}
+	opened, closed := make(chan struct{}), make(chan struct{})
+	h := openEvents(opened, closed, ev("message_start", "message", map[string]any{"id": "m"}))
+	e, _ := keyEnv(t, "anthropic", h)
+	obs := &observer{}
+	done := make(chan error, 1)
+	go func() {
+		_, err := e.c.Respond(context.Background(), e.s, Request{Role: claudeRole, Instructions: "p"}, obs)
+		done <- err
+	}()
+	<-opened
+	e.s.Interrupt("SIGTERM")
+	select {
+	case err := <-done:
+		if in, ok := err.(*sys.Interrupted); !ok || in.Signal != "SIGTERM" {
+			t.Fatalf("%v", err)
 		}
-		e, _ := keyEnv(t, name, h)
-		obs := &observer{}
-		done := make(chan error, 1)
-		go func() {
-			_, err := e.c.Respond(context.Background(), e.s, Request{Role: role, Instructions: "p"}, obs)
-			done <- err
-		}()
-		<-opened
-		e.s.Interrupt("SIGTERM")
-		select {
-		case err := <-done:
-			if in, ok := err.(*sys.Interrupted); !ok || in.Signal != "SIGTERM" {
-				t.Fatalf("%s: %v", name, err)
-			}
-		case <-time.After(3 * time.Second):
-			t.Fatalf("%s: interrupt ignored", name)
-		}
-		select {
-		case <-closed:
-		case <-time.After(2 * time.Second):
-			t.Fatalf("%s: socket stayed open", name)
-		}
-		if recs := obs.records(); len(recs) != 1 || recs[0]["outcome"] != "cancelled" || recs[0]["usage_state"] != "unknown" {
-			t.Fatalf("%s: records %v", name, recs)
-		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("interrupt ignored")
+	}
+	select {
+	case <-closed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("socket stayed open")
+	}
+	if recs := obs.records(); len(recs) != 1 || recs[0]["outcome"] != "cancelled" || recs[0]["usage_state"] != "unknown" {
+		t.Fatalf("records %v", recs)
 	}
 }
 

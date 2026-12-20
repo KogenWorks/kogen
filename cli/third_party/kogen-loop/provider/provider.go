@@ -1,5 +1,5 @@
 // Package provider is Kogen's connection to model providers: the catalog (ChatGPT,
-// SuperGrok, OpenCode Go, Anthropic, any OpenAI-compatible host), sign-in and key storage, Kogen's own credential files
+// SuperGrok, Anthropic, any OpenAI-compatible host), sign-in and key storage, Kogen's own credential files
 // and locks, token refresh and the model request with retries, budget, error classification,
 // prompt-cache routing and the per-attempt usage record (spec chapter 08).
 //
@@ -16,14 +16,14 @@ type wire int
 
 const (
 	wireResponses wire = iota // streamed Responses API (ChatGPT, SuperGrok)
-	wireChat                  // streamed Chat Completions (OpenCode Go, OpenAI-compatible)
+	wireChat                  // streamed Chat Completions (OpenAI-compatible)
 	wireMessages              // streamed Messages API (Anthropic)
 )
 
 // Info describes one supported provider.
 type Info struct {
-	Name  string // "chatgpt", "supergrok", "opencode-go", "anthropic", "openai-compatible", "messages-compatible"
-	Label string // "ChatGPT", "SuperGrok", "OpenCode Go", "Anthropic", "OpenAI-compatible"
+	Name  string // "chatgpt", "supergrok", "anthropic", "openai-compatible", "messages-compatible"
+	Label string // "ChatGPT", "SuperGrok", "Anthropic", "OpenAI-compatible"
 	// AuthBase and APIBase are the default authorization and inference origins; the
 	// loopback test seams KOGEN_AUTH_URL and KOGEN_PROVIDER_URL replace them. Key
 	// providers have no authorization origin.
@@ -47,8 +47,6 @@ func Catalog() []Info {
 		{Name: "chatgpt", Label: "ChatGPT", AuthBase: "https://auth.openai.com", APIBase: "https://api.openai.com"},
 		{Name: "supergrok", Label: "SuperGrok", AuthBase: "https://auth.x.ai", APIBase: "https://api.x.ai",
 			Models: []string{"grok-4.7"}, Efforts: []string{"low", "medium", "high", "xhigh"}},
-		{Name: "opencode-go", Label: "OpenCode Go", APIBase: "https://opencode.ai",
-			Models: []string{"kimi-k3"}, Efforts: []string{"default", "high"}, wire: wireChat, key: true},
 		{Name: "anthropic", Label: "Anthropic", APIBase: "https://api.anthropic.com",
 			Models: []string{"claude-opus-5-5", "claude-sonnet-5-5"}, Efforts: []string{"low", "medium", "high", "max"},
 			wire: wireMessages, key: true},

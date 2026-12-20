@@ -84,7 +84,7 @@ func (f *fakeProvider) serve(w http.ResponseWriter, r *http.Request) {
 	i := f.next
 	f.next++
 	f.mu.Unlock()
-	if (r.URL.Path != "/v1/responses" && r.URL.Path != "/inference/go/openai/v1/chat/completions") || i >= len(f.script) {
+	if r.URL.Path != "/v1/responses" || i >= len(f.script) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(400)
 		fmt.Fprint(w, `{"error":{"message":"scripted refusal: no exchange left","code":"invalid_request_error"}}`)

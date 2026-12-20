@@ -18,7 +18,6 @@ import (
 var cacheProfiles = []provider.Role{
 	{Provider: "chatgpt", Model: "fixture-model", Effort: "medium"},
 	{Provider: "supergrok", Model: "grok-4.7", Effort: "low"},
-	{Provider: "opencode-go", Model: "kimi-k3", Effort: "high"},
 }
 
 func cacheSetup(t *testing.T, role provider.Role, count int) (*fakeProvider, loop.SessionConfig) {
@@ -26,9 +25,6 @@ func cacheSetup(t *testing.T, role provider.Role, count int) (*fakeProvider, loo
 	w := newWorld(t).signIn()
 	dir := filepath.Join(w.home, ".kogen", "credentials")
 	creds := map[string]any{"client_id": "synthetic-client", "referrer": "kogen", "access_token": "synthetic-access", "refresh_token": "synthetic-refresh", "expires_at": time.Now().Unix() + 3600, "scope": "api:access"}
-	if role.Provider == "opencode-go" {
-		creds = map[string]any{"provider": "opencode-go", "api_key": "synthetic-key"}
-	}
 	if role.Provider != "chatgpt" {
 		b, _ := json.Marshal(creds)
 		if err := os.WriteFile(filepath.Join(dir, role.Provider+".json"), b, 0600); err != nil {
@@ -63,10 +59,6 @@ func cacheCheck(t *testing.T, f *fakeProvider, i int, role provider.Role, key st
 		}
 	case "supergrok":
 		if b["prompt_cache_key"] != key || h.Get("session_id") != "" || h.Get("conversation_id") != "" {
-			t.Fatalf("routing: %v %v", b, h)
-		}
-	case "opencode-go":
-		if _, ok := b["prompt_cache_key"]; ok || h.Get("X-Opencode-Session") != key {
 			t.Fatalf("routing: %v %v", b, h)
 		}
 	}

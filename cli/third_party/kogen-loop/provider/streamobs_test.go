@@ -84,7 +84,7 @@ func (tr *obsTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 // obsEnv is a client whose HTTP answers come from the script; wire is chatgpt (Responses),
-// anthropic (Messages) or opencode-go (Chat Completions).
+// anthropic (Messages) or openai-compatible (Chat Completions).
 func obsEnv(t *testing.T, wire string, attempts ...obsAttempt) (*env, *obsTransport, Request) {
 	t.Helper()
 	e := newEnv(t, nil)
@@ -99,8 +99,8 @@ func obsEnv(t *testing.T, wire string, attempts ...obsAttempt) (*env, *obsTransp
 		e.saveCreds("anthropic", map[string]any{"provider": "anthropic", "api_key": testKey})
 		req.Role = claudeRole
 	default:
-		e.saveCreds("opencode-go", map[string]any{"provider": "opencode-go", "api_key": testKey})
-		req.Role = goRole
+		e.saveCreds("openai-compatible", map[string]any{"provider": "openai-compatible", "api_key": testKey, "origin": chatFixtureOrigin})
+		req.Role = chatRole
 	}
 	return e, tr, req
 }
@@ -520,7 +520,7 @@ func TestStreamObsNonStreaming(t *testing.T) {
 
 	t.Run("chat completions body", func(t *testing.T) {
 		t.Parallel()
-		e, _, req := obsEnv(t, "opencode-go", obsAttempt{headersAdvance: 20 * ms1, steps: []obsStep{
+		e, _, req := obsEnv(t, "openai-compatible", obsAttempt{headersAdvance: 20 * ms1, steps: []obsStep{
 			{advance: 100 * ms1, data: good[:10]},
 			{advance: 40 * ms1},
 			{advance: 60 * ms1, data: good[10:]},
@@ -535,11 +535,11 @@ func TestStreamObsNonStreaming(t *testing.T) {
 
 	t.Run("chat completions error and empty bodies", func(t *testing.T) {
 		t.Parallel()
-		e, _, req := obsEnv(t, "opencode-go", obsAttempt{status: 400, headersAdvance: 5 * ms1, steps: []obsStep{{advance: 30 * ms1, data: `{"error":{"code":"x"}}`}}})
+		e, _, req := obsEnv(t, "openai-compatible", obsAttempt{status: 400, headersAdvance: 5 * ms1, steps: []obsStep{{advance: 30 * ms1, data: `{"error":{"code":"x"}}`}}})
 		obs := &observer{}
 		e.c.Respond(context.Background(), e.s, req, obs)
 		check(t, "chat error", attemptRecords(t, obs, 1)[0], int64(5), int64(35))
-		e, _, req = obsEnv(t, "opencode-go", obsAttempt{status: 400, headersAdvance: 5 * ms1, steps: []obsStep{{advance: 30 * ms1}}})
+		e, _, req = obsEnv(t, "openai-compatible", obsAttempt{status: 400, headersAdvance: 5 * ms1, steps: []obsStep{{advance: 30 * ms1}}})
 		obs = &observer{}
 		e.c.Respond(context.Background(), e.s, req, obs)
 		check(t, "chat empty", attemptRecords(t, obs, 1)[0], int64(5), nil)
@@ -547,7 +547,7 @@ func TestStreamObsNonStreaming(t *testing.T) {
 
 	t.Run("chat completions partial body", func(t *testing.T) {
 		t.Parallel()
-		e, _, req := obsEnv(t, "opencode-go",
+		e, _, req := obsEnv(t, "openai-compatible",
 			obsAttempt{headersAdvance: 5 * ms1, steps: []obsStep{{advance: 30 * ms1, data: good[:7]}, {advance: 70 * ms1, err: errors.New("reset")}}},
 			obsAttempt{steps: []obsStep{{advance: ms1, data: good}}})
 		obs := &observer{}
@@ -600,11 +600,11 @@ func TestStreamObsCompatibility(t *testing.T) {
 		"configured_model", "configured_effort", "effective_model", "effective_effort", "requested_service_tier", "effective_service_tier",
 		"requested_reasoning_context", "effective_reasoning_context", "cache", "usage", "usage_state", "wall_ms", "ttft_ms", "outcome", "error"}
 	added := []string{"request_offset_ms", "load_average", "headers_ms", "first_byte_ms", "last_byte_ms", "last_progress_ms", "max_gap_ms", "gap_hist", "stream_bytes", "end_reason"}
-	for _, wire := range []string{"chatgpt", "anthropic", "opencode-go"} {
+	for _, wire := range []string{"chatgpt", "anthropic", "openai-compatible"} {
 		t.Run(wire, func(t *testing.T) {
 			t.Parallel()
 			var steps []obsStep
-			if wire == "opencode-go" {
+			if wire == "openai-compatible" {
 				steps = []obsStep{{advance: 30 * ms1, data: string(mustEncode(goText("hello")))}}
 			} else {
 				head, tail := wireStream(wire)
@@ -645,7 +645,7 @@ func TestStreamObsCompatibility(t *testing.T) {
 				t.Errorf("record fields = %v, want %v", keys, wantKeys)
 			}
 			wantFields(t, wire, rec, map[string]any{"provider": req.Role.Provider, "outcome": "completed", "error": nil, "wall_ms": int64(34), "provider_request_id": rec["provider_request_id"]})
-			if wire == "opencode-go" {
+			if wire == "openai-compatible" {
 				check := map[string]any{"first_byte_ms": nil, "ttft_ms": nil, "end_reason": nil, "stream_bytes": nil}
 				wantFields(t, wire, rec, check)
 			}

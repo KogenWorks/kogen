@@ -183,11 +183,11 @@ func (c *Cache) resolve(req Request) (key string, st CacheState) {
 
 // Render is the request body Respond would send, written for the role's provider with the
 // conversation's cache identity in place, without sending anything. A request the provider
-// cannot take (typed images on OpenCode Go or Anthropic) is refused here, before inference.
+// cannot take (typed images on Anthropic or OpenAI-compatible) is refused here, before inference.
 func (c *Client) Render(req Request) (map[string]any, error) {
 	info, ok := Lookup(req.Role.Provider)
 	if !ok {
-		return nil, sys.Fail("provider", "refused", "unknown provider "+req.Role.Provider, 4)
+		return nil, unknownProvider(req.Role.Provider)
 	}
 	_, st := c.cacheFor(req).resolve(req)
 	r, err := render(info, req, wireID(st.ID), st.Unsupported && (info.supergrok() || info.chatgpt()))
@@ -213,7 +213,7 @@ func (c *Client) Respond(ctx context.Context, s *sys.Session, req Request, obs O
 	}
 	info, ok := Lookup(req.Role.Provider)
 	if !ok {
-		return nil, sys.Fail("provider", "refused", "unknown provider "+req.Role.Provider, 4)
+		return nil, unknownProvider(req.Role.Provider)
 	}
 	if err := CheckSeams(s); err != nil {
 		return nil, err
@@ -811,11 +811,7 @@ func (r *run) exchangeChat(key string) (result, error) {
 	if key != "" {
 		header["Authorization"] = "Bearer " + key
 	}
-	path := chatPath
-	if k.info.compatible() {
-		path = "/chat/completions"
-	}
-	resp, err := r.post(ctx, k.origin()+path, header)
+	resp, err := r.post(ctx, k.origin()+"/chat/completions", header)
 	if err != nil {
 		return r.transportFailure(ctx, err)
 	}
@@ -854,15 +850,13 @@ func (r *run) exchangeChat(key string) (result, error) {
 	}
 	errObj, _ := asMap(response["error"])
 	f := failure{status: int64(resp.StatusCode), code: safeCode(errObj["code"]), typ: safeCode(errObj["type"])}
-	if k.info.compatible() {
-		// A self-hosted server's own refusal text (Ollama: "model 'x' not found, try pulling it
-		// first") is the fix the user needs; OpenCode Go's body is never shown.
-		msg, _ := errObj["message"].(string)
-		if s, ok := response["error"].(string); ok {
-			msg = s
-		}
-		f.message = hostMessage(msg, key)
+	// A self-hosted server's own refusal text (Ollama: "model 'x' not found, try pulling it
+	// first") is the fix the user needs.
+	msg, _ := errObj["message"].(string)
+	if s, ok := response["error"].(string); ok {
+		msg = s
 	}
+	f.message = hostMessage(msg, key)
 	status := resp.StatusCode
 	switch {
 	case status == 200:

@@ -131,8 +131,8 @@ func storedKey(home string, p Info) (string, error) {
 	return "", providerFail("login", "no usable "+p.Label+" key; "+loginHint(p))
 }
 
-// loginReason is the reason of a key login's failures: OpenCode Go says login_failed,
-// Anthropic login.
+// loginReason is the reason of a key login's failures: Anthropic says login,
+// every other key provider login_failed.
 func loginReason(p Info) string {
 	if p.Name == "anthropic" {
 		return "login"
@@ -141,7 +141,7 @@ func loginReason(p Info) string {
 }
 
 // loginKey saves the key read from the input privately (`kogen provider login
-// opencode-go|anthropic`): nothing is verified and no request is made. Whatever goes
+// anthropic`): nothing is verified and no request is made. Whatever goes
 // wrong, the previous credential keeps its bytes. A non-empty origin is saved with the key.
 func (k *call) loginKey(in Input, origin string) error {
 	p := k.info

@@ -6,13 +6,10 @@ import (
 	"unicode/utf8"
 )
 
-// OpenCode Go speaks streaming Chat Completions at /inference/go/openai/v1/chat/completions
-// (an OpenAI-compatible host at <base_url>/chat/completions):
+// OpenAI-compatible hosts speak streaming Chat Completions at <base_url>/chat/completions:
 // one JSON POST, one server-sent event stream (a plain JSON answer is still accepted). The complete received assistant message is kept (its
 // reasoning included) as opencode_go_message and replayed exactly once; the normalized text
 // and function calls only drive the tool loops.
-
-const chatPath = "/inference/go/openai/v1/chat/completions"
 
 func renderChat(info Info, req Request, id string, input []any) (rendered, error) {
 	if hasImage(input) {
@@ -48,12 +45,9 @@ func renderChat(info Info, req Request, id string, input []any) (rendered, error
 	if n := req.Budget.outputCeiling(); n > 0 {
 		body["max_tokens"] = n
 	}
-	if info.compatible() {
-		// A generic host gets no vendor routing field or header (strict hosts refuse unknown
-		// fields); its prefix cache still sees the frozen front and append-only history.
-		return rendered{body: body, mode: "implicit"}, nil
-	}
-	return rendered{body: body, headers: map[string]string{"x-opencode-session": id}, mode: "implicit"}, nil
+	// A generic host gets no vendor routing field or header (strict hosts refuse unknown
+	// fields); its prefix cache still sees the frozen front and append-only history.
+	return rendered{body: body, mode: "implicit"}, nil
 }
 
 // chatMessages renders the conversation: a received assistant message goes back as it came

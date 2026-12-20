@@ -24,10 +24,10 @@ func raRoutes() []raRoute {
 			resp, err := e.respond(Request{Input: user("x")})
 			return e, func() int { return len(f.requests()) }, resp, err
 		}},
-		{"opencode-go", "OpenCode Go", func(t *testing.T, mod func(*env), h ...handler) (*env, func() int, *Response, error) {
-			e, f := keyEnv(t, "opencode-go", h...)
+		{"openai-compatible", "OpenAI-compatible", func(t *testing.T, mod func(*env), h ...handler) (*env, func() int, *Response, error) {
+			e, f := compatKeyEnv(t, h...)
 			mod(e)
-			resp, err := e.c.Respond(context.Background(), e.s, Request{Role: goRole, Instructions: "p", Input: user("x")}, nil)
+			resp, err := e.c.Respond(context.Background(), e.s, Request{Role: f.chatRole(), Instructions: "p", Input: user("x")}, nil)
 			return e, func() int { return len(f.requests()) }, resp, err
 		}},
 		{"anthropic", "Anthropic", func(t *testing.T, mod func(*env), h ...handler) (*env, func() int, *Response, error) {
@@ -41,7 +41,7 @@ func raRoutes() []raRoute {
 
 func (r raRoute) ok() handler {
 	switch r.name {
-	case "opencode-go":
+	case "openai-compatible":
 		return textHandlerGo("done")
 	case "anthropic":
 		return claudeText("done")

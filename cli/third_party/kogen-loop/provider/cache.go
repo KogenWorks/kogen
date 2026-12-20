@@ -17,7 +17,6 @@ import (
 //
 //	ChatGPT      body prompt_cache_key and headers session_id, conversation_id
 //	SuperGrok    body prompt_cache_key
-//	OpenCode Go  header x-opencode-session
 //	Anthropic    no routing value; cache_control ephemeral on the last tool, the last
 //	             system block and the last block of the newest message
 //

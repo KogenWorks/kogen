@@ -20,7 +20,7 @@ import (
 func (c *Client) CheckLogin(ctx context.Context, s *sys.Session, role Role) error {
 	info, ok := Lookup(role.Provider)
 	if !ok {
-		return sys.Fail("provider", "refused", "unknown provider "+role.Provider, 4)
+		return unknownProvider(role.Provider)
 	}
 	if err := CheckSeams(s); err != nil {
 		return err
