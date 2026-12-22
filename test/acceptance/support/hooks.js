@@ -3,7 +3,7 @@ const { BeforeAll, Before, After, AfterAll, setParallelCanAssign, parallelCanAss
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawn } = require('node:child_process');
 const { REPO, NODE24, PYTHON_BIN, findProgram } = require('./world');
 
 // Cucumber workers are threads in this process; coordinator hooks prepare and clean this handoff.
@@ -11,6 +11,44 @@ const sharedManifest = path.join(os.tmpdir(), `kogen-acceptance-shared-${process
 const shared = { root: null, prefix: null, archive: null, source: null };
 // The real OAuth callback has one fixed port; other scenarios use isolated homes and ports.
 setParallelCanAssign(parallelCanAssignHelpers.atMostOnePicklePerTag(['@GPT-2']));
+
+// One host-wide exclusive lock serializes scenarios that make
+// `kogen provider login chatgpt` listen on 127.0.0.1:1455. Waiters block in flock until it is free.
+const listenerLock = path.join(os.tmpdir(), 'kogen-acceptance-sign-in-1455.lock');
+
+function startsListeningLogin(pickle) {
+  return pickle.steps.some(step => /^the caller runs "kogen provider login chatgpt"( in the background| with the sign-in redirect URL on stdin)$/.test(step.text));
+}
+
+function acquireListenerLock() {
+  return new Promise((resolve, reject) => {
+    const script = 'import fcntl, os, sys; fd = os.open(sys.argv[1], os.O_CREAT | os.O_RDWR, 0o600); fcntl.flock(fd, fcntl.LOCK_EX); sys.stdout.write("locked\\n"); sys.stdout.flush(); sys.stdin.read()';
+    const holder = spawn(PYTHON_BIN, ['-c', script, listenerLock], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    let acquired = false;
+    holder.stdout.setEncoding('utf8');
+    holder.stderr.setEncoding('utf8');
+    holder.stdout.on('data', chunk => {
+      stdout += chunk;
+      if (!acquired && stdout.includes('locked\n')) {
+        acquired = true;
+        resolve(() => new Promise(done => {
+          if (holder.exitCode !== null || holder.signalCode !== null) return done();
+          holder.once('close', () => done());
+          holder.stdin.end();
+        }));
+      }
+    });
+    holder.stderr.on('data', chunk => { stderr += chunk; });
+    holder.once('error', error => { if (!acquired) reject(error); });
+    holder.once('close', (code, signal) => {
+      if (!acquired) reject(new Error(`sign-in listener lock holder exited (${code ?? signal}): ${stderr.trim()}`));
+    });
+  });
+}
 
 const PLATFORM = process.platform === 'darwin' ? 'darwin-arm64' : 'linux-x86_64';
 
@@ -77,6 +115,9 @@ BeforeAll(async function () {
 });
 
 Before(async function ({ pickle }) {
+  if (startsListeningLogin(pickle)) {
+    this.releaseSignInListenerLock = await acquireListenerLock();
+  }
   this.prefix = shared.prefix;
   this.archive = shared.archive;
   this.sharedSource = shared.source;
@@ -90,7 +131,15 @@ After(async function () {
   try {
     await this.verifyWatchedCommandGroups();
   } finally {
-    await this.cleanup();
+    try {
+      await this.cleanup();
+    } finally {
+      if (this.releaseSignInListenerLock) {
+        const release = this.releaseSignInListenerLock;
+        this.releaseSignInListenerLock = null;
+        await release();
+      }
+    }
   }
 });
 

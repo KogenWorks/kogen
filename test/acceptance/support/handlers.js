@@ -24,6 +24,16 @@ const {
   intentFiles,
   counterFiles,
 } = require('./fake-servers');
+async function getRedirectWithLoginStderr(record, url) {
+  try {
+    return await getWithoutRedirect(url);
+  } catch (error) {
+    for (let i = 0; i < 50 && !record.stderr; i++) await new Promise(resolve => setTimeout(resolve, 20));
+    error.message = `${error.message}\nlogin stderr so far:\n${record.stderr}`;
+    throw error;
+  }
+}
+
 const { executorSteps } = require('./executor-steps');
 const { publicArchiveSteps } = require('./public-archive-modes');
 
@@ -1341,7 +1351,7 @@ async function dispatch(world, pattern, values, attachment) {
     const authorize = await getWithoutRedirect(authorizeUrl);
     assert.equal(authorize.status, 302);
     assert.ok(authorize.location);
-    const response = await getWithoutRedirect(authorize.location);
+    const response = await getRedirectWithLoginStderr(record, authorize.location);
     assert.ok(response.status >= 200 && response.status < 400);
     return;
   }
@@ -1352,7 +1362,7 @@ async function dispatch(world, pattern, values, attachment) {
     assert.equal(authorize.status, 302);
     const wrong = new URL(authorize.location);
     wrong.searchParams.set('state', 'wrong-state');
-    await getWithoutRedirect(wrong.toString());
+    await getRedirectWithLoginStderr(record, wrong.toString());
     return;
   }
   if (label === 'the authorization request used PKCE S256 and a fresh state') {
