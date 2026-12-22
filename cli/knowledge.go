@@ -26,6 +26,7 @@ type knowledgeJob struct {
 	Workspace string            `json:"workspace"`
 	Product   string            `json:"product"`
 	Server    string            `json:"server"`
+	QueueItem string            `json:"queue_item"`
 	Decisions []knowledge.Pin   `json:"decisions"`
 	Assets    []knowledge.Asset `json:"assets"`
 	Canon     bool              `json:"canon"`
@@ -98,6 +99,10 @@ func knowledgeSlug(job engineJob) (string, error) {
 	return cp.State.Slug, nil
 }
 
+func validKnowledgeID(s string) bool {
+	return filepath.IsLocal(s) && filepath.Base(s) == s && s != "." && !strings.ContainsAny(s, `/\`) && strings.IndexFunc(s, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) < 0
+}
+
 func prepareKnowledge(ctx context.Context, job *engineJob, path, tokenPath string) (func() error, error) {
 	cmd := job.inv.command
 	if cmd == "init" || cmd == "recover" {
@@ -121,7 +126,7 @@ func prepareKnowledge(ctx context.Context, job *engineJob, path, tokenPath strin
 	var in knowledgeJob
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || !filepath.IsLocal(in.ID) || filepath.Base(in.ID) != in.ID || in.ID == "." || strings.ContainsAny(in.ID, `/\`) || strings.IndexFunc(in.ID, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 || in.Slug == "" || in.Root != root || (!in.Canon && in.Product == "") {
+	if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || !validKnowledgeID(in.ID) || (in.QueueItem != "" && !validKnowledgeID(in.QueueItem)) || in.Slug == "" || in.Root != root || (!in.Canon && in.Product == "") || (in.QueueItem != "" && (in.Workspace == "" || in.Product == "" || in.Server == "")) {
 		return nil, errors.New("invalid knowledge job or checkout")
 	}
 	slug, err := knowledgeSlug(*job)
@@ -131,7 +136,7 @@ func prepareKnowledge(ctx context.Context, job *engineJob, path, tokenPath strin
 	if in.Slug != slug {
 		return nil, errors.New("knowledge job belongs to another Intent")
 	}
-	req := knowledge.Request{Root: root, RunID: "knowledge-" + in.ID, Workspace: in.Workspace, Product: in.Product, Server: in.Server, Decisions: in.Decisions, Assets: in.Assets}
+	req := knowledge.Request{Root: root, RunID: "knowledge-" + in.ID, Workspace: in.Workspace, Product: in.Product, Server: in.Server, QueueItem: in.QueueItem, Decisions: in.Decisions, Assets: in.Assets}
 	if in.Canon {
 		req.Canon = "kogen-canon"
 	}

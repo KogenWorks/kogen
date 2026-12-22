@@ -1,0 +1,74 @@
+{
+  "correct": {
+    "files": {
+      "cli/knowledge.go": {
+        "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -26,6 +26,7 @@\n \tWorkspace string            `json:\"workspace\"`\n \tProduct   string            `json:\"product\"`\n \tServer    string            `json:\"server\"`\n+\tQueueItem string            `json:\"queue_item,omitempty\"`\n \tDecisions []knowledge.Pin   `json:\"decisions\"`\n \tAssets    []knowledge.Asset `json:\"assets\"`\n \tCanon     bool              `json:\"canon\"`\n@@ -98,6 +99,10 @@\n \treturn cp.State.Slug, nil\n }\n \n+func validKnowledgeID(id string) bool {\n+\treturn filepath.IsLocal(id) && filepath.Base(id) == id && id != \".\" && !strings.ContainsAny(id, `/\\`) && strings.IndexFunc(id, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) < 0\n+}\n+\n func prepareKnowledge(ctx context.Context, job *engineJob, path, tokenPath string) (func() error, error) {\n \tcmd := job.inv.command\n \tif cmd == \"init\" || cmd == \"recover\" {\n@@ -121,7 +126,7 @@\n \tvar in knowledgeJob\n \tdec := json.NewDecoder(bytes.NewReader(data))\n \tdec.DisallowUnknownFields()\n-\tif dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || !filepath.IsLocal(in.ID) || filepath.Base(in.ID) != in.ID || in.ID == \".\" || strings.ContainsAny(in.ID, `/\\`) || strings.IndexFunc(in.ID, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 || in.Slug == \"\" || in.Root != root || (!in.Canon && in.Product == \"\") {\n+\tif dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || !validKnowledgeID(in.ID) || (in.QueueItem != \"\" && (!validKnowledgeID(in.QueueItem) || in.Product == \"\")) || in.Slug == \"\" || in.Root != root || (!in.Canon && in.Product == \"\") {\n \t\treturn nil, errors.New(\"invalid knowledge job or checkout\")\n \t}\n \tslug, err := knowledgeSlug(*job)\n@@ -131,7 +136,7 @@\n \tif in.Slug != slug {\n \t\treturn nil, errors.New(\"knowledge job belongs to another Intent\")\n \t}\n-\treq := knowledge.Request{Root: root, RunID: \"knowledge-\" + in.ID, Workspace: in.Workspace, Product: in.Product, Server: in.Server, Decisions: in.Decisions, Assets: in.Assets}\n+\treq := knowledge.Request{Root: root, RunID: \"knowledge-\" + in.ID, Workspace: in.Workspace, Product: in.Product, Server: in.Server, QueueItem: in.QueueItem, Decisions: in.Decisions, Assets: in.Assets}\n \tif in.Canon {\n \t\treq.Canon = \"kogen-canon\"\n \t}\n"
+      },
+      "docs/configuration.md": {
+        "patch": "--- a/docs/configuration.md\n+++ b/docs/configuration.md\n@@ -134,6 +134,10 @@\n - For Studio, supply the trusted `server`, `workspace`, `product` and\n   `decisions` as an array of exact accepted `id` and `revision` pairs.\n   Include the applicable approvals and permissions for the intended use.\n+- For a Studio queue item, supply optional `queue_item` (a single local path\n+  component with no spaces or control characters) with `server`, `workspace`,\n+  `product` and the token file; Kogen passes it to the coordinator to prepare\n+  screens, cited sources and brand files without pins.\n - For artwork, supply `assets` with the exact source, digest and approving\n   revision. See the [Coordinator requirements](https://github.com/KogenWorks/kogen-coordinator/blob/fe1e68a4da54d7a6b0963ea0217260b529f08e38/knowledge/README.md).\n   An empty array delivers no artwork. For a selected lockup referenced\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "omit queue_item forwarding to coordinator request",
+      "scenario": "Prepare Shape knowledge from a queue item",
+      "step": "Then knowledge-job-names-a-queue-item: prepareKnowledge for shape with queue_item \"item-7\" against a local httptest stand-in server succeeds and writes \".kogen/local/knowledge/cited/home.png\" with the stand-in bytes",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -136,7 +136,7 @@\n \tif in.Slug != slug {\n \t\treturn nil, errors.New(\"knowledge job belongs to another Intent\")\n \t}\n-\treq := knowledge.Request{Root: root, RunID: \"knowledge-\" + in.ID, Workspace: in.Workspace, Product: in.Product, Server: in.Server, QueueItem: in.QueueItem, Decisions: in.Decisions, Assets: in.Assets}\n+\treq := knowledge.Request{Root: root, RunID: \"knowledge-\" + in.ID, Workspace: in.Workspace, Product: in.Product, Server: in.Server, Decisions: in.Decisions, Assets: in.Assets}\n \tif in.Canon {\n \t\treq.Canon = \"kogen-canon\"\n \t}\n"
+        }
+      }
+    },
+    {
+      "name": "skip queue_item identifier validation",
+      "scenario": "Reject invalid queue_item values without writing knowledge",
+      "step": "Then knowledge-job-names-a-queue-item: prepareKnowledge for shape with the following invalid JSON queue_item values returns \"invalid knowledge job or checkout\" and writes no knowledge files",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -126,7 +126,7 @@\n \tvar in knowledgeJob\n \tdec := json.NewDecoder(bytes.NewReader(data))\n \tdec.DisallowUnknownFields()\n-\tif dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || !validKnowledgeID(in.ID) || (in.QueueItem != \"\" && (!validKnowledgeID(in.QueueItem) || in.Product == \"\")) || in.Slug == \"\" || in.Root != root || (!in.Canon && in.Product == \"\") {\n+\tif dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || !validKnowledgeID(in.ID) || (in.QueueItem != \"\" && in.Product == \"\") || in.Slug == \"\" || in.Root != root || (!in.Canon && in.Product == \"\") {\n \t\treturn nil, errors.New(\"invalid knowledge job or checkout\")\n \t}\n \tslug, err := knowledgeSlug(*job)\n"
+        }
+      }
+    },
+    {
+      "name": "ignore queue_item instead of refusing when product is missing",
+      "scenario": "Reject queue_item without product",
+      "step": "Then knowledge-job-names-a-queue-item: prepareKnowledge for shape with queue_item \"item-7\" and no product is refused and writes no knowledge files",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -126,7 +126,7 @@\n \tvar in knowledgeJob\n \tdec := json.NewDecoder(bytes.NewReader(data))\n \tdec.DisallowUnknownFields()\n-\tif dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || !validKnowledgeID(in.ID) || (in.QueueItem != \"\" && (!validKnowledgeID(in.QueueItem) || in.Product == \"\")) || in.Slug == \"\" || in.Root != root || (!in.Canon && in.Product == \"\") {\n+\tif dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || !validKnowledgeID(in.ID) || (in.QueueItem != \"\" && !validKnowledgeID(in.QueueItem)) || in.Slug == \"\" || in.Root != root || (!in.Canon && in.Product == \"\") {\n \t\treturn nil, errors.New(\"invalid knowledge job or checkout\")\n \t}\n \tslug, err := knowledgeSlug(*job)\n@@ -136,7 +136,10 @@\n \tif in.Slug != slug {\n \t\treturn nil, errors.New(\"knowledge job belongs to another Intent\")\n \t}\n-\treq := knowledge.Request{Root: root, RunID: \"knowledge-\" + in.ID, Workspace: in.Workspace, Product: in.Product, Server: in.Server, QueueItem: in.QueueItem, Decisions: in.Decisions, Assets: in.Assets}\n+\treq := knowledge.Request{Root: root, RunID: \"knowledge-\" + in.ID, Decisions: in.Decisions, Assets: in.Assets}\n+\tif in.Product != \"\" {\n+\t\treq.Workspace, req.Product, req.Server, req.QueueItem = in.Workspace, in.Product, in.Server, in.QueueItem\n+\t}\n \tif in.Canon {\n \t\treq.Canon = \"kogen-canon\"\n \t}\n"
+        }
+      }
+    },
+    {
+      "name": "skip knowledge verification on build for queue_item jobs",
+      "scenario": "Preserve approved queue item knowledge on Build and reject changed stand-in bytes",
+      "step": "Then knowledge-job-names-a-queue-item: after approval prepareKnowledge for build with queue_item \"item-7\" succeeds with unchanged \".kogen/local/knowledge/cited/home.png\" and refuses when the stand-in serves different picture bytes",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -173,6 +173,9 @@\n \t\t\treturn nil, errors.New(\"knowledge needs the same approved Intent\")\n \t\t}\n \t}\n+\tif cmd == \"build\" && in.QueueItem != \"\" {\n+\t\treturn nil, nil\n+\t}\n \tsnapshot, e := knowledge.Prepare(ctx, req)\n \tif e != nil {\n \t\treturn nil, e\n"
+        }
+      }
+    },
+    {
+      "name": "allow unknown fields in knowledge job JSON",
+      "scenario": "Keep jobs without queue_item working and still reject unknown fields",
+      "step": "Then knowledge-job-names-a-queue-item: prepareKnowledge accepts a job without queue_item and rejects a job with an unknown field \"unexpected_field\"",
+      "files": {
+        "cli/knowledge.go": {
+          "patch": "--- a/cli/knowledge.go\n+++ b/cli/knowledge.go\n@@ -125,7 +125,6 @@\n \t}\n \tvar in knowledgeJob\n \tdec := json.NewDecoder(bytes.NewReader(data))\n-\tdec.DisallowUnknownFields()\n \tif dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || !validKnowledgeID(in.ID) || (in.QueueItem != \"\" && (!validKnowledgeID(in.QueueItem) || in.Product == \"\")) || in.Slug == \"\" || in.Root != root || (!in.Canon && in.Product == \"\") {\n \t\treturn nil, errors.New(\"invalid knowledge job or checkout\")\n \t}\n"
+        }
+      }
+    },
+    {
+      "name": "omit queue_item from configuration docs",
+      "scenario": "Document queue_item in configuration docs",
+      "step": "Then knowledge-job-names-a-queue-item: \"docs/configuration.md\" documents \"queue_item\" in the dispatcher knowledge job description",
+      "files": {
+        "docs/configuration.md": {
+          "patch": "--- a/docs/configuration.md\n+++ b/docs/configuration.md\n@@ -134,10 +134,6 @@\n - For Studio, supply the trusted `server`, `workspace`, `product` and\n   `decisions` as an array of exact accepted `id` and `revision` pairs.\n   Include the applicable approvals and permissions for the intended use.\n-- For a Studio queue item, supply optional `queue_item` (a single local path\n-  component with no spaces or control characters) with `server`, `workspace`,\n-  `product` and the token file; Kogen passes it to the coordinator to prepare\n-  screens, cited sources and brand files without pins.\n - For artwork, supply `assets` with the exact source, digest and approving\n   revision. See the [Coordinator requirements](https://github.com/KogenWorks/kogen-coordinator/blob/fe1e68a4da54d7a6b0963ea0217260b529f08e38/knowledge/README.md).\n   An empty array delivers no artwork. For a selected lockup referenced\n"
+        }
+      }
+    }
+  ]
+}

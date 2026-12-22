@@ -134,6 +134,9 @@ The dispatcher generates the following fields.
 - For Studio, supply the trusted `server`, `workspace`, `product` and
   `decisions` as an array of exact accepted `id` and `revision` pairs.
   Include the applicable approvals and permissions for the intended use.
+- For a Studio queue item, supply optional `queue_item` alongside `server`,
+  `workspace`, `product` and the owner-only token file; `decisions` and
+  `assets` pins are not required.
 - For artwork, supply `assets` with the exact source, digest and approving
   revision. See the [Coordinator requirements](https://github.com/KogenWorks/kogen-coordinator/blob/fe1e68a4da54d7a6b0963ea0217260b529f08e38/knowledge/README.md).
   An empty array delivers no artwork. For a selected lockup referenced
