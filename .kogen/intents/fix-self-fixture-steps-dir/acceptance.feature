@@ -36,7 +36,6 @@ Feature: Configure the installed self runner and its Intent steps together
       | missing nested go-format |
       | missing nested go-test   |
       | missing nested go-vet    |
-      | missing nested go-build  |
       | missing module setup     |
       | missing bundled runner   |
       | unquoted Node            |

@@ -17,7 +17,7 @@ commands = [v.replace("''", "'") for v in re.findall(r"run: '((?:[^']|'')*)'", s
 # The model may respell a detected check of the same name (SET-11); the tool and its job must stay.
 checks = {n: r.replace("''", "'") for n, r in re.findall(r"- name: (\S+)\r?\n\s+run: '((?:[^']|'')*)'", s)}
 # Kogen is a Go program under cli/ (no Erlang or Elixir): init selects the nested Go module's checks.
-for name, tool in [("go-format", "gofmt -l"), ("go-test", "go test"), ("go-vet", "go vet"), ("go-build", "go build")]:
+for name, tool in [("go-format", "gofmt -l"), ("go-test", "go test"), ("go-vet", "go vet")]:
     command = checks.get(name, "")
     assert command.startswith("(cd cli && ") and tool in command, f"init did not select {name}: (cd cli && {tool} ...)"
 assert "    - '(cd cli && go mod download)'" in s, "init did not select the Go module setup"

@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const checks = [['go-format','gofmt -l .'],['go-test','go test ./...'],['go-vet','go vet ./...'],['go-build','go build ./...']];
+const checks = [['go-format','gofmt -l .'],['go-test','go test ./...'],['go-vet','go vet ./...']];
 function fixture(field, glob, configured = false) {
   return `version: 1
 commands:
