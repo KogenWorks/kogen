@@ -48,6 +48,8 @@ github.com/KogenAI/kogen-executor v0.0.0-20261221174321-3559c334b6c8 h1:Uxp1zA4C
 github.com/KogenAI/kogen-executor v0.0.0-20261221174321-3559c334b6c8/go.mod h1:WGMP4rLO/MzJEZm2XPKuoNXJoBzJtutrKl57AIGAiBo=
 github.com/KogenAI/kogen-executor v0.0.0-20261222030016-eee28fd11c23 h1:CBpGubBfMYVu5YcK3kJwQZ0C6LRecPzEuB1a2EXZC0o=
 github.com/KogenAI/kogen-executor v0.0.0-20261222030016-eee28fd11c23/go.mod h1:WGMP4rLO/MzJEZm2XPKuoNXJoBzJtutrKl57AIGAiBo=
+github.com/KogenAI/kogen-executor v0.0.0-20261222070626-a4cbd453b944 h1:BiYFpYXP4HggBxx0LbBSfj19jCfslxnljFZXkSNqenc=
+github.com/KogenAI/kogen-executor v0.0.0-20261222070626-a4cbd453b944/go.mod h1:WGMP4rLO/MzJEZm2XPKuoNXJoBzJtutrKl57AIGAiBo=
 github.com/KogenAI/kogen-review v0.0.0-20261215183041-e6ac3b3fc590 h1:DsQLzDlIJZKIonZ/D4tbreyvMyWVw1/M9mGTEvPl2lA=
 github.com/KogenAI/kogen-review v0.0.0-20261215183041-e6ac3b3fc590/go.mod h1:ZXhJXtDdJiKd7tDq8rd5k+O3Nh1i5nib5VUhvMxNQh0=
 github.com/KogenAI/kogen-review v0.0.0-20261218080249-cfcf39e1afd9 h1:qgUI1wR263AdyHcEQzgAo4WgRHY0ZMmR9StjnKPJAcg=
@@ -92,6 +94,8 @@ github.com/KogenAI/kogen-shaping v0.0.0-20261221231340-ec0f4cd5c6e2 h1:IpYkfMdAB
 github.com/KogenAI/kogen-shaping v0.0.0-20261221231340-ec0f4cd5c6e2/go.mod h1:m0ouGWVsstmDMo1bOEwrrp14/kicPQsox02TyQFBgU8=
 github.com/KogenAI/kogen-shaping v0.0.0-20261222014726-d23e25208665 h1:ukmABmB7jChxpABtHTiMvs5iQKC1pnHplmqlJgwcxM0=
 github.com/KogenAI/kogen-shaping v0.0.0-20261222014726-d23e25208665/go.mod h1:m0ouGWVsstmDMo1bOEwrrp14/kicPQsox02TyQFBgU8=
+github.com/KogenAI/kogen-shaping v0.0.0-20261222071359-7b9cab6b64fe h1:IMTzT7jbxMk331ZB9dTdNdUwRgBLR4Awpg/vCc5xEv8=
+github.com/KogenAI/kogen-shaping v0.0.0-20261222071359-7b9cab6b64fe/go.mod h1:m0ouGWVsstmDMo1bOEwrrp14/kicPQsox02TyQFBgU8=
 github.com/KogenAI/kogen-verification v0.0.0-20261214164103-898a75b1be26 h1:GhWo3wkqfx5pT4g4AhfYYSAlFMbPEizNYLmiuhZvscw=
 github.com/KogenAI/kogen-verification v0.0.0-20261214164103-898a75b1be26/go.mod h1:M9lLEJiiXWQ0F/ZCEBqpZKLmWC9BSbkEln2StKSUL70=
 github.com/KogenAI/kogen-verification v0.0.0-20261218080254-ab78c89028ad h1:s4mvMjOdn2fIKBEXnylcfL4FQDWk4DovRRJ9hzDdRq0=
