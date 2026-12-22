@@ -159,6 +159,9 @@ func (r *roundRun) lineReceived(b, received []byte) error {
 		case typ == "system" && sub == "init":
 		case typ == "system" && (sub == "hook_started" || sub == "hook_response" || sub == "plugin_install"):
 			return nil // the documented startup events that may precede init
+		case typ == "system":
+			r.ignore(typ, sub)
+			return nil
 		default:
 			return executor.Fail(executor.ReasonProtocol, "the first event was "+quoteBound(typ+"/"+sub)+", not system/init")
 		}
