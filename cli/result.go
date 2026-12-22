@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"io"
@@ -29,6 +30,7 @@ type stageResult struct {
 	Exit       int     `json:"exit"`
 	Seconds    float64 `json:"seconds"`
 	BuildID    string  `json:"build_id,omitempty"`
+	Run        string  `json:"run,omitempty"`
 	CardSHA256 string  `json:"card_sha256,omitempty"`
 	Commit     string  `json:"commit,omitempty"`
 }
@@ -86,6 +88,8 @@ func withResult(inv *invocation, project string, command func() int) int {
 		return command()
 	}
 	began := time.Now()
+	recordsDir := filepath.Join(project, ".kogen", "local", "records")
+	before := recordFiles(recordsDir)
 	stageSeen.err, stageSeen.partial, stageSeen.next, stageSeen.card, stageSeen.last, stageSeen.stopped, stageSeen.buildID = nil, "", "", "", "", "", ""
 	code := command()
 	noteLine(stageSeen.partial)
@@ -134,8 +138,118 @@ func withResult(inv *invocation, project string, command func() int) int {
 			}
 		}
 	}
+	r.Run = createdRecord(recordsDir, before, inv, r.BuildID)
 	writeResult(project, r)
 	return code
+}
+
+type recordStartLine struct {
+	Event   string `json:"event"`
+	Run     string `json:"run"`
+	At      string `json:"at"`
+	Command string `json:"command"`
+	Intent  string `json:"intent"`
+}
+
+func recordFiles(dir string) map[string]struct{} {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(entries))
+	for _, ent := range entries {
+		if !ent.IsDir() && strings.HasSuffix(ent.Name(), ".ndjson") {
+			seen[ent.Name()] = struct{}{}
+		}
+	}
+	return seen
+}
+
+func matchesStageRecordCommand(inv *invocation, cmd string) bool {
+	switch inv.command {
+	case "build":
+		return cmd == "build"
+	case "approve":
+		return cmd == "approve"
+	case "shape":
+		if inv.hash != "" {
+			return cmd == "refine" || cmd == "revise" || cmd == "shape"
+		}
+		return cmd == "shape"
+	default:
+		return false
+	}
+}
+
+func readRunStart(path string) (recordStartLine, bool) {
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return recordStartLine{}, false
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return recordStartLine{}, false
+	}
+	defer f.Close()
+	line, err := bufio.NewReader(f).ReadBytes('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return recordStartLine{}, false
+	}
+	var hdr recordStartLine
+	if json.Unmarshal(line, &hdr) != nil || hdr.Event != "run_start" {
+		return recordStartLine{}, false
+	}
+	return hdr, true
+}
+
+func createdRecord(dir string, before map[string]struct{}, inv *invocation, buildID string) string {
+	if inv.command == "build" && buildID != "" {
+		name := buildID + ".ndjson"
+		if _, existed := before[name]; existed {
+			return ""
+		}
+		hdr, ok := readRunStart(filepath.Join(dir, name))
+		if !ok || hdr.Intent != inv.slug || !matchesStageRecordCommand(inv, hdr.Command) {
+			return ""
+		}
+		if hdr.Run != "" && hdr.Run != buildID {
+			return ""
+		}
+		return buildID
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return ""
+	}
+	var bestID, bestAt string
+	var bestMod time.Time
+	for _, ent := range entries {
+		name := ent.Name()
+		if ent.IsDir() || !strings.HasSuffix(name, ".ndjson") {
+			continue
+		}
+		if _, existed := before[name]; existed {
+			continue
+		}
+		full := filepath.Join(dir, name)
+		hdr, ok := readRunStart(full)
+		if !ok || hdr.Intent != inv.slug || !matchesStageRecordCommand(inv, hdr.Command) {
+			continue
+		}
+		id := strings.TrimSuffix(name, ".ndjson")
+		if hdr.Run != "" && hdr.Run != id {
+			continue
+		}
+		info, err := ent.Info()
+		if err != nil {
+			continue
+		}
+		mod := info.ModTime()
+		if bestID == "" || hdr.At > bestAt || (hdr.At == bestAt && (mod.After(bestMod) || (mod.Equal(bestMod) && id > bestID))) {
+			bestID, bestAt, bestMod = id, hdr.At, mod
+		}
+	}
+	return bestID
 }
 
 // writeResult is best effort: the command's own exit code is never changed by it.

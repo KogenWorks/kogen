@@ -78,7 +78,7 @@ func TestRecheckRejectsNullCustodyLine(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			write(".kogen/local/shaping/fixture/events.ndjson", tc.lines)
-			_, err := recheck(context.Background(), sys.New(), root, "fixture", "contract_review")
+			_, err := recheck(context.Background(), sys.New(), root, "fixture", "contract_review", "")
 			var got *sys.Error
 			if !errors.As(err, &got) {
 				t.Fatalf("expected *sys.Error; received %v", err)

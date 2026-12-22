@@ -39,7 +39,7 @@ type recheckEvent struct {
 	} `json:"environment"`
 }
 
-func recheck(ctx context.Context, s *sys.Session, root, slug, gate string) (int, error) {
+func recheck(ctx context.Context, s *sys.Session, root, slug, gate, kogenVersion string) (int, error) {
 	fail := func(reason, text string, code int) (int, error) {
 		return 0, sys.Fail("intent", reason, text+"\n  gate: "+gate, code)
 	}
@@ -146,7 +146,7 @@ func recheck(ctx context.Context, s *sys.Session, root, slug, gate string) (int,
 	if _, err = repo.Materialize(tree, dir); err != nil {
 		return fail("recheck_runner_failure", err.Error(), 3)
 	}
-	in := shape.RecheckInput{Project: root, Pinned: dir, Slug: slug, DraftHash: hash}
+	in := shape.RecheckInput{Project: root, Pinned: dir, Slug: slug, DraftHash: hash, KogenVersion: kogenVersion}
 	for _, p := range props.Properties {
 		in.Properties = append(in.Properties, shape.RecheckProperty{Name: p.Name, Kind: p.Kind, Scenarios: p.Scenarios})
 	}

@@ -1,7 +1,10 @@
 # Retained prompt usage
 
 `kogen intent usage [RUN-ID] [--lineage] [--project DIR] [--json]` reads local
-retained evidence, without credentials, inference or account queries.
+retained evidence, without credentials, inference or account queries. It reads
+the older run, shaping and refinement logs under `.kogen/local/runs`,
+`.kogen/local/shaping` and `.kogen/local/refinements`, not the checkout-local
+run record in `.kogen/local/records` (see [run record](run-record.md)).
 The project is one canonical Git checkout (current checkout by default).
 Without a run ID it scans bounded Build, Shape and refinement history. A run ID
 selects one attempt; `--lineage` includes its root and descendants and requires

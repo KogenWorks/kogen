@@ -126,6 +126,14 @@ Inspection checks checkpoint presence now; checkpoint compatibility and all othe
 resume safety remain the authoritative resume command's responsibility.
 Context and completion use local integration records, not historical log streams.
 
+## Run records
+
+Checkout-local run records are written under `.kogen/local/records` (see
+[run record](run-record.md)). Stage results in
+`.kogen/local/results/<slug>/<stage>.json` include an optional `run` field
+naming the record id created during that command and omit it when no record was
+created.
+
 ## Usage investigation
 
 `intent usage [RUN-ID] [--lineage] [--project DIR] [--json]` is a separate,

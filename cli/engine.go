@@ -95,7 +95,8 @@ func runEngine(job engineJob) int {
 		return exitFor(sys.Fail("knowledge", "unavailable", knowledgeErr.Error(), 3))
 	}
 	tools := verify.ToolsFromInstall(job.root)
-	client := provider.NewClient(versionLine(job.root))
+	version := versionLine(job.root)
+	client := provider.NewClient(version)
 	var code int
 	var err error
 	var receipts claudeCodeReceipts
@@ -110,28 +111,28 @@ func runEngine(job engineJob) int {
 	}
 	switch inv.command {
 	case "init":
-		code, err = setup.Init(s.Context(), s, setup.InitInput{Client: client, Tools: tools})
+		code, err = setup.Init(s.Context(), s, setup.InitInput{Client: client, Tools: tools, KogenVersion: version})
 		if err == nil && code == 0 {
 			printReadiness(s, job.root, s.Cwd)
 		}
 	case "shape":
 		code, err = shape.Shape(s.Context(), s, shape.ShapeInput{Project: job.project, Slug: inv.slug, Revise: inv.hash,
-			DispatchRequest: job.dispatchRequest, Request: job.request, RequestPath: job.requestPath, Tools: tools, InstallRoot: job.root, Client: client, External: externalExecutor})
+			DispatchRequest: job.dispatchRequest, Request: job.request, RequestPath: job.requestPath, Tools: tools, InstallRoot: job.root, Client: client, External: externalExecutor, KogenVersion: version})
 	case "recheck":
-		code, err = recheck(s.Context(), s, job.project, inv.slug, inv.hash)
+		code, err = recheck(s.Context(), s, job.project, inv.slug, inv.hash, version)
 	case "approve":
 		code, err = shape.Approve(s.Context(), s, shape.ApproveInput{Project: job.project, Slug: inv.slug,
-			Hash: inv.hash, By: inv.by, Tools: tools})
+			Hash: inv.hash, By: inv.by, Tools: tools, KogenVersion: version})
 	case "build":
-		code, err = build.Build(s.Context(), s, build.Input{Deps: build.Deps{Client: client, Tools: tools, External: receipts.external},
+		code, err = build.Build(s.Context(), s, build.Input{Deps: build.Deps{Client: client, Tools: tools, External: receipts.external, KogenVersion: version},
 			Project: job.project, Slug: inv.slug, Context: job.diagnostic})
 	case "resume":
-		code, err = build.Resume(s.Context(), s, build.ResumeInput{Deps: build.Deps{Client: client, Tools: tools, External: receipts.external},
+		code, err = build.Resume(s.Context(), s, build.ResumeInput{Deps: build.Deps{Client: client, Tools: tools, External: receipts.external, KogenVersion: version},
 			Project: job.project, ID: inv.slug})
 	case "recover":
-		code, err = build.Recover(s.Context(), s, build.RecoverInput{Project: job.project, ID: inv.slug, Output: job.output})
+		code, err = build.Recover(s.Context(), s, build.RecoverInput{Project: job.project, ID: inv.slug, Output: job.output, KogenVersion: version})
 	case "resume-corrected":
-		in := build.ResumeInput{Deps: build.Deps{Client: client, Tools: tools, External: receipts.external},
+		in := build.ResumeInput{Deps: build.Deps{Client: client, Tools: tools, External: receipts.external, KogenVersion: version},
 			Project: job.project, ID: inv.slug}
 		var plan build.CorrectionPlan
 		plan, err = in.PrepareCorrection(s.Context(), s)

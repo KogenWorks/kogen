@@ -3,7 +3,10 @@
 `kogen intent export <run-id> --output <file> [--project <checkout>]` writes one
 small, versioned, closed JSON receipt of the retained native evidence of a Build
 lineage to a private file outside the checkout, so a runner can save it before it
-cleans up the disposable checkout. It is a read-only observation: it never calls a
+cleans up the disposable checkout. It reads the older retained logs and results
+under `.kogen/local/runs`, `.kogen/local/shaping` and `.kogen/local/refinements`,
+not the checkout-local run record in `.kogen/local/records` (see
+[run record](run-record.md)). It is a read-only observation: it never calls a
 provider, never needs credentials or an installed runtime, creates no usage store
 and changes no native evidence. It is wired beside `kogen intent usage` and
 `kogen intent inspect`, before any installed runtime is consulted, and reuses the
