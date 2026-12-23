@@ -1,13 +1,13 @@
 # kogen-loop
 
-kogen-loop is a standard-library Go library and standalone CLI for an agent loop. Every run requires a goal. After each model turn, the loop runs the caller’s check and sends unmet items back to the model. Only an empty list means success. A finish call or a text answer cannot bypass the check. [Kogen](https://github.com/KogenAI/kogen) uses the library and owns its own delivery policy. Learn more at https://kogen.dev.
+kogen-loop is a standard-library Go library and standalone CLI for an agent loop. Every run requires a goal. After each model turn, the loop runs the caller’s check and sends unmet items back to the model. Only an empty list means success. A finish call or a text answer cannot bypass the check. [Kogen](https://github.com/KogenWorks/kogen) uses the library and owns its own delivery policy. Learn more at https://kogen.dev.
 
 ## Build and run
 
 Install Go 1.27.2 (see `go.mod`), then clone and build:
 
 ```sh
-git clone https://github.com/KogenAI/kogen-loop.git
+git clone https://github.com/KogenWorks/kogen-loop.git
 cd kogen-loop
 go build -o bin/kogen-loop ./cmd/kogen-loop
 bin/kogen-loop capabilities --json
