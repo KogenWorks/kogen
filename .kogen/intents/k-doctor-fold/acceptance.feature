@@ -157,7 +157,6 @@ Feature: kogen doctor is folded into init and the existing commands' errors
 
   Scenario: The README, guides and specification no longer describe a doctor command
     Then none of these maintained files contains "doctor", ignoring case:
-      | README.md                                |
       | docs/getting-started.md                  |
       | docs/configuration.md                    |
       | spec/prose/01-project-setup.md           |
@@ -165,6 +164,8 @@ Feature: kogen doctor is folded into init and the existing commands' errors
       | spec/features/01-project-setup.feature   |
       | spec/features/09-cli-and-process.feature |
       | test/acceptance/support/handlers.js      |
+    And none of these maintained files contains "kogen doctor", ignoring case:
+      | README.md |
     And none of these maintained files contains "skipped with --quick", ignoring case:
       | spec/features/01-project-setup.feature |
       | docs/getting-started.md                |

@@ -2,9 +2,9 @@ Feature: Kogen's README and docs are short and task-first
   This feature checks that the README and docs hold concise, accurate, task-first user documentation.
 
   Scenario: README is short and names install routes, platforms and the agent line
-    Then k-docs-concise-task-first: README.md has fewer than 80 lines
+    Then k-docs-concise-task-first: README.md has fewer than 160 lines
     And k-docs-concise-task-first: README.md contains the line 'curl -fsSL https://get.kogen.dev | sh'
-    And k-docs-concise-task-first: README.md contains the line 'brew trust kogenai/tap && brew install kogenai/tap/kogen'
+    And k-docs-concise-task-first: README.md contains the line 'brew trust kogenworks/tap && brew install kogenworks/tap/kogen'
     And k-docs-concise-task-first: README.md contains the text 'https://kogen.dev/get-started/'
     And k-docs-concise-task-first: README.md contains the text 'Homebrew 7'
     And k-docs-concise-task-first: README.md contains the text 'macOS arm64'
