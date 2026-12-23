@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"os"
 
-	"kogen/internal/claudecode"
+	"github.com/KogenAI/kogen-executor/executor/claudecode"
 )
 
 func main() {

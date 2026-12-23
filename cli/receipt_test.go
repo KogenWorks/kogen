@@ -3,8 +3,12 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
+	"os/exec"
+	"os/signal"
 	"path/filepath"
+	"syscall"
 	"testing"
 
 	"github.com/KogenAI/kogen-executor/executor"
@@ -43,6 +47,53 @@ func TestPublishClaudeCodeReceiptPreservesPermissions(t *testing.T) {
 	}
 	if len(entries) != 1 || entries[0].Name() != "result.json" {
 		t.Fatalf("unexpected files after publication: %v", entries)
+	}
+}
+
+// A file size limit fails the write after the temporary file exists. The limit holds for a whole
+// process, so the publication runs in a test process of its own.
+func TestPublishClaudeCodeReceiptFailedWriteKeepsTheOldResult(t *testing.T) {
+	const childDir = "KOGEN_TEST_FAILED_RECEIPT_DIR"
+	const old = "{\"status\":\"landed\"}\n"
+	if dir, child := os.LookupEnv(childDir); child {
+		// The kernel signals the write that passes the limit; ignored, the write returns EFBIG.
+		signal.Ignore(syscall.SIGXFSZ)
+		var limit syscall.Rlimit
+		if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &limit); err != nil {
+			t.Fatal(err)
+		}
+		if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: 8, Max: limit.Max}); err != nil {
+			t.Fatal(err)
+		}
+		err := publishClaudeCodeReceipt(filepath.Join(dir, "result.json"), []byte("{\"status\":\"landed\",\"claude_code_version\":\"2.1.318\"}\n"))
+		if !errors.Is(err, syscall.EFBIG) {
+			t.Fatalf("publish: got error %v, want %v", err, syscall.EFBIG)
+		}
+		return
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "result.json")
+	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	child := exec.Command(os.Args[0], "-test.run=^"+t.Name()+"$", "-test.count=1")
+	child.Env = append(os.Environ(), childDir+"="+dir)
+	if out, err := child.CombinedOutput(); err != nil {
+		t.Fatalf("publication under a file size limit: %v\n%s", err, out)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != old {
+		t.Errorf("result: got %q, want %q", got, old)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "result.json" {
+		t.Errorf("files: got %v, want only result.json", entries)
 	}
 }
 

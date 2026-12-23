@@ -1,0 +1,24 @@
+{
+  "deferred": "Controls cannot write under .kogen or features/steps, and this change is mostly the deletion of files there and the approved replacement of one driver there. The reference run proves the receipt and kept-driver scenarios; the other three need the replacement and the deletions that Build makes.",
+  "correct": {
+    "files": {
+      "cli/receipt_test.go": {
+        "patch": "--- a/cli/receipt_test.go\n+++ b/cli/receipt_test.go\n@@ -1,10 +1,13 @@\n package main\n \n import (\n+\t\"bytes\"\n \t\"context\"\n \t\"encoding/json\"\n+\t\"errors\"\n \t\"os\"\n \t\"path/filepath\"\n+\t\"syscall\"\n \t\"testing\"\n \n \t\"github.com/KogenAI/kogen-executor/executor\"\n@@ -46,6 +49,46 @@\n \t}\n }\n \n+func TestPublishClaudeCodeReceiptFailedWriteKeepsOldResult(t *testing.T) {\n+\tdir := t.TempDir()\n+\tpath := filepath.Join(dir, \"result.json\")\n+\toriginal := \"{\\\"status\\\":\\\"landed\\\"}\\n\"\n+\tif err := os.WriteFile(path, []byte(original), 0o600); err != nil {\n+\t\tt.Fatal(err)\n+\t}\n+\t// The limit stops the write after 1024 of the 4096 bytes, as a full disk does.\n+\tvar old syscall.Rlimit\n+\tif err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &old); err != nil {\n+\t\tt.Fatal(err)\n+\t}\n+\tlimited := old\n+\tlimited.Cur = 1024\n+\tif err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &limited); err != nil {\n+\t\tt.Fatal(err)\n+\t}\n+\tfailure := publishClaudeCodeReceipt(path, bytes.Repeat([]byte(\"x\"), 4096))\n+\tif err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &old); err != nil {\n+\t\tt.Fatal(err)\n+\t}\n+\tif !errors.Is(failure, syscall.EFBIG) {\n+\t\tt.Fatalf(\"publish: got error %v, want %v\", failure, syscall.EFBIG)\n+\t}\n+\tgot, err := os.ReadFile(path)\n+\tif err != nil {\n+\t\tt.Fatal(err)\n+\t}\n+\tif string(got) != original {\n+\t\tt.Errorf(\"result: got %d bytes %.40q, want %q\", len(got), got, original)\n+\t}\n+\tentries, err := os.ReadDir(dir)\n+\tif err != nil {\n+\t\tt.Fatal(err)\n+\t}\n+\tif len(entries) != 1 || entries[0].Name() != \"result.json\" {\n+\t\tt.Errorf(\"files after the failed write: got %v, want only result.json\", entries)\n+\t}\n+}\n+\n // The engine's receipt decorator consumes the adapter's public start event.\n // Real runtime selection and interleaved processes are covered by acceptance.\n type receiptStartExecutor struct {\n"
+      }
+    }
+  },
+  "unproven": [
+    {
+      "scenario": "The 22 named Intents have no acceptance left",
+      "needs": "features/steps/active-runtime-must-be-executable__driver/main.go"
+    },
+    {
+      "scenario": "The later Intent that tests the copy has no acceptance left",
+      "needs": "features/steps/active-runtime-must-be-executable__driver/main.go"
+    },
+    {
+      "scenario": "The kept driver imports the adapter of kogen-executor",
+      "needs": "features/steps/active-runtime-must-be-executable__driver/main.go"
+    }
+  ]
+}
