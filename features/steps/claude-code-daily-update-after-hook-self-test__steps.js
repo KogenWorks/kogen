@@ -112,7 +112,7 @@ function denied(name, input, id) {
   for (const entry of (settings.hooks && settings.hooks.PreToolUse) || []) {
     if (!new RegExp('^(?:' + (entry.matcher || '.*') + ')$').test(name)) continue;
     for (const hook of entry.hooks || []) {
-      const stdin = J({ session_id: sessionId, cwd, hook_event_name: 'PreToolUse', permission_mode: 'acceptEdits', tool_name: name, tool_input: input, tool_use_id: id });
+      const stdin = J({ session_id: sessionId, cwd, hook_event_name: 'PreToolUse', permission_mode: flag('--permission-mode'), tool_name: name, tool_input: input, tool_use_id: id });
       const r = cp.spawnSync(hook.command, hook.args || [], { input: stdin, cwd, env: process.env, encoding: 'utf8' });
       const code = r.error ? 127 : r.status;
       if (code === 2 || /"permissionDecision"\\s*:\\s*"deny"/.test(r.stdout || '')) d = true;
@@ -137,7 +137,7 @@ function blocks(text) {
   return bs.filter(Boolean).map(b => (b.type === 'tool_use' ? { type: 'tool_use', id: b.id, name: b.name, input: b.json ? JSON.parse(b.json) : (b.input || {}) } : { type: 'text', text: b.text || '' }));
 }
 (async () => {
-  out({ type: 'system', subtype: 'init', cwd, session_id: sessionId, tools: ['Edit', 'Write'], mcp_servers: [], model: flag('--model') || 'claude-sonnet-5-5', permissionMode: 'acceptEdits', apiKeySource: 'none', claude_code_version: ${J(version)} });
+  out({ type: 'system', subtype: 'init', cwd, session_id: sessionId, tools: ['Edit', 'Write'], mcp_servers: [], model: flag('--model') || 'claude-sonnet-5-5', permissionMode: flag('--permission-mode'), apiKeySource: 'none', claude_code_version: ${J(version)} });
   const messages = [{ role: 'user', content: 'run the self-test' }];
   for (let turn = 0; turn < 8; turn++) {
     const r = await post({ model: flag('--model') || 'claude-sonnet-5-5', max_tokens: 1024, stream: true, messages });

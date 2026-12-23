@@ -119,6 +119,28 @@ func TestClaudeCodeReceiptsOwnStartIdentity(t *testing.T) {
 	}
 }
 
+func TestClaudeCodeReceiptsSourceOfAStartEvent(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		event map[string]any
+		want  string
+	}{
+		{"names none", map[string]any{"event": "executor_started", "claude_code_version": "2.1.318 (Claude Code)"}, "pinned"},
+		{"names updated", map[string]any{"event": "executor_started", "claude_code_version": "2.1.319 (Claude Code)", "claude_code_source": "updated"}, "updated"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var r claudeCodeReceipts
+			e := receiptExecutor{Executor: receiptStartExecutor{event: tc.event}, receipts: &r}
+			if _, err := e.Start(t.Context(), executor.Task{RunID: "A", Role: executor.RoleBuild}, nil); err != nil {
+				t.Fatal(err)
+			}
+			if got := r.byRun["A"].source; got != tc.want {
+				t.Errorf("source: got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestClaudeCodeReceiptsStampIgnoresNonLocalRunIDs(t *testing.T) {
 	for _, tc := range []struct{ name, id string }{
 		{"empty", ""},

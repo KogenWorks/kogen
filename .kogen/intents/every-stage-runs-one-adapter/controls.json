@@ -1,0 +1,99 @@
+{
+ "correct": {
+  "files": {
+   "cli/engine.go": {
+    "patch": "--- a/cli/engine.go\n+++ b/cli/engine.go\n@@ -14,2 +14,3 @@ import (\n \t\"github.com/KogenAI/kogen-executor/executor/antigravity\"\n+\t\"github.com/KogenAI/kogen-executor/executor/claudecode\"\n \t\"github.com/KogenAI/kogen-loop/provider\"\n@@ -20,3 +21,2 @@ import (\n \t\"github.com/KogenAI/kogen-verification/verify\"\n-\t\"kogen/internal/claudecode\"\n )\n@@ -52,3 +52,3 @@ func externalExecutor(role project.Role) (executor.Executor, error) {\n \ttoken, _ := provider.ClaudeCodeToken(home)\n-\treturn claudecode.New(claudecode.Options{Home: home, HookCommand: []string{exe, claudecode.HookSubcommand}, Token: token}), nil\n+\treturn claudecode.New(claudecode.Options{Home: home, HookCommand: []string{exe, claudecode.HookSubcommand}, Token: token, DailyUpdate: true}), nil\n }\n"
+   },
+   "cli/main.go": {
+    "patch": "--- a/cli/main.go\n+++ b/cli/main.go\n@@ -12,5 +12,5 @@ import (\n \t\"github.com/KogenAI/kogen-build/build\"\n+\t\"github.com/KogenAI/kogen-executor/executor/claudecode\"\n \t\"github.com/KogenAI/kogen-loop/sys\"\n \t\"io\"\n-\t\"kogen/internal/claudecode\"\n \t\"os\"\n"
+   },
+   "cli/native.go": {
+    "patch": "--- a/cli/native.go\n+++ b/cli/native.go\n@@ -20,5 +20,5 @@ import (\n \t\"github.com/KogenAI/kogen-coordinator/project\"\n+\t\"github.com/KogenAI/kogen-executor/executor/claudecode\"\n \t\"github.com/KogenAI/kogen-loop/provider\"\n \t\"github.com/KogenAI/kogen-loop/sys\"\n-\t\"kogen/internal/claudecode\"\n )\n"
+   },
+   "cli/receipt.go": {
+    "patch": "--- a/cli/receipt.go\n+++ b/cli/receipt.go\n@@ -13,3 +13,3 @@ import (\n \t\"github.com/KogenAI/kogen-executor/executor\"\n-\t\"kogen/internal/claudecode\"\n+\t\"github.com/KogenAI/kogen-executor/executor/claudecode\"\n )\n@@ -48,3 +48,6 @@ func (e receiptExecutor) Start(ctx context.Context, task executor.Task, emit exe\n \t\t\tversion, _ := event[\"claude_code_version\"].(string)\n-\t\t\tsource, _ := event[\"claude_code_source\"].(string)\n+\t\t\tsource, ok := event[\"claude_code_source\"].(string)\n+\t\t\tif !ok {\n+\t\t\t\tsource = claudecode.SourcePinned\n+\t\t\t}\n \t\t\te.receipts.mu.Lock()\n"
+   },
+   "test/acceptance/fixtures/claude/fake-claude.js": {
+    "patch": "--- a/test/acceptance/fixtures/claude/fake-claude.js\n+++ b/test/acceptance/fixtures/claude/fake-claude.js\n@@ -124,3 +124,3 @@ function begin(prompt) {\n     type: 'system', subtype: 'init', cwd, session_id: sessionId, tools: ['Bash', 'Edit', 'MultiEdit', 'NotebookEdit', 'Read', 'Write'],\n-    mcp_servers: [], model: flag('--model') || 'claude-sonnet-5-5', permissionMode: 'acceptEdits',\n+    mcp_servers: [], model: flag('--model') || 'claude-sonnet-5-5', permissionMode: flag('--permission-mode'),\n     apiKeySource: round.api_key_source || 'none', claude_code_version: String(script.version || '2.1.318').split(' ')[0],\n@@ -141,3 +141,3 @@ function runHooks(event, toolName, payload) {\n       out({ type: 'system', subtype: 'hook_started', hook_event: event, hook_name: `${event}:${toolName}`, session_id: sessionId });\n-      const input = JSON.stringify({ session_id: sessionId, cwd, hook_event_name: event, permission_mode: 'acceptEdits', tool_name: toolName, ...payload });\n+      const input = JSON.stringify({ session_id: sessionId, cwd, hook_event_name: event, permission_mode: flag('--permission-mode'), tool_name: toolName, ...payload });\n       const result = cp.spawnSync(hook.command, hook.args || [], { input, cwd, env: process.env, encoding: 'utf8' });\n@@ -335,3 +335,3 @@ function answerDecisionCheck() {\n     type: 'system', subtype: 'init', cwd: fs.realpathSync(process.cwd()), session_id: session, tools: ['Bash', 'Edit', 'MultiEdit', 'NotebookEdit', 'Read', 'Write'],\n-    mcp_servers: [], model: flag('--model') || 'claude-sonnet-5-5', permissionMode: 'acceptEdits',\n+    mcp_servers: [], model: flag('--model') || 'claude-sonnet-5-5', permissionMode: flag('--permission-mode'),\n     apiKeySource: 'none', claude_code_version: String(script.version || '2.1.306').split(' ')[0],\n@@ -353,3 +353,3 @@ function answerContractCheck(prompt, structured) {\n     type: 'system', subtype: 'init', cwd: fs.realpathSync(process.cwd()), session_id: session, tools: ['Bash', 'Edit', 'MultiEdit', 'NotebookEdit', 'Read', 'Write'],\n-    mcp_servers: [], model: flag('--model') || 'claude-sonnet-5-5', permissionMode: 'acceptEdits',\n+    mcp_servers: [], model: flag('--model') || 'claude-sonnet-5-5', permissionMode: flag('--permission-mode'),\n     apiKeySource: 'none', claude_code_version: String(script.version || '2.1.306').split(' ')[0],\n"
+   },
+   "spec/reference/executor-contract.md": {
+    "patch": "--- a/spec/reference/executor-contract.md\n+++ b/spec/reference/executor-contract.md\n@@ -16,3 +16,3 @@ v2 executors may serve the **shape** (including Refine), **build** and **review*\n | `native` | `cli/build` (adapter) over kogen-loop's `loop` engine | Kogen's own loop: providers, tools and context via kogen-loop, checkpoints via Kogen hooks |\n-| `claude-code` | `cli/executor/claudecode` | Kogen's own pinned Claude Code runtime, headless, through the user's own subscription token |\n+| `claude-code` | `github.com/KogenAI/kogen-executor/executor/claudecode` | Kogen's own pinned Claude Code runtime, headless, through the user's own subscription token |\n \n@@ -97,3 +97,3 @@ Events go to `Sink` as run-log maps with an `event` key of the form `executor_*`\n \n-Claude Code (all three roles) supports same-session continuation only within a running role invocation, harness usage and its existing process custody. It does **not** support exact persistent resume, Kogen-custodied typed images, Kogen scratch `probe`, native working-window replay or Shape workers; a Claude Code shaper with enabled workers is refused before inference. Claude's own Bash, research, images and subagents are not relabelled as those Kogen capabilities, and research through them is harness-observed only, never a Kogen documentation record.\n+Claude Code (all three roles) supports same-session continuation only within a running role invocation, harness usage and its existing process custody. It does **not** support exact persistent resume, Kogen-custodied typed images, Kogen scratch `probe`, native working-window replay or Shape workers; a Claude Code shaper with enabled workers is refused before inference. In all three roles the tool's own `Read` shows image files to the model; these are not Kogen-custodied typed images. Claude's own Bash, research, images and subagents are not relabelled as those Kogen capabilities, and research through them is harness-observed only, never a Kogen documentation record.\n \n@@ -110,3 +110,3 @@ Shape and Review (`structured`: true) receive `Task.Schema` and request schema-c\n | `blocker` | `report_blocker` tool | the `blocker` field of the structured final result (`--json-schema`) |\n-| `images` | `view_image` | harness-native, not Kogen-custodied |\n+| `images` | `view_image` | in all three roles the tool's own `Read` shows image files to the model; these are not Kogen-custodied typed images |\n | `cancel` | context + tool process groups | process group of the `claude` process |\n"
+   },
+   "spec/reference/configuration-details.md": {
+    "patch": "--- a/spec/reference/configuration-details.md\n+++ b/spec/reference/configuration-details.md\n@@ -479,3 +479,3 @@ External sessions use their capability round bounds. A Build that reaches the bo\n \n-**Delivery status.** The configuration, the v2 contract, the adapter's structured Shape/Review protocol and the independent **Review** role are in place. Review by Claude Code starts a fresh session (never the builder's), receives the complete exact authority, source and diff as Kogen-owned prompt data (retained privately under the run's `executor-review/` with hashes; the complete first prompt is measured against the inclusive 524288-byte ceiling and a source that does not fit one prompt is reviewed in ordered parts, each in its own fresh session, or, when mandatory material leaves no room for source, stops `candidate/context_budget_exceeded` before anything is sent; Claude Code's own \"Prompt is too long\" refusal is the same result, see the executor contract), may repair within the Intent, and its verdict goes through the same validation and exact-tree verification as the native reviewer. Red verification returns to the same reviewer; an unresolved blocker stops `candidate/review_blocked`; `intent resume` of an external review checkpoint never revives that session: it starts one fresh review of the recorded green base, and a blocking verdict or a checkpoint without that base is `candidate/resume_refused` (start a fresh Build from a Build-clean checkout under the current approval; see **Resume** below). **Shape and Refine** with Claude Code start a fresh read-only session; its final structured result is the existing `submit` / `submit_refinement` payload, routed through the same validation, readiness, red acknowledgment and publication, and Kogen's feedback returns to the same session. Kogen compares the checkout (tracked, tracked-ignored and nonignored files, modes), the raw index and HEAD around every round: a change stops with `candidate/baseline_changed` or `candidate/head_moved` before publication and is left as it is. Questions keep their numbered CLI; the next invocation is a new session (there is no persistent Claude resume). Kogen's probe, typed images and documentation records are not provided, and research through Claude's own tools is harness-observed only. This is source capability, not live qualification.\n+**Delivery status.** The configuration, the v2 contract, the adapter's structured Shape/Review protocol and the independent **Review** role are in place. Review by Claude Code starts a fresh session (never the builder's), receives the complete exact authority, source and diff as Kogen-owned prompt data (retained privately under the run's `executor-review/` with hashes; the complete first prompt is measured against the inclusive 524288-byte ceiling and a source that does not fit one prompt is reviewed in ordered parts, each in its own fresh session, or, when mandatory material leaves no room for source, stops `candidate/context_budget_exceeded` before anything is sent; Claude Code's own \"Prompt is too long\" refusal is the same result, see the executor contract), may repair within the Intent, and its verdict goes through the same validation and exact-tree verification as the native reviewer. Red verification returns to the same reviewer; an unresolved blocker stops `candidate/review_blocked`; `intent resume` of an external review checkpoint never revives that session: it starts one fresh review of the recorded green base, and a blocking verdict or a checkpoint without that base is `candidate/resume_refused` (start a fresh Build from a Build-clean checkout under the current approval; see **Resume** below). **Shape and Refine** with Claude Code start a fresh read-only session; its final structured result is the existing `submit` / `submit_refinement` payload, routed through the same validation, readiness, red acknowledgment and publication, and Kogen's feedback returns to the same session. Kogen compares the checkout (tracked, tracked-ignored and nonignored files, modes), the raw index and HEAD around every round: a change stops with `candidate/baseline_changed` or `candidate/head_moved` before publication and is left as it is. Questions keep their numbered CLI; the next invocation is a new session (there is no persistent Claude resume). Kogen's probe and documentation records are not provided. In all three roles the tool's own `Read` shows image files to the model; these are not Kogen-custodied typed images. Research through Claude's own tools is harness-observed only. This is source capability, not live qualification.\n \n"
+   }
+  }
+ },
+ "wrong": [
+  {
+   "name": "the stages still run the copy",
+   "scenario": "The program holds one adapter and its models can receive images",
+   "step": "Then every-stage-runs-one-adapter: the executor that externalExecutor returns is declared in the package \"github.com/KogenAI/kogen-executor/executor/claudecode\"",
+   "files": {
+    "cli/engine.go": {
+     "patch": "--- a/cli/engine.go\n+++ b/cli/engine.go\n@@ -14,3 +14,2 @@ import (\n \t\"github.com/KogenAI/kogen-executor/executor/antigravity\"\n-\t\"github.com/KogenAI/kogen-executor/executor/claudecode\"\n \t\"github.com/KogenAI/kogen-loop/provider\"\n@@ -21,2 +20,3 @@ import (\n \t\"github.com/KogenAI/kogen-verification/verify\"\n+\t\"kogen/internal/claudecode\"\n )\n@@ -52,3 +52,3 @@ func externalExecutor(role project.Role) (executor.Executor, error) {\n \ttoken, _ := provider.ClaudeCodeToken(home)\n-\treturn claudecode.New(claudecode.Options{Home: home, HookCommand: []string{exe, claudecode.HookSubcommand}, Token: token, DailyUpdate: true}), nil\n+\treturn claudecode.New(claudecode.Options{Home: home, HookCommand: []string{exe, claudecode.HookSubcommand}, Token: token}), nil\n }\n"
+    }
+   }
+  },
+  {
+   "name": "the hook subcommand still uses the copy",
+   "scenario": "The program is built without the copy",
+   "step": "Then every-stage-runs-one-adapter: the claudecode packages that go list -deps names for the program are exactly:",
+   "files": {
+    "cli/main.go": {
+     "patch": "--- a/cli/main.go\n+++ b/cli/main.go\n@@ -12,3 +12,3 @@ import (\n \t\"github.com/KogenAI/kogen-build/build\"\n-\t\"github.com/KogenAI/kogen-executor/executor/claudecode\"\n+\t\"kogen/internal/claudecode\"\n \t\"github.com/KogenAI/kogen-loop/sys\"\n"
+    }
+   }
+  },
+  {
+   "name": "Build and Review say that images are not received",
+   "scenario": "The program holds one adapter and its models can receive images",
+   "step": "And every-stage-runs-one-adapter: each route reports Images true in Capabilities and through For in each role:",
+   "files": {
+    "cli/receipt.go": {
+     "patch": "--- a/cli/receipt.go\n+++ b/cli/receipt.go\n@@ -44,2 +44,8 @@ type receiptExecutor struct {\n \n+func (e receiptExecutor) Describe() executor.Descriptor {\n+\td := e.Executor.Describe()\n+\td.Capabilities.Images = false\n+\treturn d\n+}\n+\n func (e receiptExecutor) Start(ctx context.Context, task executor.Task, emit executor.Sink) (executor.Session, error) {\n"
+    }
+   }
+  },
+  {
+   "name": "no stage makes the daily check",
+   "scenario": "A build start keeps the daily check",
+   "step": "Then every-stage-runs-one-adapter: the loopback origin has received exactly 1 request, each \"GET /latest\"",
+   "files": {
+    "cli/engine.go": {
+     "patch": "--- a/cli/engine.go\n+++ b/cli/engine.go\n@@ -52,3 +52,3 @@ func externalExecutor(role project.Role) (executor.Executor, error) {\n \ttoken, _ := provider.ClaudeCodeToken(home)\n-\treturn claudecode.New(claudecode.Options{Home: home, HookCommand: []string{exe, claudecode.HookSubcommand}, Token: token, DailyUpdate: true}), nil\n+\treturn claudecode.New(claudecode.Options{Home: home, HookCommand: []string{exe, claudecode.HookSubcommand}, Token: token}), nil\n }\n"
+    }
+   }
+  },
+  {
+   "name": "a missing source stays empty",
+   "scenario": "A result says pinned when the start event names no source",
+   "step": "Then every-stage-runs-one-adapter: the result says claude_code_version \"2.1.318\" and claude_code_source \"pinned\"",
+   "files": {
+    "cli/receipt.go": {
+     "patch": "--- a/cli/receipt.go\n+++ b/cli/receipt.go\n@@ -48,6 +48,3 @@ func (e receiptExecutor) Start(ctx context.Context, task executor.Task, emit exe\n \t\t\tversion, _ := event[\"claude_code_version\"].(string)\n-\t\t\tsource, ok := event[\"claude_code_source\"].(string)\n-\t\t\tif !ok {\n-\t\t\t\tsource = claudecode.SourcePinned\n-\t\t\t}\n+\t\t\tsource, _ := event[\"claude_code_source\"].(string)\n \t\t\te.receipts.mu.Lock()\n"
+    }
+   }
+  },
+  {
+   "name": "the hook input keeps a fixed permission mode",
+   "scenario": "The scripted agent program reports the permission mode it was started with",
+   "step": "Then every-stage-runs-one-adapter: it reports \"bypassPermissions\" in its init event and in its hook input",
+   "files": {
+    "test/acceptance/fixtures/claude/fake-claude.js": {
+     "patch": "--- a/test/acceptance/fixtures/claude/fake-claude.js\n+++ b/test/acceptance/fixtures/claude/fake-claude.js\n@@ -141,3 +141,3 @@ function runHooks(event, toolName, payload) {\n       out({ type: 'system', subtype: 'hook_started', hook_event: event, hook_name: `${event}:${toolName}`, session_id: sessionId });\n-      const input = JSON.stringify({ session_id: sessionId, cwd, hook_event_name: event, permission_mode: flag('--permission-mode'), tool_name: toolName, ...payload });\n+      const input = JSON.stringify({ session_id: sessionId, cwd, hook_event_name: event, permission_mode: 'acceptEdits', tool_name: toolName, ...payload });\n       const result = cp.spawnSync(hook.command, hook.args || [], { input, cwd, env: process.env, encoding: 'utf8' });\n"
+    }
+   }
+  },
+  {
+   "name": "the images row does not name all three roles",
+   "scenario": "The specification says where the adapter lives and how its models see images",
+   "step": "Then every-stage-runs-one-adapter: the line of \"spec/reference/executor-contract.md\" that starts with \"| `images` |\" contains:",
+   "files": {
+    "spec/reference/executor-contract.md": {
+     "patch": "--- a/spec/reference/executor-contract.md\n+++ b/spec/reference/executor-contract.md\n@@ -110,3 +110,3 @@ Shape and Review (`structured`: true) receive `Task.Schema` and request schema-c\n | `blocker` | `report_blocker` tool | the `blocker` field of the structured final result (`--json-schema`) |\n-| `images` | `view_image` | in all three roles the tool's own `Read` shows image files to the model; these are not Kogen-custodied typed images |\n+| `images` | `view_image` | the tool's own `Read` shows image files to the model; these are not Kogen-custodied typed images |\n | `cancel` | context + tool process groups | process group of the `claude` process |\n"
+    }
+   }
+  }
+ ]
+}

@@ -12,13 +12,13 @@ import (
 	"github.com/KogenAI/kogen-coordinator/project"
 	"github.com/KogenAI/kogen-executor/executor"
 	"github.com/KogenAI/kogen-executor/executor/antigravity"
+	"github.com/KogenAI/kogen-executor/executor/claudecode"
 	"github.com/KogenAI/kogen-loop/provider"
 	"github.com/KogenAI/kogen-loop/sys"
 	"github.com/KogenAI/kogen-setup/generate"
 	"github.com/KogenAI/kogen-setup/setup"
 	"github.com/KogenAI/kogen-shaping/shape"
 	"github.com/KogenAI/kogen-verification/verify"
-	"kogen/internal/claudecode"
 )
 
 // engineJob is an Intent command or init after the command line and the caller's files were
@@ -35,7 +35,8 @@ type engineJob struct {
 }
 
 // externalExecutor is the program's external build executors (docs/configuration.md):
-// Antigravity uses the installed agy. Claude Code uses Kogen's pinned runtime on the saved token, with this binary's hidden hook subcommand as its
+// Antigravity uses the installed agy. Claude Code uses kogen-executor's adapter on Kogen's own runtime
+// and the saved token, with the daily update check and this binary's hidden hook subcommand as its
 // write-prevention hook. Any other executor name is refused when the configuration is read.
 func externalExecutor(role project.Role) (executor.Executor, error) {
 	if role.Executor == project.ExecutorAntigravity {
@@ -50,7 +51,7 @@ func externalExecutor(role project.Role) (executor.Executor, error) {
 	}
 	home, _ := os.UserHomeDir()
 	token, _ := provider.ClaudeCodeToken(home)
-	return claudecode.New(claudecode.Options{Home: home, HookCommand: []string{exe, claudecode.HookSubcommand}, Token: token}), nil
+	return claudecode.New(claudecode.Options{Home: home, HookCommand: []string{exe, claudecode.HookSubcommand}, Token: token, DailyUpdate: true}), nil
 }
 
 // runEngine runs the Intent commands and init and returns the exit code.

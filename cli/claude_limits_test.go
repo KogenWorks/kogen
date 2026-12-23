@@ -3,11 +3,14 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,9 +23,16 @@ import (
 // Exercise the adapter selected by the CLI with the acceptance harness in a private home.
 func claudeFixtureSession(t *testing.T, role, property, script string) (executor.Session, string) {
 	t.Helper()
+	return claudeFixtureStart(t, role, property, script, "http://127.0.0.1:9", 0, nil)
+}
+
+// claudeFixtureStart is claudeFixtureSession with the download origin, the age of the last
+// update check and the receiver of the session's events.
+func claudeFixtureStart(t *testing.T, role, property, script, origin string, checkAge time.Duration, emit executor.Sink) (executor.Session, string) {
+	t.Helper()
 	home, state := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv(claudecode.SeamEnv, "http://127.0.0.1:9")
+	t.Setenv(claudecode.SeamEnv, origin)
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Fatal(err)
@@ -40,7 +50,7 @@ func claudeFixtureSession(t *testing.T, role, property, script string) (executor
 	path := filepath.Join(state, "script.json")
 	write(path, script, 0600)
 	write(claudecode.RuntimePath(home), fmt.Sprintf("#!/bin/sh\nKOGEN_FAKE_CLAUDE_SCRIPT='%s' KOGEN_FAKE_CLAUDE_STATE='%s' exec '%s' '%s' \"$@\"\n", path, state, node, fake), 0700)
-	write(filepath.Join(claudecode.Root(home), "harness.json"), `{"checked_at":"`+time.Now().UTC().Format(time.RFC3339)+`"}`, 0600)
+	write(filepath.Join(claudecode.Root(home), "harness.json"), `{"checked_at":"`+time.Now().Add(-checkAge).UTC().Format(time.RFC3339)+`"}`, 0600)
 	var receipts claudeCodeReceipts
 	route := externalExecutor
 	if role != executor.RoleShape {
@@ -60,7 +70,7 @@ func claudeFixtureSession(t *testing.T, role, property, script string) (executor
 		Brief:     executor.Brief{Stable: "fixture", Dynamic: "verify"},
 		Schema:    json.RawMessage(`{"type":"object","properties":{"` + property + `":{}}}`),
 		Protected: []string{"protected.txt"},
-	}, nil)
+	}, emit)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,6 +127,9 @@ func TestClaudeAdvisoryTargets(t *testing.T) {
 					}
 					return args[i+1]
 				}
+				if got := value("--permission-mode"); got != "bypassPermissions" {
+					t.Errorf("round %d permission mode: got %q, want bypassPermissions", n, got)
+				}
 				if slices.Contains(args, "--max-turns") {
 					t.Errorf("round %d enforces turn limit", n)
 				}
@@ -144,5 +157,60 @@ func TestClaudeReportedTurnLimit(t *testing.T) {
 	r, err := s.Round(t.Context(), executor.Input{})
 	if err != nil || r.Ending != executor.EndNoCall || !strings.Contains(r.Claim, "turn limit") || strings.Contains(r.Claim, "150") || r.Usage.Output == nil {
 		t.Fatalf("provider stop: %+v, %v", r, err)
+	}
+}
+
+// The adapter runs this test binary as its hook command, so the scripted tool call is a read.
+func TestClaudeToolCallElapsedTime(t *testing.T) {
+	var events []map[string]any
+	s, _ := claudeFixtureStart(t, executor.RoleBuild, "blocker", `{"rounds":[{"actions":[{"read":"fixture.txt"}]}]}`,
+		"http://127.0.0.1:9", 0, func(event map[string]any) {
+			if event["event"] == "executor_tool" {
+				events = append(events, event)
+			}
+		})
+	if r, err := s.Round(t.Context(), executor.Input{}); err != nil || r.Ending != executor.EndFinish {
+		t.Fatalf("round: got %+v, %v, want %s", r, err, executor.EndFinish)
+	}
+	if len(events) != 1 {
+		t.Fatalf("executor_tool events: got %d, want 1", len(events))
+	}
+	if ms, ok := events[0]["elapsed_ms"].(int64); !ok || ms < 0 {
+		t.Fatalf("elapsed_ms: got %#v, want a whole number", events[0]["elapsed_ms"])
+	}
+}
+
+func TestClaudeRoleStartKeepsDailyCheck(t *testing.T) {
+	for _, role := range []struct{ name, property string }{
+		{executor.RoleShape, "files"},
+		{executor.RoleBuild, "blocker"},
+		{executor.RoleReview, "verdict"},
+	} {
+		for _, tc := range []struct {
+			name string
+			age  time.Duration
+			want []string
+		}{
+			{"25 hours old", 25 * time.Hour, []string{"GET /latest"}},
+			{"23 hours old", 23 * time.Hour, nil},
+		} {
+			t.Run(role.name+"/"+tc.name, func(t *testing.T) {
+				var mu sync.Mutex
+				var requests []string
+				origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					mu.Lock()
+					defer mu.Unlock()
+					requests = append(requests, r.Method+" "+r.URL.Path)
+					fmt.Fprintln(w, claudecode.Version)
+				}))
+				defer origin.Close()
+				claudeFixtureStart(t, role.name, role.property, `{"rounds":[{}]}`, origin.URL, tc.age, nil)
+				mu.Lock()
+				defer mu.Unlock()
+				if !slices.Equal(requests, tc.want) {
+					t.Errorf("requests to the origin: got %v, want %v", requests, tc.want)
+				}
+			})
+		}
 	}
 }

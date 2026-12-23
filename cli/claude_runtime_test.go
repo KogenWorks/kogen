@@ -2,6 +2,8 @@ package main
 
 import (
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -123,6 +125,18 @@ func TestProviderListRuntimeLine(t *testing.T) {
 			t.Fatal(out)
 		}
 	})
+}
+
+func TestProviderUpdateSaysTheActiveVersionStaysWhenTheCheckDoesNotFinish(t *testing.T) {
+	origin := httptest.NewServer(http.NotFoundHandler())
+	defer origin.Close()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv(claudecode.SeamEnv, origin.URL)
+	want := "environment/claude_code_update_unfinished: the Claude Code update check did not finish: unreachable: " +
+		origin.URL + "/latest: HTTP 404 Not Found; the active version is unchanged"
+	if err := updateClaudeCode(); err == nil || err.Error() != want {
+		t.Errorf("got %v, want %s", err, want)
+	}
 }
 
 // installation lays out <prefix>/lib/kogen/bin/kogen with its <prefix>/bin/kogen link.

@@ -11,7 +11,7 @@ import (
 	"github.com/KogenAI/kogen-coordinator/project"
 	"github.com/KogenAI/kogen-executor/core"
 	"github.com/KogenAI/kogen-executor/executor"
-	"kogen/internal/claudecode"
+	"github.com/KogenAI/kogen-executor/executor/claudecode"
 )
 
 // claudeCodeReceipts belongs to one engine invocation. Start events contain the
@@ -47,6 +47,10 @@ func (e receiptExecutor) Start(ctx context.Context, task executor.Task, emit exe
 		if task.Role == executor.RoleBuild && event["event"] == "executor_started" {
 			version, _ := event["claude_code_version"].(string)
 			source, _ := event["claude_code_source"].(string)
+			if source == "" {
+				// The adapter names a source only for an adopted version.
+				source = claudecode.SourcePinned
+			}
 			e.receipts.mu.Lock()
 			if e.receipts.byRun == nil {
 				e.receipts.byRun = make(map[string]claudeCodeReceipt)

@@ -122,7 +122,7 @@ function begin(prompt) {
 
   out({
     type: 'system', subtype: 'init', cwd, session_id: sessionId, tools: ['Bash', 'Edit', 'MultiEdit', 'NotebookEdit', 'Read', 'Write'],
-    mcp_servers: [], model: flag('--model') || 'claude-sonnet-5-5', permissionMode: 'acceptEdits',
+    mcp_servers: [], model: flag('--model') || 'claude-sonnet-5-5', permissionMode: flag('--permission-mode'),
     apiKeySource: round.api_key_source || 'none', claude_code_version: String(script.version || '2.1.318').split(' ')[0],
     uuid: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
   });
@@ -139,7 +139,7 @@ function runHooks(event, toolName, payload) {
     if (!new RegExp(`^(?:${entry.matcher || '.*'})$`).test(toolName)) continue;
     for (const hook of entry.hooks || []) {
       out({ type: 'system', subtype: 'hook_started', hook_event: event, hook_name: `${event}:${toolName}`, session_id: sessionId });
-      const input = JSON.stringify({ session_id: sessionId, cwd, hook_event_name: event, permission_mode: 'acceptEdits', tool_name: toolName, ...payload });
+      const input = JSON.stringify({ session_id: sessionId, cwd, hook_event_name: event, permission_mode: flag('--permission-mode'), tool_name: toolName, ...payload });
       const result = cp.spawnSync(hook.command, hook.args || [], { input, cwd, env: process.env, encoding: 'utf8' });
       const code = result.error ? 127 : result.status;
       out({ type: 'system', subtype: 'hook_response', hook_event: event, hook_name: `${event}:${toolName}`, stdout: result.stdout || '', stderr: result.stderr || '', exit_code: code, outcome: code === 0 ? 'success' : 'error', session_id: sessionId });
@@ -333,7 +333,7 @@ function answerDecisionCheck() {
   const session = flag('--session-id') || flag('--resume');
   out({
     type: 'system', subtype: 'init', cwd: fs.realpathSync(process.cwd()), session_id: session, tools: ['Bash', 'Edit', 'MultiEdit', 'NotebookEdit', 'Read', 'Write'],
-    mcp_servers: [], model: flag('--model') || 'claude-sonnet-5-5', permissionMode: 'acceptEdits',
+    mcp_servers: [], model: flag('--model') || 'claude-sonnet-5-5', permissionMode: flag('--permission-mode'),
     apiKeySource: 'none', claude_code_version: String(script.version || '2.1.306').split(' ')[0],
     uuid: '00000000-0000-4000-8000-ffffffffffff',
   });
@@ -351,7 +351,7 @@ function answerContractCheck(prompt, structured) {
   fs.appendFileSync(path.join(state, 'contract-checks.jsonl'), `${JSON.stringify({ session, prompt })}\n`);
   out({
     type: 'system', subtype: 'init', cwd: fs.realpathSync(process.cwd()), session_id: session, tools: ['Bash', 'Edit', 'MultiEdit', 'NotebookEdit', 'Read', 'Write'],
-    mcp_servers: [], model: flag('--model') || 'claude-sonnet-5-5', permissionMode: 'acceptEdits',
+    mcp_servers: [], model: flag('--model') || 'claude-sonnet-5-5', permissionMode: flag('--permission-mode'),
     apiKeySource: 'none', claude_code_version: String(script.version || '2.1.306').split(' ')[0],
     uuid: '00000000-0000-4000-8000-ffffffffffff',
   });

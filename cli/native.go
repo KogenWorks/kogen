@@ -13,14 +13,15 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
 
 	"github.com/KogenAI/kogen-coordinator/project"
+	"github.com/KogenAI/kogen-executor/executor/claudecode"
 	"github.com/KogenAI/kogen-loop/provider"
 	"github.com/KogenAI/kogen-loop/sys"
-	"kogen/internal/claudecode"
 )
 
 // runNative runs the commands implemented in Go. ok is false for commands that are not.
@@ -118,6 +119,10 @@ func updateClaudeCode() error {
 		if ie := s.Err(); ie != nil {
 			return ie
 		}
+		if e, ok := sys.AsError(err); ok && e.Reason == "claude_code_update_unfinished" {
+			// The adapter's detail is only the reason.
+			return sys.Fail(e.Class, e.Reason, "the Claude Code update check did not finish: "+e.Detail+"; the active version is unchanged", e.Exit)
+		}
 		return err
 	}
 	return nil
@@ -137,7 +142,11 @@ func login(s *sys.Session, client *provider.Client, name string) error {
 	if name == "openai-compatible" || name == "messages-compatible" {
 		return loginCompatible(s, client, name)
 	}
-	return client.Login(s.Context(), s, name, browserRedirect(s))
+	var redirect provider.RedirectFunc
+	if name == "chatgpt" {
+		redirect = browserRedirect(s)
+	}
+	return client.Login(s.Context(), s, name, redirect)
 }
 
 // setupToken and interactiveLogin are the seams of the Claude Code sign-in: the real sign-in needs
@@ -259,13 +268,15 @@ func versionID(line string) string {
 }
 
 // browserRedirect opens the authorization address once and returns each sign-in redirect
-// received on the loopback listener or pasted on stdin (GPT-2).
+// received on the loopback listener or pasted on stdin (GPT-2). The port is open when it returns,
+// because the login prints the address before it asks for a redirect.
 func browserRedirect(s *sys.Session) provider.RedirectFunc {
+	ln, lnErr := net.Listen("tcp", "127.0.0.1:1455")
 	var once sync.Once
 	redirects := make(chan string, 8)
 	return func(authURL string) (url.Values, error) {
 		once.Do(func() {
-			listen(s, redirects)
+			serveRedirects(s, ln, lnErr, redirects)
 			openBrowser(s, authURL)
 		})
 		select {
@@ -281,14 +292,17 @@ func browserRedirect(s *sys.Session) provider.RedirectFunc {
 	}
 }
 
-func listen(s *sys.Session, redirects chan<- string) {
-	ln, err := net.Listen("tcp", "127.0.0.1:1455")
+func serveRedirects(s *sys.Session, ln net.Listener, err error, redirects chan<- string) {
 	if err != nil {
 		fmt.Fprintf(s.Stderr, "kogen: cannot listen on 127.0.0.1:1455 (%v); paste the redirect URL here instead\n", err)
 	} else {
 		mux := http.NewServeMux()
 		mux.HandleFunc("/auth/callback", func(w http.ResponseWriter, r *http.Request) {
-			io.WriteString(w, "Kogen received the sign-in. You can close this tab and return to the terminal.\n")
+			const page = "Kogen received the sign-in. You can close this tab and return to the terminal.\n"
+			// The whole answer leaves first: the login may end the program once it has the redirect.
+			w.Header().Set("Content-Length", strconv.Itoa(len(page)))
+			io.WriteString(w, page)
+			http.NewResponseController(w).Flush()
 			redirects <- "http://127.0.0.1:1455" + r.URL.RequestURI()
 		})
 		go http.Serve(ln, mux)
