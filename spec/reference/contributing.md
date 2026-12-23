@@ -4,7 +4,7 @@
 Set up once from a plain clone, with the toolchain from `.tool-versions` (Go and Node) on `PATH`. The component modules in `cli/go.mod` are public Go modules on github.com/KogenAI and need no setup:
 
 ```sh
-git clone https://github.com/KogenAI/kogen
+git clone https://github.com/KogenWorks/kogen
 cd kogen
 (cd spec && npm ci)
 (cd test/acceptance && npm ci)

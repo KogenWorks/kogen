@@ -14,7 +14,7 @@ sh test/live/real-use.sh studio <archive-url>
 
 `<archive-url>` is the release archive for this platform (`https://` or `file://`). The run needs:
 
-- Authenticated Git access to KogenAI/studio. `KOGEN_STUDIO_URL` names the source and defaults to `git@github.com:KogenAI/studio.git`.
+- Authenticated Git access to KogenWorks/studio. `KOGEN_STUDIO_URL` names the source and defaults to `git@github.com:KogenWorks/studio.git`.
 - The Erlang and Elixir toolchain on `PATH` (`mix`), and network access for Hex.
 - A signed-in route, as in the header of `test/live/real-use.sh`: a Claude Code token through `KOGEN_LIVE_CREDENTIALS`, or the ChatGPT browser login.
 - The spend guard: one run is a full Shape, Build and Review of a dependency-heavy project on real models. Start it on purpose, once, and do not wrap it in a retry loop.
@@ -24,7 +24,7 @@ sh test/live/real-use.sh studio <archive-url>
 
 ## The frozen task
 
-The source is checked out at the frozen KogenAI/studio commit `b93ff1d6c0748d74ee410615ed07cafbb7de1f07`.
+The source is checked out at the frozen KogenWorks/studio commit `b93ff1d6c0748d74ee410615ed07cafbb7de1f07`.
 `KOGEN_STUDIO_REVISION` replaces it only when `KOGEN_STUDIO_CORPUS_UPDATE` names a separately recorded corpus update; otherwise `test/live/projects/studio.sh` stops with `studio: revision override needs KOGEN_STUDIO_CORPUS_UPDATE`.
 The task is the reliability probe `Studio.KogenReleaseProbe.normalize_label/1` in `lib/studio/kogen_release_probe.ex`: a binary is trimmed and downcased, a nonempty result is `{:ok, normalized}`, a whitespace-only binary is `{:error, :empty}`, and every nonbinary is `{:error, :invalid_type}`. It is not a production feature.
 After the Build, `verify_without_kogen` runs Studio's own `mix format --check-formatted` and `mix test`, then an independent `mix run` assertion of the six examples above.

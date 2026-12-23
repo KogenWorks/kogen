@@ -11,7 +11,7 @@ curl -fsSL https://get.kogen.dev | sh
 
 The installer verifies the release checksum and installs into `~/.local` without administrator rights.
 If `~/.local/bin` is not on `PATH`, add the "Add to PATH" line it prints to your shell configuration.
-With Homebrew: `brew trust kogenai/tap && brew install kogenai/tap/kogen`.
+With Homebrew: `brew trust kogenworks/tap && brew install kogenworks/tap/kogen`.
 
 ```sh
 kogen version

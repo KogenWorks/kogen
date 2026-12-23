@@ -13,7 +13,7 @@ curl -fsSL https://get.kogen.dev | sh
 Or with Homebrew. Homebrew 7 does not load formulae from third-party taps until the tap is trusted, so trust it first:
 
 ```sh
-brew trust kogenai/tap && brew install kogenai/tap/kogen
+brew trust kogenworks/tap && brew install kogenworks/tap/kogen
 ```
 
 Platforms: macOS arm64, macOS x86-64, Linux x86-64 and Linux arm64.
@@ -69,4 +69,4 @@ Run `kogen help` for every command.
 - [docs/providers.md](docs/providers.md): every provider compared, with its setup and what is qualified
 - [docs/troubleshooting.md](docs/troubleshooting.md): each error message and the command that fixes it
 - [docs/testing-rules.md](docs/testing-rules.md): which tests a change needs
-- [spec/](https://github.com/KogenAI/kogen/tree/main/spec): the specification, plus reference notes in `spec/reference/`
+- [spec/](https://github.com/KogenWorks/kogen/tree/main/spec): the specification, plus reference notes in `spec/reference/`

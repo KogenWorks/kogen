@@ -9,7 +9,7 @@ if [ -n "${KOGEN_STUDIO_REVISION:-}" ]; then
   fi
   STUDIO_REVISION=$KOGEN_STUDIO_REVISION
 fi
-KOGEN_STUDIO_URL=${KOGEN_STUDIO_URL:-git@github.com:KogenAI/studio.git}
+KOGEN_STUDIO_URL=${KOGEN_STUDIO_URL:-git@github.com:KogenWorks/studio.git}
 
 if [ -z "${KOGEN_LIVE_RUN_DIR:-}" ]; then
   KOGEN_LIVE_RUN_DIR=$(mktemp -d "${TMPDIR:-/tmp}/kogen-real-use-studio.XXXXXX")
