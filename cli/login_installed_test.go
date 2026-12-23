@@ -4,7 +4,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -21,8 +20,6 @@ import (
 // its base URL line first (K-CRED-ORIGIN), so its drivers supply https://a.example/v1 before each
 // key; the other providers' drivers are the ExUnit ones, unchanged. The drivers use only the Go
 // standard library: no interpreter, shell or network is involved.
-
-const loginTimeout = 15 * time.Second
 
 func loginEnv(home string) []string { return append(os.Environ(), "HOME="+home) }
 
@@ -51,17 +48,12 @@ func pipedLogin(t *testing.T, bin, home, provider, url string) {
 	}
 	login := func(input []byte) (int, []byte, []byte) {
 		t.Helper()
-		ctx, cancel := context.WithTimeout(context.Background(), loginTimeout)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, bin, "provider", "login", provider)
+		cmd := exec.Command(bin, "provider", "login", provider)
 		cmd.Env = loginEnv(home)
 		cmd.Stdin = bytes.NewReader(input)
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
 		err := cmd.Run()
-		if ctx.Err() != nil {
-			t.Fatalf("login timed out after %v\nstdout: %q\nstderr: %q", loginTimeout, stdout.Bytes(), stderr.Bytes())
-		}
 		var exit *exec.ExitError
 		if err != nil && !errors.As(err, &exit) {
 			t.Fatal(err)
@@ -152,7 +144,6 @@ func terminalLogin(t *testing.T, bin, home, provider, url string) {
 			if _, err := syscall.Write(master, line); err != nil {
 				t.Fatal(err)
 			}
-			deadline := time.Now().Add(10 * time.Second)
 			for {
 				state, err := getTermios(slave)
 				if err != nil {
@@ -163,11 +154,8 @@ func terminalLogin(t *testing.T, bin, home, provider, url string) {
 				}
 				select {
 				case <-done:
-					t.Fatalf("%s: login exited before private input", c.mode)
+					t.Fatalf("%s: login exited early, before private input: exit %d\nstdout: %q\nstderr: %q", c.mode, cmd.ProcessState.ExitCode(), stdout.Bytes(), stderr.Bytes())
 				default:
-				}
-				if time.Now().After(deadline) {
-					t.Fatalf("%s: login never disabled echo", c.mode)
 				}
 				time.Sleep(10 * time.Millisecond)
 			}
@@ -179,11 +167,7 @@ func terminalLogin(t *testing.T, bin, home, provider, url string) {
 			default:
 				cmd.Process.Signal(c.signal)
 			}
-			select {
-			case <-done:
-			case <-time.After(loginTimeout):
-				t.Fatalf("%s: login still running after %v\nstdout: %q\nstderr: %q", c.mode, loginTimeout, stdout.Bytes(), stderr.Bytes())
-			}
+			<-done
 			if code := cmd.ProcessState.ExitCode(); code != c.expected {
 				t.Fatalf("%s: exit %d, want %d\nstdout: %q\nstderr: %q", c.mode, code, c.expected, stdout.Bytes(), stderr.Bytes())
 			}

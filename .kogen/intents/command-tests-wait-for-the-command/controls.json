@@ -1,0 +1,84 @@
+{
+ "correct": {
+  "files": {
+   "cli/facts_test.go": {
+    "patch": "--- a/cli/facts_test.go\n+++ b/cli/facts_test.go\n@@ -3,3 +3,2 @@ package main\n import (\n-\t\"context\"\n \t\"encoding/json\"\n@@ -16,3 +15,2 @@ import (\n \t\"testing\"\n-\t\"time\"\n )\n@@ -171,3 +169,3 @@ func TestRunCompletionDoesNotOpenPackages(t *testing.T) {\n \troot := c[\"root\"].(string)\n-\t// A retained package baseline FIFO would hang a reader that needlessly hashes packages.\n+\t// A FIFO stands in for a retained package file, so that opening it can be observed.\n \tos.MkdirAll(filepath.Join(root, \".kogen/intents/fixture\"), 0700)\n@@ -177,5 +175,24 @@ func TestRunCompletionDoesNotOpenPackages(t *testing.T) {\n \tos.WriteFile(filepath.Join(root, \".kogen/local/packages/fixture.json\"), summary, 0600)\n-\tif e := syscall.Mkfifo(filepath.Join(root, \"blocked-body\"), 0600); e != nil {\n+\tpipe := filepath.Join(root, \"blocked-body\")\n+\tif e := syscall.Mkfifo(pipe, 0600); e != nil {\n \t\tt.Fatal(e)\n \t}\n+\t// Opening the write end returns only once a reader has opened the pipe.\n+\topened := make(chan struct{})\n+\tvar writer *os.File\n+\tgo func() {\n+\t\twriter, _ = os.OpenFile(pipe, os.O_WRONLY, 0)\n+\t\tclose(opened)\n+\t}()\n+\tdefer func() {\n+\t\t// The test's own reader ends that wait when no command opened the pipe.\n+\t\treader, e := os.OpenFile(pipe, os.O_RDONLY|syscall.O_NONBLOCK, 0)\n+\t\tif e != nil {\n+\t\t\tt.Error(e)\n+\t\t\treturn\n+\t\t}\n+\t\t<-opened\n+\t\twriter.Close()\n+\t\treader.Close()\n+\t}()\n \trun := object{\"slug\": \"fixture\", \"run_id\": \"1234abcd\", \"checkout_id\": c[\"id\"], \"state\": \"interrupted\", \"phase\": \"building\", \"resume_status\": \"requires_validation\"}\n@@ -183,10 +200,26 @@ func TestRunCompletionDoesNotOpenPackages(t *testing.T) {\n \tos.WriteFile(filepath.Join(root, \".kogen/local/completion.json\"), b, 0600)\n-\tctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)\n-\tdefer cancel()\n \tfor _, op := range []string{\"resume\", \"resume-corrected\"} {\n-\t\tcmd := exec.CommandContext(ctx, os.Args[0], \"-test.run=^TestLocalReadProcess$\")\n+\t\tcmd := exec.Command(os.Args[0], \"-test.run=^TestLocalReadProcess$\")\n \t\tcmd.Env = append(os.Environ(), \"KOGEN_LOCAL_ARGS=\"+`[\"__complete\",\"`+op+`\",\"--project\",`+strconv.Quote(root)+`]`)\n-\t\tout, e := cmd.CombinedOutput()\n-\t\tif e != nil || string(out) != \"1234abcd\\tfixture interrupted\\n\" {\n-\t\t\tt.Fatalf(\"%s: %s: %v\", op, out, e)\n+\t\tvar out strings.Builder\n+\t\tcmd.Stdout, cmd.Stderr = &out, &out\n+\t\tif e := cmd.Start(); e != nil {\n+\t\t\tt.Fatal(e)\n+\t\t}\n+\t\tdone := make(chan error, 1)\n+\t\tgo func() { done <- cmd.Wait() }()\n+\t\tvar e error\n+\t\tselect {\n+\t\tcase e = <-done:\n+\t\tcase <-opened:\n+\t\t\tcmd.Process.Kill()\n+\t\t\te = <-done\n+\t\t}\n+\t\tselect {\n+\t\tcase <-opened:\n+\t\t\tt.Fatalf(\"%s: a package file was opened\", op)\n+\t\tdefault:\n+\t\t}\n+\t\tif e != nil || out.String() != \"1234abcd\\tfixture interrupted\\n\" {\n+\t\t\tt.Fatalf(\"%s: %s: %v\", op, out.String(), e)\n \t\t}\n"
+   },
+   "cli/login_installed_test.go": {
+    "patch": "--- a/cli/login_installed_test.go\n+++ b/cli/login_installed_test.go\n@@ -6,3 +6,2 @@ import (\n \t\"bytes\"\n-\t\"context\"\n \t\"errors\"\n@@ -24,4 +23,2 @@ import (\n \n-const loginTimeout = 15 * time.Second\n-\n func loginEnv(home string) []string { return append(os.Environ(), \"HOME=\"+home) }\n@@ -53,5 +50,3 @@ func pipedLogin(t *testing.T, bin, home, provider, url string) {\n \t\tt.Helper()\n-\t\tctx, cancel := context.WithTimeout(context.Background(), loginTimeout)\n-\t\tdefer cancel()\n-\t\tcmd := exec.CommandContext(ctx, bin, \"provider\", \"login\", provider)\n+\t\tcmd := exec.Command(bin, \"provider\", \"login\", provider)\n \t\tcmd.Env = loginEnv(home)\n@@ -61,5 +56,2 @@ func pipedLogin(t *testing.T, bin, home, provider, url string) {\n \t\terr := cmd.Run()\n-\t\tif ctx.Err() != nil {\n-\t\t\tt.Fatalf(\"login timed out after %v\\nstdout: %q\\nstderr: %q\", loginTimeout, stdout.Bytes(), stderr.Bytes())\n-\t\t}\n \t\tvar exit *exec.ExitError\n@@ -154,3 +146,2 @@ func terminalLogin(t *testing.T, bin, home, provider, url string) {\n \t\t\t}\n-\t\t\tdeadline := time.Now().Add(10 * time.Second)\n \t\t\tfor {\n@@ -165,8 +156,5 @@ func terminalLogin(t *testing.T, bin, home, provider, url string) {\n \t\t\t\tcase <-done:\n-\t\t\t\t\tt.Fatalf(\"%s: login exited before private input\", c.mode)\n+\t\t\t\t\tt.Fatalf(\"%s: login exited early, before private input: exit %d\\nstdout: %q\\nstderr: %q\", c.mode, cmd.ProcessState.ExitCode(), stdout.Bytes(), stderr.Bytes())\n \t\t\t\tdefault:\n \t\t\t\t}\n-\t\t\t\tif time.Now().After(deadline) {\n-\t\t\t\t\tt.Fatalf(\"%s: login never disabled echo\", c.mode)\n-\t\t\t\t}\n \t\t\t\ttime.Sleep(10 * time.Millisecond)\n@@ -181,7 +169,3 @@ func terminalLogin(t *testing.T, bin, home, provider, url string) {\n \t\t\t}\n-\t\t\tselect {\n-\t\t\tcase <-done:\n-\t\t\tcase <-time.After(loginTimeout):\n-\t\t\t\tt.Fatalf(\"%s: login still running after %v\\nstdout: %q\\nstderr: %q\", c.mode, loginTimeout, stdout.Bytes(), stderr.Bytes())\n-\t\t\t}\n+\t\t\t<-done\n \t\t\tif code := cmd.ProcessState.ExitCode(); code != c.expected {\n"
+   }
+  }
+ },
+ "wrong": [
+  {
+   "name": "one ten-second limit still ends both completion children",
+   "scenario": "A slow completion child is waited for",
+   "step": "Then command-tests-wait-for-the-command: these tests pass:",
+   "files": {
+    "cli/facts_test.go": {
+     "patch": "--- a/cli/facts_test.go\n+++ b/cli/facts_test.go\n@@ -3,2 +3,3 @@\n import (\n+\t\"context\"\n \t\"encoding/json\"\n@@ -15,2 +16,3 @@\n \t\"testing\"\n+\t\"time\"\n )\n@@ -179,2 +181,4 @@\n \t}\n+\tctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)\n+\tdefer cancel()\n \t// Opening the write end returns only once a reader has opened the pipe.\n@@ -201,3 +205,3 @@\n \tfor _, op := range []string{\"resume\", \"resume-corrected\"} {\n-\t\tcmd := exec.Command(os.Args[0], \"-test.run=^TestLocalReadProcess$\")\n+\t\tcmd := exec.CommandContext(ctx, os.Args[0], \"-test.run=^TestLocalReadProcess$\")\n \t\tcmd.Env = append(os.Environ(), \"KOGEN_LOCAL_ARGS=\"+`[\"__complete\",\"`+op+`\",\"--project\",`+strconv.Quote(root)+`]`)\n"
+    }
+   }
+  },
+  {
+   "name": "an opened package file is reported without its cause",
+   "scenario": "Completion that opens a package file is reported and stopped",
+   "step": "Then command-tests-wait-for-the-command: every run of the completion test fails and says \"a package file was opened\"",
+   "files": {
+    "cli/facts_test.go": {
+     "patch": "--- a/cli/facts_test.go\n+++ b/cli/facts_test.go\n@@ -219,3 +219,3 @@\n \t\tcase <-opened:\n-\t\t\tt.Fatalf(\"%s: a package file was opened\", op)\n+\t\t\tt.Fatalf(\"%s: %s: %v\", op, out.String(), e)\n \t\tdefault:\n"
+    }
+   }
+  },
+  {
+   "name": "the child that opened the package file keeps running",
+   "scenario": "Completion that opens a package file is reported and stopped",
+   "step": "And command-tests-wait-for-the-command: no run left a child process running",
+   "files": {
+    "cli/facts_test.go": {
+     "patch": "--- a/cli/facts_test.go\n+++ b/cli/facts_test.go\n@@ -194,3 +194,3 @@\n \t\t<-opened\n-\t\twriter.Close()\n+\t\t_ = writer\n \t\treader.Close()\n@@ -214,4 +214,2 @@\n \t\tcase <-opened:\n-\t\t\tcmd.Process.Kill()\n-\t\t\te = <-done\n \t\t}\n"
+    }
+   }
+  },
+  {
+   "name": "a different candidate line is not shown",
+   "scenario": "A different candidate line is shown",
+   "step": "Then command-tests-wait-for-the-command: every run of the completion test fails and says \"fixture interrupted changed\"",
+   "files": {
+    "cli/facts_test.go": {
+     "patch": "--- a/cli/facts_test.go\n+++ b/cli/facts_test.go\n@@ -223,3 +223,3 @@\n \t\tif e != nil || out.String() != \"1234abcd\\tfixture interrupted\\n\" {\n-\t\t\tt.Fatalf(\"%s: %s: %v\", op, out.String(), e)\n+\t\t\tt.Fatalf(\"%s: unexpected output: %v\", op, e)\n \t\t}\n"
+    }
+   }
+  },
+  {
+   "name": "the wait for the terminal keeps its ten-second deadline",
+   "scenario": "A slow login is waited for",
+   "step": "Then command-tests-wait-for-the-command: these tests pass:",
+   "files": {
+    "cli/login_installed_test.go": {
+     "patch": "--- a/cli/login_installed_test.go\n+++ b/cli/login_installed_test.go\n@@ -146,2 +146,3 @@\n \t\t\t}\n+\t\t\tdeadline := time.Now().Add(10 * time.Second)\n \t\t\tfor {\n@@ -158,2 +159,5 @@\n \t\t\t\tdefault:\n+\t\t\t\t}\n+\t\t\t\tif time.Now().After(deadline) {\n+\t\t\t\t\tt.Fatalf(\"%s: login never disabled echo\", c.mode)\n \t\t\t\t}\n"
+    }
+   }
+  },
+  {
+   "name": "an early login exit is reported without its output",
+   "scenario": "A login that exits early is reported with its output",
+   "step": "Then command-tests-wait-for-the-command: these tests fail and each says \"login exited early\" and shows \"marker: this login stopped at once\":",
+   "files": {
+    "cli/login_installed_test.go": {
+     "patch": "--- a/cli/login_installed_test.go\n+++ b/cli/login_installed_test.go\n@@ -156,3 +156,3 @@\n \t\t\t\tcase <-done:\n-\t\t\t\t\tt.Fatalf(\"%s: login exited early, before private input: exit %d\\nstdout: %q\\nstderr: %q\", c.mode, cmd.ProcessState.ExitCode(), stdout.Bytes(), stderr.Bytes())\n+\t\t\t\t\tt.Fatalf(\"%s: login exited early, before private input\", c.mode)\n \t\t\t\tdefault:\n"
+    }
+   }
+  },
+  {
+   "name": "a test of the login file is skipped",
+   "scenario": "Without a fault every test of both files keeps passing",
+   "step": "Then command-tests-wait-for-the-command: these tests pass:",
+   "files": {
+    "cli/login_installed_test.go": {
+     "patch": "--- a/cli/login_installed_test.go\n+++ b/cli/login_installed_test.go\n@@ -200,2 +200,3 @@\n func TestInstalledKeyLoginUnderPipesAndATerminal(t *testing.T) {\n+\tt.Skip(\"slow\")\n \tt.Parallel()\n"
+    }
+   }
+  }
+ ]
+}

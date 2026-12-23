@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/KogenAI/kogen-coordinator/git"
@@ -14,7 +13,6 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 )
 
 func factProject(t *testing.T) object {
@@ -169,26 +167,67 @@ func TestOrderingAndOpaquePagination(t *testing.T) {
 func TestRunCompletionDoesNotOpenPackages(t *testing.T) {
 	c := factProject(t)
 	root := c["root"].(string)
-	// A retained package baseline FIFO would hang a reader that needlessly hashes packages.
+	// A FIFO stands in for a retained package file, so that a needless reader is seen to open it.
 	os.MkdirAll(filepath.Join(root, ".kogen/intents/fixture"), 0700)
 	os.MkdirAll(filepath.Join(root, ".kogen/local/packages"), 0700)
 	os.WriteFile(filepath.Join(root, ".kogen/intents/fixture/intent.md"), []byte("fixture"), 0600)
 	summary, _ := json.Marshal(object{"checkout_id": c["id"], "paths": []string{"blocked-body"}})
 	os.WriteFile(filepath.Join(root, ".kogen/local/packages/fixture.json"), summary, 0600)
-	if e := syscall.Mkfifo(filepath.Join(root, "blocked-body"), 0600); e != nil {
+	pipe := filepath.Join(root, "blocked-body")
+	if e := syscall.Mkfifo(pipe, 0600); e != nil {
 		t.Fatal(e)
 	}
+	// Opening the write end returns only once a reader has opened the pipe.
+	opened := make(chan struct{})
+	var writer *os.File
+	var writerErr error
+	go func() {
+		writer, writerErr = os.OpenFile(pipe, os.O_WRONLY, 0)
+		close(opened)
+	}()
+	defer func() {
+		// This reader releases the writer when no command opened the pipe.
+		reader, e := os.OpenFile(pipe, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+		if e != nil {
+			t.Error(e)
+			return
+		}
+		defer reader.Close()
+		<-opened
+		if writerErr != nil {
+			t.Error(writerErr)
+			return
+		}
+		writer.Close()
+	}()
 	run := object{"slug": "fixture", "run_id": "1234abcd", "checkout_id": c["id"], "state": "interrupted", "phase": "building", "resume_status": "requires_validation"}
 	b, _ := json.Marshal(map[string][]object{"resume": {run}})
 	os.WriteFile(filepath.Join(root, ".kogen/local/completion.json"), b, 0600)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
 	for _, op := range []string{"resume", "resume-corrected"} {
-		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestLocalReadProcess$")
+		cmd := exec.Command(os.Args[0], "-test.run=^TestLocalReadProcess$")
 		cmd.Env = append(os.Environ(), "KOGEN_LOCAL_ARGS="+`["__complete","`+op+`","--project",`+strconv.Quote(root)+`]`)
-		out, e := cmd.CombinedOutput()
-		if e != nil || string(out) != "1234abcd\tfixture interrupted\n" {
-			t.Fatalf("%s: %s: %v", op, out, e)
+		var out strings.Builder
+		cmd.Stdout, cmd.Stderr = &out, &out
+		if e := cmd.Start(); e != nil {
+			t.Fatal(e)
+		}
+		done := make(chan error, 1)
+		go func() { done <- cmd.Wait() }()
+		var e error
+		select {
+		case e = <-done:
+		case <-opened:
+			// The child now waits for the pipe's content, which never comes.
+			cmd.Process.Kill()
+			e = <-done
+		}
+		select {
+		case <-opened:
+			t.Fatalf("%s: a package file was opened", op)
+		default:
+		}
+		if e != nil || out.String() != "1234abcd\tfixture interrupted\n" {
+			t.Fatalf("%s: %s: %v", op, out.String(), e)
 		}
 	}
 }
