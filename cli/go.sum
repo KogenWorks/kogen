@@ -20,6 +20,8 @@ github.com/KogenAI/kogen-build v0.0.0-20261220035959-2437f5f83df9 h1:rxDw3ydt6JH
 github.com/KogenAI/kogen-build v0.0.0-20261220035959-2437f5f83df9/go.mod h1:4rjWHpz5pv6BNzU6VHiclgFJgTf+Q5ERPryp1dM6LuI=
 github.com/KogenAI/kogen-build v0.0.0-20261221202234-108777201684 h1:LYy87xXEkSaQygX9Mjm3U2ZTCAmo8QLK+7H+DSxSh2A=
 github.com/KogenAI/kogen-build v0.0.0-20261221202234-108777201684/go.mod h1:+JASLPpUIdcHIDcCveH2LWY7MjXQ5mjrX+YQ+QTiESw=
+github.com/KogenAI/kogen-build v0.0.0-20261222191058-eaac9dbb3c06 h1:wscW0Tdv4VsYYUze7lq4gCVYdkGWOejPneKLtctka3o=
+github.com/KogenAI/kogen-build v0.0.0-20261222191058-eaac9dbb3c06/go.mod h1:mYgGQ4Wtna43h2SZbU+Ub/1UfRUwiuzyPHsTNzXQtkA=
 github.com/KogenAI/kogen-coordinator v0.0.0-20261214163701-58c78d64fa5a h1:Z/FVn1Kv6TmFM85C7OzXsonFUu/gNTkqo9ZEBdusH2w=
 github.com/KogenAI/kogen-coordinator v0.0.0-20261214163701-58c78d64fa5a/go.mod h1:SR9BBvnCfFrNHnL7J3D9lCicIubivffh21/q/4TXIFk=
 github.com/KogenAI/kogen-coordinator v0.0.0-20261215171040-d18346287944 h1:t6nD4uWVfLeEPdzLuXdMSzGrmpJ5meHWsKiViWXxrp4=
@@ -50,6 +52,8 @@ github.com/KogenAI/kogen-executor v0.0.0-20261222030016-eee28fd11c23 h1:CBpGubBf
 github.com/KogenAI/kogen-executor v0.0.0-20261222030016-eee28fd11c23/go.mod h1:WGMP4rLO/MzJEZm2XPKuoNXJoBzJtutrKl57AIGAiBo=
 github.com/KogenAI/kogen-executor v0.0.0-20261222070626-a4cbd453b944 h1:BiYFpYXP4HggBxx0LbBSfj19jCfslxnljFZXkSNqenc=
 github.com/KogenAI/kogen-executor v0.0.0-20261222070626-a4cbd453b944/go.mod h1:WGMP4rLO/MzJEZm2XPKuoNXJoBzJtutrKl57AIGAiBo=
+github.com/KogenAI/kogen-executor v0.0.0-20261223014853-263c6c15fb07 h1:1i6sW71UboosUb9wnYNxVbpj3I8vuGQqU9lVmNn3DVs=
+github.com/KogenAI/kogen-executor v0.0.0-20261223014853-263c6c15fb07/go.mod h1:WGMP4rLO/MzJEZm2XPKuoNXJoBzJtutrKl57AIGAiBo=
 github.com/KogenAI/kogen-review v0.0.0-20261215183041-e6ac3b3fc590 h1:DsQLzDlIJZKIonZ/D4tbreyvMyWVw1/M9mGTEvPl2lA=
 github.com/KogenAI/kogen-review v0.0.0-20261215183041-e6ac3b3fc590/go.mod h1:ZXhJXtDdJiKd7tDq8rd5k+O3Nh1i5nib5VUhvMxNQh0=
 github.com/KogenAI/kogen-review v0.0.0-20261218080249-cfcf39e1afd9 h1:qgUI1wR263AdyHcEQzgAo4WgRHY0ZMmR9StjnKPJAcg=
@@ -60,6 +64,8 @@ github.com/KogenAI/kogen-review v0.0.0-20261221172828-f3dda0dd93cf h1:3zLR27JbZ9
 github.com/KogenAI/kogen-review v0.0.0-20261221172828-f3dda0dd93cf/go.mod h1:ZXhJXtDdJiKd7tDq8rd5k+O3Nh1i5nib5VUhvMxNQh0=
 github.com/KogenAI/kogen-review v0.0.0-20261221192404-6c418793570b h1:BHSPpDk419sZuYcIeWzM8M7OQDLolwPkLsqxr5L/j0w=
 github.com/KogenAI/kogen-review v0.0.0-20261221192404-6c418793570b/go.mod h1:9XCVcGjT7WD2DSQBmjSlqGC2nurBGEml09N4AKErpNM=
+github.com/KogenAI/kogen-review v0.0.0-20261222235216-ea11719f0ec5 h1:9oSxmyXpcQXFSEhDSET1ltFvzv5cP7Xis7PXrhpNO6s=
+github.com/KogenAI/kogen-review v0.0.0-20261222235216-ea11719f0ec5/go.mod h1:9XCVcGjT7WD2DSQBmjSlqGC2nurBGEml09N4AKErpNM=
 github.com/KogenAI/kogen-setup v0.0.0-20261215032839-3719f31dea90 h1:dJxF3m8e83DPr3XEW3jOM4xb4t2ekFaYY55I9zDnNvM=
 github.com/KogenAI/kogen-setup v0.0.0-20261215032839-3719f31dea90/go.mod h1:Yh7u1oCh73F7+avcXYQOBHRwda2pyj/KZjwCY42hqKU=
 github.com/KogenAI/kogen-setup v0.0.0-20261218130449-ae013a65654b h1:yffVNnpvHqgReSrXE24vdMQWAbv4wUbOccOCO2LCqvY=
@@ -96,6 +102,8 @@ github.com/KogenAI/kogen-shaping v0.0.0-20261222014726-d23e25208665 h1:ukmABmB7j
 github.com/KogenAI/kogen-shaping v0.0.0-20261222014726-d23e25208665/go.mod h1:m0ouGWVsstmDMo1bOEwrrp14/kicPQsox02TyQFBgU8=
 github.com/KogenAI/kogen-shaping v0.0.0-20261222071359-7b9cab6b64fe h1:IMTzT7jbxMk331ZB9dTdNdUwRgBLR4Awpg/vCc5xEv8=
 github.com/KogenAI/kogen-shaping v0.0.0-20261222071359-7b9cab6b64fe/go.mod h1:m0ouGWVsstmDMo1bOEwrrp14/kicPQsox02TyQFBgU8=
+github.com/KogenAI/kogen-shaping v0.0.0-20261223014201-aa7137671cdc h1:0CL+oP9xuzKPNJwDJUHsf1+Z1QLeY2uqbAb804mbkL0=
+github.com/KogenAI/kogen-shaping v0.0.0-20261223014201-aa7137671cdc/go.mod h1:m0ouGWVsstmDMo1bOEwrrp14/kicPQsox02TyQFBgU8=
 github.com/KogenAI/kogen-verification v0.0.0-20261214164103-898a75b1be26 h1:GhWo3wkqfx5pT4g4AhfYYSAlFMbPEizNYLmiuhZvscw=
 github.com/KogenAI/kogen-verification v0.0.0-20261214164103-898a75b1be26/go.mod h1:M9lLEJiiXWQ0F/ZCEBqpZKLmWC9BSbkEln2StKSUL70=
 github.com/KogenAI/kogen-verification v0.0.0-20261218080254-ab78c89028ad h1:s4mvMjOdn2fIKBEXnylcfL4FQDWk4DovRRJ9hzDdRq0=
@@ -106,5 +114,7 @@ github.com/KogenAI/kogen-verification v0.0.0-20261221183427-1774a250ef62 h1:vJIL
 github.com/KogenAI/kogen-verification v0.0.0-20261221183427-1774a250ef62/go.mod h1:T8n9n5ILi+u9/xVkQWJHnys/Isc7cAeGyLFL3bJuOCU=
 github.com/KogenAI/kogen-verification v0.0.0-20261221185434-f12637e409cf h1:0aRQ15oAd0Z/Yf4ZqpQCbkgw6VcaXtiFZRmSdGZoKt8=
 github.com/KogenAI/kogen-verification v0.0.0-20261221185434-f12637e409cf/go.mod h1:T8n9n5ILi+u9/xVkQWJHnys/Isc7cAeGyLFL3bJuOCU=
+github.com/KogenAI/kogen-verification v0.0.0-20261222174148-b2e7abe926a3 h1:aU1Rh4DZgEPk98OqRFoleSjqAxePmfC8JE0+OUpiugE=
+github.com/KogenAI/kogen-verification v0.0.0-20261222174148-b2e7abe926a3/go.mod h1:T8n9n5ILi+u9/xVkQWJHnys/Isc7cAeGyLFL3bJuOCU=
 golang.org/x/text v0.43.0 h1:1QivrlhwAsnMOcqgOdl9my7s9OyZl8O5/UGUTJVXoWc=
 golang.org/x/text v0.43.0/go.mod h1:hbSIYA/amXcRXTFSZqh8tWHEoqRvvbKPJ2uz/KU+a+s=
