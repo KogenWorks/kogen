@@ -10,7 +10,7 @@ Run it with the rest of the module, or alone:
 
 ## What it pins
 
-kogen's call sites are `cli/engine.go` (`shape.Shape` and `shape.Approve`, each called with the session's context and the session, the exit code used only when the error is nil, `exitFor` in `cli/native.go` mapping the error) and `cli/facts.go` (`shape.Preflight`).
+kogen's call sites are `cli/engine.go` (`shape.Shape` and `shape.Approve`, each called with the session's context and the session, the exit code used only when the error is nil, `exitFor` in `cli/native.go` mapping the error; `shape.CheckRequestText`, called the same way, its result used only when the error is nil), `cli/check_request.go` (which prints that result) and `cli/facts.go` (`shape.Preflight`).
 
 - `api_test.go`: the three functions have the signature `func(context.Context, *sys.Session, <Input>) (int, error)`. `TestInputFields` pins the fields kogen sets and their types: `Project`, `Slug`, `Revise`, `Request`, `RequestPath` and `InstallRoot` are strings, `Tools` is a `verify.Tools`, `Client` a `*provider.Client` and `External` a func that kogen's `externalExecutor` (`func(project.Role) (executor.Executor, error)`) is assignable to (`ShapeInput`); `Project`, `Slug`, `Hash`, `By` and `Tools` (`ApproveInput`); `Project`, `Slug`, `JSON` and `Checkout` (an `any`) (`PreflightInput`).
 - `TestApproveWithoutAHashShowsTheCardWithExit5`: with no `Hash`, `Approve` prints the review card (the Intent, its full SHA-256, the Git identity as approver, `Approve with:` and the command) and returns exit 5 and a nil error. Nothing is approved.
@@ -24,6 +24,14 @@ kogen's call sites are `cli/engine.go` (`shape.Shape` and `shape.Approve`, each 
 - `TestShapeAsksKogensExecutorForAnExternalShapeRole` and `TestShapeRevisionAsksKogensExecutorForAnExternalShapeRole`: for a shape role with `executor: claude-code`, `External` is called once with that role (before any login is asked for); its error is the refusal, and no executor is `executor/unavailable` with exit 1, also when `External` is nil.
 - `TestShapeRevisionRefusalsAreSysErrorsWithTheirExit`: `intent/not_found` 2, `intent/refinement_hash` 2 (a hash shorter than 64 characters), `intent/refinement_stale` 1 (naming the current hash and the card command) and `provider/login` 4.
 - `TestShapeInterruptExitsWithTheSignalsCode` and `TestShapeRevisionInterruptExitsWithTheSignalsCode`: an interrupted session gives `*sys.Interrupted` with the signal's exit (143, 130), and nothing is written.
+
+## What it pins of the request check
+
+- `check_request_test.go`: `CheckRequestText` has the signature `func(context.Context, *sys.Session, RequestTextInput) (RequestTextResult, error)`. `TestRequestTextFields` pins the fields kogen sets and prints: `Project` and `Request` (strings), `Client` (`*provider.Client`) and `External` (`RequestTextInput`); `Findings` (strings) and `Contradictions` (`RequestTextResult`); `First`, `Second`, `Why` (strings), `FirstLine` and `SecondLine` (ints) (`RequestContradiction`).
+- `TestCheckRequestTextReturnsTheContradictions`: each contradiction has the two request lines, their numbers from 1 and the reason; the checkout's Git status does not change.
+- `TestCheckRequestTextFindingsAskNoModel`: a finding of the model-free check is a line of `Findings`, with no model request and no contradiction.
+- `TestCheckRequestTextFailuresAreErrors`: a check that could not be made is an error, a `*sys.Error` with its own exit (`provider/login` 4; a failing model, neither 0 nor 5), and an interrupted session gives `*sys.Interrupted`.
+- `TestCheckRequestTextAsksKogensExecutorForAnExternalShapeRole`: `External` is called with the shape role and its error is the refusal.
 
 ## Isolation
 
@@ -47,6 +55,21 @@ The identifiers kogen's non-test code uses from this dependency were listed by t
 | `shape.ApproveInput.Project` | `cli/engine.go` | `TestInputFields`, every `TestApprove...` |
 | `shape.ApproveInput.Slug` | `cli/engine.go` | `TestInputFields`, every `TestApprove...` |
 | `shape.ApproveInput.Tools` | `cli/engine.go` | `TestInputFields`, `TestApproveRunsTheAcceptanceCommandWithTheTools` |
+| `shape.CheckRequestText` | `cli/engine.go` | the signature pin in `check_request_test.go`, every `TestCheckRequestText...` |
+| `shape.RequestContradiction` | `cli/check_request.go` | `TestRequestTextFields`, `TestCheckRequestTextReturnsTheContradictions` |
+| `shape.RequestContradiction.First` | `cli/check_request.go` | `TestRequestTextFields`, `TestCheckRequestTextReturnsTheContradictions` |
+| `shape.RequestContradiction.FirstLine` | `cli/check_request.go` | `TestRequestTextFields`, `TestCheckRequestTextReturnsTheContradictions` |
+| `shape.RequestContradiction.Second` | `cli/check_request.go` | `TestRequestTextFields`, `TestCheckRequestTextReturnsTheContradictions` |
+| `shape.RequestContradiction.SecondLine` | `cli/check_request.go` | `TestRequestTextFields`, `TestCheckRequestTextReturnsTheContradictions` |
+| `shape.RequestContradiction.Why` | `cli/check_request.go` | `TestRequestTextFields`, `TestCheckRequestTextReturnsTheContradictions` |
+| `shape.RequestTextInput` | `cli/engine.go` | `TestRequestTextFields`, every `TestCheckRequestText...` |
+| `shape.RequestTextInput.Client` | `cli/engine.go` | `TestRequestTextFields`, `TestCheckRequestTextReturnsTheContradictions` |
+| `shape.RequestTextInput.External` | `cli/engine.go` | `TestRequestTextFields`, `TestCheckRequestTextAsksKogensExecutorForAnExternalShapeRole` |
+| `shape.RequestTextInput.Project` | `cli/engine.go` | `TestRequestTextFields`, every `TestCheckRequestText...` |
+| `shape.RequestTextInput.Request` | `cli/engine.go` | `TestRequestTextFields`, every `TestCheckRequestText...` |
+| `shape.RequestTextResult` | `cli/check_request.go` | `TestRequestTextFields`, every `TestCheckRequestText...` |
+| `shape.RequestTextResult.Contradictions` | `cli/check_request.go` | `TestRequestTextFields`, `TestCheckRequestTextReturnsTheContradictions` |
+| `shape.RequestTextResult.Findings` | `cli/check_request.go` | `TestRequestTextFields`, `TestCheckRequestTextFindingsAskNoModel` |
 | `shape.Preflight` | `cli/facts.go` | the signature pin in `api_test.go`, every `TestPreflight...` |
 | `shape.PreflightInput` | `cli/facts.go` | `TestInputFields`, every `TestPreflight...` |
 | `shape.PreflightInput.Checkout` | `cli/facts.go` | `TestInputFields`, `TestPreflightJSONShowsTheCheckoutAndTheBlockers` |

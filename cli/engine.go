@@ -118,6 +118,12 @@ func runEngine(job engineJob) int {
 	case "shape":
 		code, err = shape.Shape(s.Context(), s, shape.ShapeInput{Project: job.project, Slug: inv.slug, Revise: inv.hash,
 			DispatchRequest: job.dispatchRequest, Request: job.request, RequestPath: job.requestPath, Tools: tools, InstallRoot: job.root, Client: client, External: externalExecutor, KogenVersion: version})
+	case "check-request":
+		var result shape.RequestTextResult
+		result, err = shape.CheckRequestText(s.Context(), s, shape.RequestTextInput{Project: job.project, Request: job.request, Client: client, External: externalExecutor})
+		if err == nil {
+			code = printRequestCheck(s.Stdout, result, inv.json)
+		}
 	case "recheck":
 		code, err = recheck(s.Context(), s, job.project, inv.slug, inv.hash, version)
 	case "approve":

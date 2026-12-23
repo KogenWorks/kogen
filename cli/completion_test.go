@@ -34,6 +34,7 @@ func TestZshDynamicWiring(t *testing.T) {
  words=(kogen context --project ''); CURRENT=4; PREFIX=''; _kogen
  words=(kogen intent re); CURRENT=3; PREFIX=re; _kogen
  words=(kogen intent shape --r); CURRENT=4; PREFIX=--r; _kogen
+ words=(kogen intent check-request --j); CURRENT=4; PREFIX=--j; _kogen
  words=(kogen intent resume-corrected ''); CURRENT=4; PREFIX=''; _kogen
  `
 	cmd := exec.Command(zsh, "-f", "-c", script, "fixture", file)
@@ -50,6 +51,27 @@ func TestZshDynamicWiring(t *testing.T) {
 		if line == "refine" {
 			t.Fatalf("standalone refine appeared in completion: %s", out)
 		}
+	}
+	// check-request: offered beside shape, with its own options and files for its argument.
+	script = `compdef() { :; }
+ _files() { print files; }
+ compadd() { print -l -- "$@"; }
+ source "$1"
+ words=(kogen intent ''); CURRENT=3; PREFIX=''; _kogen
+ print '==options'; words=(kogen intent check-request --); CURRENT=4; PREFIX=--; _kogen
+ print '==argument'; words=(kogen intent check-request --json ''); CURRENT=5; PREFIX=''; _kogen
+ print '==after'; words=(kogen intent check-request request.md ''); CURRENT=5; PREFIX=''; _kogen
+ `
+	out, e = exec.Command(zsh, "-f", "-c", script, "fixture", file).CombinedOutput()
+	if e != nil {
+		t.Fatalf("%s: %v", out, e)
+	}
+	commands, rest, _ := strings.Cut(string(out), "==options\n")
+	if !strings.Contains(commands, "shape\ncheck-request\n") {
+		t.Fatalf("check-request is not offered beside shape: %q", commands)
+	}
+	if want := "--\n--project\n--help\n--json\n==argument\nfiles\n==after\n"; rest != want {
+		t.Fatalf("check-request completion = %q, want %q", rest, want)
 	}
 }
 

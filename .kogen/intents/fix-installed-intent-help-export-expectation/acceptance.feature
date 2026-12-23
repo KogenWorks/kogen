@@ -5,8 +5,8 @@ Feature: Installed intent help expectation lists export
     Given fix-installed-intent-help-export-expectation: the shared intent help expectation in the acceptance handlers
     Then fix-installed-intent-help-export-expectation: its command rows are exactly, in order:
       """
-        shape <slug> <file|->     Shape an Intent from a request file (- reads stdin)
-        refine <slug> <sha256> <file|->  Correct existing files; require fresh approval
+        shape <slug> <file|->     Shape an Intent or revise it with --revise (file - reads stdin)
+        check-request <file|->    Check a request for contradictions before shaping it (file - reads stdin)
         approve <slug> [<hash>]   Show the review card, or approve the Intent
         build <slug>              Build, verify, review and commit the approved Intent
         recover <build-id> --output <directory>  Preserve a protected blocker and clear implementation only

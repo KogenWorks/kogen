@@ -41,6 +41,7 @@ Run kogen <command> to see its subcommands and options.
 
 Commands:
   shape <slug> <file|->     Shape an Intent or revise it with --revise (file - reads stdin)
+  check-request <file|->    Check a request for contradictions before shaping it (file - reads stdin)
   approve <slug> [<hash>]   Show the review card, or approve the Intent
   build <slug>              Build, verify, review and commit the approved Intent
   recover <build-id> --output <directory>  Preserve a protected blocker and clear implementation only
@@ -104,6 +105,8 @@ func TestParseCommandTreeCLI1(t *testing.T) {
 		{name: "init", args: []string{"init"}, want: invocation{command: "init"}},
 		{name: "shape revision", args: []string{"intent", "shape", "feature", "request.md", "--revise", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, want: invocation{command: "shape", slug: "feature", hash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", file: "request.md"}},
 		{name: "shape", args: []string{"intent", "shape", "feature", "request.md"}, want: invocation{command: "shape", slug: "feature", file: "request.md"}},
+		{name: "check-request", args: []string{"intent", "check-request", "request.md"}, want: invocation{command: "check-request", file: "request.md"}},
+		{name: "check-request stdin as JSON", args: []string{"intent", "check-request", "-", "--json", "--project", "/checkout"}, want: invocation{command: "check-request", file: "-", json: true, project: "/checkout"}},
 		{name: "approve without optional hash", args: []string{"intent", "approve", "feature"}, want: invocation{command: "approve", slug: "feature"}},
 		{name: "approve with optional hash", args: []string{"intent", "approve", "feature", "abcdef"}, want: invocation{command: "approve", slug: "feature", hash: "abcdef"}},
 		{name: "build", args: []string{"intent", "build", "feature"}, want: invocation{command: "build", slug: "feature"}},
@@ -181,6 +184,8 @@ func TestParseGrammarCLI2(t *testing.T) {
 		{name: "short option", args: []string{"intent", "build", "feature", "-p", "/checkout"}, msg: "kogen intent build: unknown option '-p'", page: "intent"},
 		{name: "option missing value", args: []string{"intent", "build", "feature", "--project"}, msg: "kogen intent build: --project needs a value", page: "intent"},
 		{name: "option unsupported by command", args: []string{"version", "--project", "/checkout"}, msg: "kogen version: unknown option '--project'", page: "top"},
+		{name: "check-request missing file", args: []string{"intent", "check-request"}, msg: "kogen intent check-request: missing <file|->", page: "intent"},
+		{name: "check-request takes no name", args: []string{"intent", "check-request", "feature", "request.md"}, msg: "kogen intent check-request: unexpected argument 'request.md'", page: "intent"},
 		{name: "shape missing slug", args: []string{"intent", "shape"}, msg: "kogen intent shape: missing <slug>", page: "intent"},
 		{name: "shape missing file", args: []string{"intent", "shape", "feature"}, msg: "kogen intent shape: missing <file|->", page: "intent"},
 		{name: "approve missing slug", args: []string{"intent", "approve"}, msg: "kogen intent approve: missing <slug>", page: "intent"},

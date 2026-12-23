@@ -15,6 +15,7 @@ kogen intent preflight <slug> [--json]
 kogen generate [--menu <prefix>] [--starting-point <n>] <stack> <app> <dir> [-- <generator-flag>...]
 kogen init
 kogen intent shape <slug> <file|-> [--revise <sha256>]
+kogen intent check-request <file|-> [--json] [--project <checkout>]
 kogen intent approve <slug> [<hash>] [--by <name>]
 kogen intent build <slug> [--context <file>]
 kogen intent recover <build-id> --output <directory>
@@ -58,6 +59,7 @@ Usage: kogen intent <command> <slug> [arguments] [options]
 
 Commands:
   shape <slug> <file|->     Shape an Intent or revise it with --revise (file - reads stdin)
+  check-request <file|->    Check a request for contradictions before shaping it (file - reads stdin)
   approve <slug> [<hash>]   Show the review card, or approve the Intent
   build <slug>              Build, verify, review and commit the approved Intent
   recover <build-id> --output <directory>  Preserve a protected blocker and clear implementation only
@@ -124,6 +126,20 @@ executes the correction under the ordinary Build lock: the original checks and a
 review run again, no builder round starts, and one new commit holds the whole final diff against
 the start HEAD (the commit rule of chapter 07). Ordinary `resume` never switches to this command on
 a changed tree.
+
+`kogen intent check-request <file|-> [--json] [--project <checkout>]` (CLI-1) checks a request
+before it is shaped. It takes no Intent name, reads the request from the file or, for `-`, from
+standard input, and validates the file, the project and the loopback test addresses with the errors
+of `intent shape`. It runs the model-free request check and, when that finds nothing, asks the shape
+role once for contradictions within the request. With none it prints
+`No contradiction found in the request.` and exits 0. Otherwise it exits 5 and prints, for each
+contradiction, both request lines with their line numbers and the reason, or the lines of the
+model-free check as `intent shape` prints them. With `--json` it prints one object
+`{"findings": [...]}`: a contradiction is `{"kind": "contradiction", "lines": [n, m], "quotes": [first, second], "why": text}`,
+a line of the model-free check is `{"kind": "request", "text": text}`, and no finding is an empty
+list. A check that could not be made is an ordinary error line (CLI-6) with that error's exit code,
+also with `--json`, and no findings. The command changes no tracked file, creates no Intent, starts
+no shaping and writes no stage result; `intent shape` does not call it.
 
 Fresh Build diagnostic text is read once by `kogen` before any model request and kept as data, never interpolated into a shell command or argument list. The optional run field is `context: {text: <UTF-8 string>, source_path: <nonempty absolute source label>, sha256: <64 lowercase hex>}`; omission omits the field. `kogen` requires exactly those string fields, valid nonblank UTF-8 text of at most 262144 original bytes, and a matching SHA-256. Malformed data or any supplied context on a non-build command is `intent/context_unavailable` (exit 2) before effects. `kogen` never stats or rereads the label; a valid inaccessible label is usable. Invalid original UTF-8 is rejected at the CLI, not repaired.
 

@@ -105,7 +105,8 @@ func validKnowledgeID(s string) bool {
 
 func prepareKnowledge(ctx context.Context, job *engineJob, path, tokenPath string) (func() error, error) {
 	cmd := job.inv.command
-	if cmd == "init" || cmd == "recover" {
+	// check-request names no Intent, so no dispatcher knowledge belongs to it.
+	if cmd == "init" || cmd == "recover" || cmd == "check-request" {
 		return nil, nil
 	}
 	if path == "" {

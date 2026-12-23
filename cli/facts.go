@@ -721,7 +721,7 @@ _kogen() {
     return
   fi
   if [[ $words[2] == intent ]] && (( CURRENT == 3 )); then
-    compadd shape approve build resume resume-corrected recover list inspect preflight usage
+    compadd shape check-request approve build resume resume-corrected recover list inspect preflight usage
     return
   fi
   if [[ $words[CURRENT-1] == --project ]]; then _directories; return; fi
@@ -741,6 +741,7 @@ _kogen() {
       if [[ $op == usage ]]; then options+=(--json --lineage --limit --slug --phase --role --model --effective-model --effort --effective-effort --outcome --pass --repair --since --until --group-by); fi
       case $op in
         shape) options+=(--revise) ;;
+        check-request) options+=(--json) ;;
         build) options+=(--context) ;;
         recover) options+=(--output) ;;
         approve) options+=(--by) ;;
@@ -772,7 +773,7 @@ _kogen() {
     fi
     candidates=("${candidates[@]%%$'\t'*}")
     compadd -a candidates
-  elif [[ $op == shape && $#positionals == 1 ]]; then
+  elif [[ $op == shape && $#positionals == 1 || $op == check-request && $#positionals == 0 ]]; then
     _files
   fi
 }
