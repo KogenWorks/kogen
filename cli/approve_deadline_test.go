@@ -226,6 +226,17 @@ func (c *approveCLI) run(limit time.Duration, args ...string) approveRun {
 	c.t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
+	res := c.runContext(ctx, args...)
+	if res.TimedOutByTests {
+		c.t.Fatalf("kogen %v did not finish within %s\nstdout:\n%s\nstderr:\n%s", args, limit, res.Stdout, res.Stderr)
+	}
+	return res
+}
+
+// runContext runs `kogen <args> --project <root>` until it exits, and kills the whole process
+// group of the invocation if ctx ends first.
+func (c *approveCLI) runContext(ctx context.Context, args ...string) approveRun {
+	c.t.Helper()
 	cmd := exec.CommandContext(ctx, c.bin, append(args, "--project", c.Root)...)
 	cmd.Dir = c.Root
 	cmd.Env = c.Env
@@ -244,9 +255,6 @@ func (c *approveCLI) run(limit time.Duration, args ...string) approveRun {
 		res.Exit = ee.ExitCode()
 	default:
 		c.t.Fatalf("kogen did not run: %v", err)
-	}
-	if res.TimedOutByTests {
-		c.t.Fatalf("kogen %v did not finish within %s\nstdout:\n%s\nstderr:\n%s", args, limit, res.Stdout, res.Stderr)
 	}
 	return res
 }
@@ -422,22 +430,37 @@ func readPID(t *testing.T, path string) int {
 
 // ---- tests ----
 
-// Setup and the acceptance wrapper each take 6 seconds and succeed: together they exceed the
-// step bound (6 seconds in the test binary, 120 in the product), neither alone does, so the card
-// is shown and the exact hash approves.
+// Twelve setup steps and the acceptance step each wait 1 second and succeed: together the waits
+// exceed the step bound (10 seconds in the test binary, 120 in the product), and each alone is a
+// tenth of it, so a busy host does not push a step over its own bound, the card is shown and the
+// exact hash approves. The kogen commands have no limit of their own: the limit of the Go run
+// guards against one that never ends.
 func TestApproveDeadlineSplitCLI(t *testing.T) {
 	t.Parallel()
+	var setup []string
+	var wantSetupRuns strings.Builder // one line per setup step, holding its number
+	for i := 1; i <= 12; i++ {
+		setup = append(setup, fmt.Sprintf("sh ./setup.sh %d", i))
+		fmt.Fprintf(&wantSetupRuns, "%d\n", i)
+	}
 	c := buildApproveCLIShortBound(t, approveSpec{
-		Setup:  []string{"sh ./setup.sh"},
+		Setup:  setup,
 		Accept: "sh ./accept.sh",
 		Scripts: map[string]string{
-			"setup.sh":  "#!/bin/sh\necho run >> '@AUX@/setup-runs'\necho 'npm ci (an owned wait, nothing is installed)'\nsleep 6\n",
-			"accept.sh": "#!/bin/sh\necho run >> '@AUX@/accept-runs'\necho 'go build ./... (an owned wait, nothing is compiled)'\nsleep 6\ncp '@AUX@/green.ndjson' \"$KOGEN_ACCEPTANCE_REPORT\"\n",
+			"setup.sh":  "#!/bin/sh\necho \"$1\" >> '@AUX@/setup-runs'\necho 'npm ci (an owned wait, nothing is installed)'\nsleep 1\n",
+			"accept.sh": "#!/bin/sh\necho run >> '@AUX@/accept-runs'\necho 'go build ./... (an owned wait, nothing is compiled)'\nsleep 1\ncp '@AUX@/green.ndjson' \"$KOGEN_ACCEPTANCE_REPORT\"\n",
 		},
 	})
 	before := c.gitState()
+	setupRuns := func() string {
+		b, err := os.ReadFile(filepath.Join(c.Aux, "setup-runs"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
 
-	card := c.card(2 * time.Minute)
+	card := c.runContext(context.Background(), "intent", "approve", approveSlug)
 	if card.Exit != 5 {
 		t.Fatalf("card exit %d, want 5\n%s\n%s", card.Exit, card.Stdout, card.Stderr)
 	}
@@ -453,14 +476,14 @@ func TestApproveDeadlineSplitCLI(t *testing.T) {
 	if c.exists(".kogen/local/approvals/" + approveSlug + ".json") {
 		t.Fatal("the card approved")
 	}
-	if c.count("setup-runs") != 1 || c.count("accept-runs") != 1 {
-		t.Fatalf("setup ran %d times and the wrapper %d times, want once each", c.count("setup-runs"), c.count("accept-runs"))
+	if got := setupRuns(); got != wantSetupRuns.String() || c.count("accept-runs") != 1 {
+		t.Fatalf("got setup steps %q and %d wrapper runs, want once each", got, c.count("accept-runs"))
 	}
 	if after := c.gitState(); after != before {
 		t.Fatalf("the card changed HEAD or the index:\n%s\n---\n%s", before, after)
 	}
 
-	approved := c.run(time.Minute, "intent", "approve", approveSlug, hash)
+	approved := c.runContext(context.Background(), "intent", "approve", approveSlug, hash)
 	if approved.Exit != 0 {
 		t.Fatalf("approval exit %d\n%s\n%s", approved.Exit, approved.Stdout, approved.Stderr)
 	}
@@ -470,11 +493,8 @@ func TestApproveDeadlineSplitCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireContains(t, "the approval marker", string(marker), hash)
-	if approved.Elapsed > 30*time.Second {
-		t.Errorf("approval took %s: unchanged readiness must be reused, not run again", approved.Elapsed)
-	}
-	if c.count("setup-runs") != 1 || c.count("accept-runs") != 1 {
-		t.Errorf("approval ran setup %d and the wrapper %d times in all, want once each: no retry and normal reuse", c.count("setup-runs"), c.count("accept-runs"))
+	if got := setupRuns(); got != wantSetupRuns.String() || c.count("accept-runs") != 1 {
+		t.Errorf("after the approval got setup steps %q and %d wrapper runs in all, want once each: no retry and normal reuse", got, c.count("accept-runs"))
 	}
 	if after := c.gitState(); after != before {
 		t.Fatalf("approval changed HEAD or the index:\n%s\n---\n%s", before, after)

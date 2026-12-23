@@ -1,0 +1,51 @@
+{
+ "correct": {
+  "files": {
+   "cli/approve_deadline_test.go": {
+    "patch": "--- a/cli/approve_deadline_test.go\n+++ b/cli/approve_deadline_test.go\n@@ -227,4 +227,15 @@\n \tctx, cancel := context.WithTimeout(context.Background(), limit)\n \tdefer cancel()\n+\tres := c.runContext(ctx, args...)\n+\tif res.TimedOutByTests {\n+\t\tc.t.Fatalf(\"kogen %v did not finish within %s\\nstdout:\\n%s\\nstderr:\\n%s\", args, limit, res.Stdout, res.Stderr)\n+\t}\n+\treturn res\n+}\n+\n+// runContext runs `kogen <args> --project <root>` until it exits, or until ctx ends and the whole\n+// process group of the invocation is killed.\n+func (c *approveCLI) runContext(ctx context.Context, args ...string) approveRun {\n+\tc.t.Helper()\n \tcmd := exec.CommandContext(ctx, c.bin, append(args, \"--project\", c.Root)...)\n \tcmd.Dir = c.Root\n@@ -246,7 +257,4 @@\n \t\tc.t.Fatalf(\"kogen did not run: %v\", err)\n \t}\n-\tif res.TimedOutByTests {\n-\t\tc.t.Fatalf(\"kogen %v did not finish within %s\\nstdout:\\n%s\\nstderr:\\n%s\", args, limit, res.Stdout, res.Stderr)\n-\t}\n \treturn res\n }\n@@ -423,20 +431,34 @@\n // ---- tests ----\n \n-// Setup and the acceptance wrapper each take 6 seconds and succeed: together they exceed the\n-// step bound (6 seconds in the test binary, 120 in the product), neither alone does, so the card\n-// is shown and the exact hash approves.\n+// Twelve setup steps and the acceptance wrapper each wait 1 second and succeed. The waits add up to\n+// 13 seconds, more than the step bound (10 seconds in the test binary, 120 in the product), and each\n+// is a tenth of it, so the card is shown and the exact hash approves even when the host is slow. The\n+// test waits for both kogen commands to exit; the limit of the Go run guards against a hang.\n func TestApproveDeadlineSplitCLI(t *testing.T) {\n \tt.Parallel()\n+\tvar setup []string\n+\tvar each strings.Builder // what the setup steps record when each runs once\n+\tfor i := 1; i <= 12; i++ {\n+\t\tsetup = append(setup, fmt.Sprintf(\"sh ./setup.sh %d\", i))\n+\t\tfmt.Fprintf(&each, \"%d\\n\", i)\n+\t}\n \tc := buildApproveCLIShortBound(t, approveSpec{\n-\t\tSetup:  []string{\"sh ./setup.sh\"},\n+\t\tSetup:  setup,\n \t\tAccept: \"sh ./accept.sh\",\n \t\tScripts: map[string]string{\n-\t\t\t\"setup.sh\":  \"#!/bin/sh\\necho run >> '@AUX@/setup-runs'\\necho 'npm ci (an owned wait, nothing is installed)'\\nsleep 6\\n\",\n-\t\t\t\"accept.sh\": \"#!/bin/sh\\necho run >> '@AUX@/accept-runs'\\necho 'go build ./... (an owned wait, nothing is compiled)'\\nsleep 6\\ncp '@AUX@/green.ndjson' \\\"$KOGEN_ACCEPTANCE_REPORT\\\"\\n\",\n+\t\t\t\"setup.sh\":  \"#!/bin/sh\\necho \\\"$1\\\" >> '@AUX@/setup-runs'\\necho 'npm ci (an owned wait, nothing is installed)'\\nsleep 1\\n\",\n+\t\t\t\"accept.sh\": \"#!/bin/sh\\necho run >> '@AUX@/accept-runs'\\necho 'go build ./... (an owned wait, nothing is compiled)'\\nsleep 1\\ncp '@AUX@/green.ndjson' \\\"$KOGEN_ACCEPTANCE_REPORT\\\"\\n\",\n \t\t},\n \t})\n+\tsetupRuns := func() string {\n+\t\truns, err := os.ReadFile(filepath.Join(c.Aux, \"setup-runs\"))\n+\t\tif err != nil {\n+\t\t\tt.Fatal(err)\n+\t\t}\n+\t\treturn string(runs)\n+\t}\n \tbefore := c.gitState()\n \n-\tcard := c.card(2 * time.Minute)\n+\tcard := c.runContext(context.Background(), \"intent\", \"approve\", approveSlug)\n \tif card.Exit != 5 {\n \t\tt.Fatalf(\"card exit %d, want 5\\n%s\\n%s\", card.Exit, card.Stdout, card.Stderr)\n@@ -454,6 +476,6 @@\n \t\tt.Fatal(\"the card approved\")\n \t}\n-\tif c.count(\"setup-runs\") != 1 || c.count(\"accept-runs\") != 1 {\n-\t\tt.Fatalf(\"setup ran %d times and the wrapper %d times, want once each\", c.count(\"setup-runs\"), c.count(\"accept-runs\"))\n+\tif setupRuns() != each.String() || c.count(\"accept-runs\") != 1 {\n+\t\tt.Fatalf(\"the card ran setup steps %q and the wrapper %d times, want once each\", setupRuns(), c.count(\"accept-runs\"))\n \t}\n \tif after := c.gitState(); after != before {\n@@ -461,5 +483,5 @@\n \t}\n \n-\tapproved := c.run(time.Minute, \"intent\", \"approve\", approveSlug, hash)\n+\tapproved := c.runContext(context.Background(), \"intent\", \"approve\", approveSlug, hash)\n \tif approved.Exit != 0 {\n \t\tt.Fatalf(\"approval exit %d\\n%s\\n%s\", approved.Exit, approved.Stdout, approved.Stderr)\n@@ -471,9 +493,6 @@\n \t}\n \trequireContains(t, \"the approval marker\", string(marker), hash)\n-\tif approved.Elapsed > 30*time.Second {\n-\t\tt.Errorf(\"approval took %s: unchanged readiness must be reused, not run again\", approved.Elapsed)\n-\t}\n-\tif c.count(\"setup-runs\") != 1 || c.count(\"accept-runs\") != 1 {\n-\t\tt.Errorf(\"approval ran setup %d and the wrapper %d times in all, want once each: no retry and normal reuse\", c.count(\"setup-runs\"), c.count(\"accept-runs\"))\n+\tif setupRuns() != each.String() || c.count(\"accept-runs\") != 1 {\n+\t\tt.Errorf(\"card and approval ran setup steps %q and the wrapper %d times in all, want once each: no retry and normal reuse\", setupRuns(), c.count(\"accept-runs\"))\n \t}\n \tif after := c.gitState(); after != before {\n"
+   }
+  }
+ },
+ "wrong": [
+  {
+   "name": "two steps of six seconds, close to the limit",
+   "scenario": "A step that a busy host delays stays within its own limit",
+   "step": "Then step-limit-test-uses-short-steps: TestApproveDeadlineSplitCLI runs exactly once and passes",
+   "files": {
+    "cli/approve_deadline_test.go": {
+     "patch": "--- a/cli/approve_deadline_test.go\n+++ b/cli/approve_deadline_test.go\n@@ -439,5 +439,5 @@\n \tvar setup []string\n \tvar each strings.Builder // what the setup steps record when each runs once\n-\tfor i := 1; i <= 12; i++ {\n+\tfor i := 1; i <= 1; i++ {\n \t\tsetup = append(setup, fmt.Sprintf(\"sh ./setup.sh %d\", i))\n \t\tfmt.Fprintf(&each, \"%d\\n\", i)\n@@ -447,6 +447,6 @@\n \t\tAccept: \"sh ./accept.sh\",\n \t\tScripts: map[string]string{\n-\t\t\t\"setup.sh\":  \"#!/bin/sh\\necho \\\"$1\\\" >> '@AUX@/setup-runs'\\necho 'npm ci (an owned wait, nothing is installed)'\\nsleep 1\\n\",\n-\t\t\t\"accept.sh\": \"#!/bin/sh\\necho run >> '@AUX@/accept-runs'\\necho 'go build ./... (an owned wait, nothing is compiled)'\\nsleep 1\\ncp '@AUX@/green.ndjson' \\\"$KOGEN_ACCEPTANCE_REPORT\\\"\\n\",\n+\t\t\t\"setup.sh\":  \"#!/bin/sh\\necho \\\"$1\\\" >> '@AUX@/setup-runs'\\necho 'npm ci (an owned wait, nothing is installed)'\\nsleep 6\\n\",\n+\t\t\t\"accept.sh\": \"#!/bin/sh\\necho run >> '@AUX@/accept-runs'\\necho 'go build ./... (an owned wait, nothing is compiled)'\\nsleep 6\\ncp '@AUX@/green.ndjson' \\\"$KOGEN_ACCEPTANCE_REPORT\\\"\\n\",\n \t\t},\n \t})\n"
+    }
+   }
+  },
+  {
+   "name": "too few short steps to outlast one limit",
+   "scenario": "Many short waits outlast one limit",
+   "step": "And step-limit-test-uses-short-steps: the waits of all steps add up to more than one limit",
+   "files": {
+    "cli/approve_deadline_test.go": {
+     "patch": "--- a/cli/approve_deadline_test.go\n+++ b/cli/approve_deadline_test.go\n@@ -439,5 +439,5 @@\n \tvar setup []string\n \tvar each strings.Builder // what the setup steps record when each runs once\n-\tfor i := 1; i <= 12; i++ {\n+\tfor i := 1; i <= 5; i++ {\n \t\tsetup = append(setup, fmt.Sprintf(\"sh ./setup.sh %d\", i))\n \t\tfmt.Fprintf(&each, \"%d\\n\", i)\n"
+    }
+   }
+  },
+  {
+   "name": "the card may stay within one limit",
+   "scenario": "The test still fails for the defects it exists to catch",
+   "step": "Then step-limit-test-uses-short-steps: TestApproveDeadlineSplitCLI fails for its own reason under each fault:",
+   "files": {
+    "cli/approve_deadline_test.go": {
+     "patch": "--- a/cli/approve_deadline_test.go\n+++ b/cli/approve_deadline_test.go\n@@ -464,7 +464,4 @@\n \t\tt.Fatalf(\"card exit %d, want 5\\n%s\\n%s\", card.Exit, card.Stdout, card.Stderr)\n \t}\n-\tif card.Elapsed < approveShortBound {\n-\t\tt.Fatalf(\"the card took %s: the fixture must exceed the %s step bound overall\", card.Elapsed, approveShortBound)\n-\t}\n \trequireLacks(t, \"the card\", card.Stdout+card.Stderr, \"timed out\", \"step_timeout\", \"git add\")\n \thash := fullHashRe.FindString(card.Stdout)\n"
+    }
+   }
+  },
+  {
+   "name": "the run counts after the approval are not judged",
+   "scenario": "The test still fails for the defects it exists to catch",
+   "step": "Then step-limit-test-uses-short-steps: TestApproveDeadlineSplitCLI fails for its own reason under each fault:",
+   "files": {
+    "cli/approve_deadline_test.go": {
+     "patch": "--- a/cli/approve_deadline_test.go\n+++ b/cli/approve_deadline_test.go\n@@ -493,7 +493,4 @@\n \t}\n \trequireContains(t, \"the approval marker\", string(marker), hash)\n-\tif setupRuns() != each.String() || c.count(\"accept-runs\") != 1 {\n-\t\tt.Errorf(\"card and approval ran setup steps %q and the wrapper %d times in all, want once each: no retry and normal reuse\", setupRuns(), c.count(\"accept-runs\"))\n-\t}\n \tif after := c.gitState(); after != before {\n \t\tt.Fatalf(\"approval changed HEAD or the index:\\n%s\\n---\\n%s\", before, after)\n"
+    }
+   }
+  }
+ ]
+}
