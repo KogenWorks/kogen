@@ -6,7 +6,8 @@
 // every requirement has a scenario; every requirement id used in prose, README
 // and STEPS.md is defined; every @model:x names a Quint file; every Quint name
 // cited in prose is a conjunct of that model's `val Safety`; every step matches
-// exactly one pattern in features/STEPS.md. --trace prints requirement -> scenarios -> Quint.
+// exactly one pattern in features/STEPS.md; README names every feature and model
+// file. --trace prints requirement -> scenarios -> Quint.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -72,6 +73,17 @@ for (const id of reqs.keys()) {
   }
 }
 
+// ---- README index ----
+// Only a whole file name counts: run_control.qnt does not name control.qnt.
+const readme = fs.readFileSync(path.join(specDir, 'README.md'), 'utf8');
+const indexed = [['features', '.feature'], ['quint', '.qnt']];
+for (const [dir, ext] of indexed) {
+  for (const f of fs.readdirSync(path.join(specDir, dir)).filter((n) => n.endsWith(ext)).sort()) {
+    const whole = new RegExp(`(?<![\\w.-])${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-]|\\.\\w)`);
+    if (!whole.test(readme)) fail(`README.md: does not name ${dir}/${f}`);
+  }
+}
+
 // ---- step vocabulary ----
 const stepsMd = fs.readFileSync(path.join(specDir, 'features', 'STEPS.md'), 'utf8');
 const block = stepsMd.match(/```steps\n([\s\S]*?)```/);
@@ -94,6 +106,7 @@ for (const f of fs.readdirSync(featDir).filter((n) => n.endsWith('.feature')).so
     const parser = new gherkin.Parser(new gherkin.AstBuilder(newId), new gherkin.GherkinClassicTokenMatcher());
     doc = parser.parse(data);
   } catch (e) { fail(`${f}: does not parse: ${e.message}`); continue; }
+  if (!doc.feature) { fail(`${f}: has no Feature`); continue; }
   const featureTags = doc.feature.tags.map((t) => t.name);
   const pickles = gherkin.compile(doc, f, newId);
   pickleCount += pickles.length;

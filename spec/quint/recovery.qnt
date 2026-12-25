@@ -18,4 +18,20 @@ module recovery {
   val SafeCommit = s.committed implies (s.freshApproval and s.green and s.reviewed and not(s.originalApproval))
   val Safety = Preserved and NoReapproval and SafeCommit
 
+  // ---- Tests ----
+  run recoveryLandsAfterFreshApprovalTest =
+    init.then(preserve).then(clean).then(correct).then(approve).then(build)
+      .then(verify).then(review).then(commit)
+      .expect(s.phase == "landed" and s.committed and s.archive == 1 and Safety)
+
+  // `any` with refuse: a guard that wrongly enabled the other action would change the state in some sample.
+  run blockedCandidateIsNotCleanedBeforeArchiveTest =
+    init.then(any {clean, refuse}).expect(s.phase == "blocked" and s.candidate == 1)
+
+  run editDiscardsProofBeforeCommitTest =
+    init.then(preserve).then(clean).then(correct).then(approve).then(build)
+      .then(verify).then(review).then(edit)
+      .expect(not(s.green) and not(s.reviewed))
+      .then(any {commit, refuse})
+      .expect(s.phase == "building" and not(s.committed))
 }

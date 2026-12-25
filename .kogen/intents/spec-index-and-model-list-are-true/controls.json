@@ -1,0 +1,83 @@
+{
+ "correct": {
+  "files": {
+   "spec/README.md": {
+    "patch": "--- a/spec/README.md\n+++ b/spec/README.md\n@@ -14,3 +14,3 @@\n \n-Out of scope: queues, background runs, daemons, sandboxing, history or archive services, recipe or plugin frameworks, distributed execution, providers beyond ChatGPT and SuperGrok, API-key fallback, account switching, automatic updates, automatic Build recovery, rebasing, merging, pushing, and time or token limits on Builds.\n+Out of scope: queues, background runs, daemons, sandboxing, history or archive services, recipe or plugin frameworks, distributed execution, API-key fallback, account switching, automatic updates, automatic Build recovery, rebasing, merging, pushing, and time or token limits on Builds.\n \n@@ -37,4 +37,19 @@\n     run_control.qnt   one Build per repository, interruption, exit codes\n-  features/          one .feature file per chapter, plus STEPS.md (conventions, fixtures,\n-                     fake ChatGPT scripts, step patterns)\n+    recovery.qnt      protected-blocker recovery: preserve, correct, approve again, fresh proof\n+    stages.qnt        ordered Build stages, whole delivery in one commit, safe resume\n+  features/           one .feature file per chapter and per cross-chapter behavior, plus STEPS.md\n+                      (conventions, fixtures, fake ChatGPT scripts, step patterns)\n+    01-project-setup.feature            project setup\n+    02-shaping.feature                  shaping\n+    03-approval-and-build-start.feature approval and starting a Build\n+    04-building.feature                 building\n+    05-verifying.feature                verifying and repair\n+    06-reviewing.feature                reviewing\n+    07-committing.feature               committing\n+    08-chatgpt.feature                  ChatGPT connection\n+    09-cli-and-process.feature          CLI and process\n+    10-install-and-uninstall.feature    install and uninstall\n+    11-release-acceptance.feature       release acceptance on real projects\n+    claude-code-full-lineup.feature     Claude Code serves Shape, Build and Review independently\n+    executor-wakeup.feature             a Claude Code builder awaits commands within its round\n   tools/check.mjs    offline well-formedness check\n@@ -55,3 +70,3 @@\n 1. Parses every feature with `@cucumber/gherkin` 42.0.1 (scenarios under `Rule:` included; a scenario that compiles to no test case fails).\n-2. Checks that every scenario has a requirement tag, that every requirement has a scenario, that every requirement id used in prose and this README is defined, and that every Quint name cited in prose is a conjunct of that model's `Safety`.\n+2. Checks that every scenario has a requirement tag, that every requirement has a scenario, that every requirement id used in prose and this README is defined, that this README names every feature and model file, and that every Quint name cited in prose is a conjunct of that model's `Safety`.\n 3. Checks that every step matches exactly one pattern in `features/STEPS.md`, and prints the trace table (requirement \u2192 chapter \u2192 scenarios \u2192 Quint) on request with `node tools/check.mjs --trace`.\n@@ -65,2 +80,4 @@\n    | `run_control.qnt` | 3 | 3000 | 30 |\n+   | `recovery.qnt` | 11 | 100 | 30 |\n+   | `stages.qnt` | 13 | 500 | 30 |\n \n"
+   },
+   "spec/tools/check.mjs": {
+    "patch": "--- a/spec/tools/check.mjs\n+++ b/spec/tools/check.mjs\n@@ -8,3 +8,3 @@\n // cited in prose is a conjunct of that model's `val Safety`; every step matches\n-// exactly one pattern in features/STEPS.md. --trace prints requirement -> scenarios -> Quint.\n+// exactly one pattern in features/STEPS.md; README names every feature and model file. --trace prints requirement -> scenarios -> Quint.\n import fs from 'node:fs';\n@@ -41,2 +41,12 @@\n \n+// ---- README index ----\n+const readme = fs.readFileSync(path.join(specDir, 'README.md'), 'utf8');\n+for (const [dir, ext] of [['features', '.feature'], ['quint', '.qnt']]) {\n+  for (const f of fs.readdirSync(path.join(specDir, dir)).filter((n) => n.endsWith(ext)).sort()) {\n+    // The whole file name: `control.qnt` is not named by `run_control.qnt`.\n+    const name = new RegExp(`(?<![\\\\w.-])${f.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}(?![\\\\w-])`);\n+    if (!name.test(readme)) fail(`README.md: does not name ${dir}/${f}`);\n+  }\n+}\n+\n // ---- quint definitions ----\n@@ -96,2 +106,3 @@\n   } catch (e) { fail(`${f}: does not parse: ${e.message}`); continue; }\n+  if (!doc.feature) { fail(`${f}: has no Feature`); continue; }\n   const featureTags = doc.feature.tags.map((t) => t.name);\n"
+   },
+   "spec/check.sh": {
+    "patch": "--- a/spec/check.sh\n+++ b/spec/check.sh\n@@ -74,3 +74,3 @@\n \n-for f in shaping build run_control; do add typecheck_test \"$f\"; done\n+for f in shaping build run_control recovery stages; do add typecheck_test \"$f\"; done\n add run shaping.qnt Safety 7 2000 20\n@@ -78,2 +78,4 @@\n add run run_control.qnt Safety 3 3000 30\n+add run recovery.qnt Safety 11 100 30\n+add run stages.qnt Safety 13 500 30\n add refute shaping.qnt \"'st != Building'\" 7\n@@ -97,2 +99,4 @@\n add refute run_control.qnt \"'refusal != \\\"build_running\\\"'\" 3\n+add refute recovery.qnt \"'s.phase != \\\"landed\\\"'\" 11\n+add refute stages.qnt \"'s.phase != \\\"landed\\\"'\" 13\n \n"
+   },
+   "spec/quint/recovery.qnt": {
+    "patch": "--- a/spec/quint/recovery.qnt\n+++ b/spec/quint/recovery.qnt\n@@ -20,2 +20,14 @@\n \n+  run recoveryLandsAfterFreshApprovalTest =\n+    init\n+      .then(preserve).then(clean).then(correct).then(approve)\n+      .then(build).then(verify).then(review).then(commit)\n+      .expect(s.committed and s.candidate == 2 and s.archive == 1 and Safety)\n+\n+  run editAfterReviewDropsProofTest =\n+    init\n+      .then(preserve).then(clean).then(correct).then(approve)\n+      .then(build).then(verify).then(review).then(edit)\n+      .expect(not(s.green) and not(s.reviewed) and Safety)\n+      .then(commit.fail())\n }\n"
+   },
+   "spec/quint/stages.qnt": {
+    "patch": "--- a/spec/quint/stages.qnt\n+++ b/spec/quint/stages.qnt\n@@ -41,2 +41,14 @@\n \n+  run reviewedStagesLandOnceTest =\n+    init\n+      .then(all { s' = s.with(\"completed\", 2).with(\"phase\", \"final\") })\n+      .then(all { s' = s.with(\"full\", s.cand).with(\"phase\", \"review\") })\n+      .then(review).then(commit)\n+      .expect(s.commits == 1 and s.phase == \"landed\" and Safety)\n+\n+  run driftBlocksResumeTest =\n+    init\n+      .then(stop).then(drift)\n+      .expect(not(s.intact) and s.stopped and Safety)\n+      .then(resume.fail())\n }\n"
+   }
+  }
+ },
+ "wrong": [
+  {
+   "name": "check.mjs matches a file name inside a longer one",
+   "scenario": "check.mjs names a well-formed file the README does not list",
+   "step": "Then spec-index-and-model-list-are-true: with \"<source>\" copied to \"<added>\" in a copy of spec/, check.mjs exits nonzero naming \"<name>\"",
+   "files": {
+    "spec/tools/check.mjs": {
+     "patch": "--- a/spec/tools/check.mjs\n+++ b/spec/tools/check.mjs\n@@ -45,5 +45,3 @@\n   for (const f of fs.readdirSync(path.join(specDir, dir)).filter((n) => n.endsWith(ext)).sort()) {\n-    // The whole file name: `control.qnt` is not named by `run_control.qnt`.\n-    const name = new RegExp(`(?<![\\\\w.-])${f.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}(?![\\\\w-])`);\n-    if (!name.test(readme)) fail(`README.md: does not name ${dir}/${f}`);\n+    if (!readme.includes(f)) fail(`README.md: does not name ${dir}/${f}`);\n   }\n"
+    }
+   }
+  },
+  {
+   "name": "check.mjs checks only feature files",
+   "scenario": "check.mjs names a well-formed file the README does not list",
+   "step": "Then spec-index-and-model-list-are-true: with \"<source>\" copied to \"<added>\" in a copy of spec/, check.mjs exits nonzero naming \"<name>\"",
+   "files": {
+    "spec/tools/check.mjs": {
+     "patch": "--- a/spec/tools/check.mjs\n+++ b/spec/tools/check.mjs\n@@ -43,3 +43,3 @@\n const readme = fs.readFileSync(path.join(specDir, 'README.md'), 'utf8');\n-for (const [dir, ext] of [['features', '.feature'], ['quint', '.qnt']]) {\n+for (const [dir, ext] of [['features', '.feature']]) {\n   for (const f of fs.readdirSync(path.join(specDir, dir)).filter((n) => n.endsWith(ext)).sort()) {\n"
+    }
+   }
+  },
+  {
+   "name": "check.mjs crashes on an empty unlisted feature",
+   "scenario": "check.mjs names an empty file the README does not list",
+   "step": "Then spec-index-and-model-list-are-true: with an empty \"features/unlisted-example.feature\" added to a copy of spec/, check.mjs exits nonzero naming \"unlisted-example.feature\"",
+   "files": {
+    "spec/tools/check.mjs": {
+     "patch": "--- a/spec/tools/check.mjs\n+++ b/spec/tools/check.mjs\n@@ -106,3 +106,2 @@\n   } catch (e) { fail(`${f}: does not parse: ${e.message}`); continue; }\n-  if (!doc.feature) { fail(`${f}: has no Feature`); continue; }\n   const featureTags = doc.feature.tags.map((t) => t.name);\n"
+    }
+   }
+  },
+  {
+   "name": "out-of-scope line still excludes providers",
+   "scenario": "The README lists every specification file and excludes no offered provider",
+   "step": "And spec-index-and-model-list-are-true: the \"Out of scope\" paragraph of \"spec/README.md\" names no provider listed in \"docs/providers.md\"",
+   "files": {
+    "spec/README.md": {
+     "patch": "--- a/spec/README.md\n+++ b/spec/README.md\n@@ -14,3 +14,3 @@\n \n-Out of scope: queues, background runs, daemons, sandboxing, history or archive services, recipe or plugin frameworks, distributed execution, API-key fallback, account switching, automatic updates, automatic Build recovery, rebasing, merging, pushing, and time or token limits on Builds.\n+Out of scope: queues, background runs, daemons, sandboxing, history or archive services, recipe or plugin frameworks, distributed execution, API-key fallback, account switching, providers other than ChatGPT and SuperGrok, automatic updates, automatic Build recovery, rebasing, merging, pushing, and time or token limits on Builds.\n \n"
+    }
+   }
+  },
+  {
+   "name": "stages has no non-vacuity check",
+   "scenario": "check.sh verifies all five models and the README records their bounds",
+   "step": "And spec-index-and-model-list-are-true: it prints passing typecheck and test, Safety simulation and non-vacuity lines for:",
+   "files": {
+    "spec/check.sh": {
+     "patch": "--- a/spec/check.sh\n+++ b/spec/check.sh\n@@ -100,3 +100,2 @@\n add refute recovery.qnt \"'s.phase != \\\"landed\\\"'\" 11\n-add refute stages.qnt \"'s.phase != \\\"landed\\\"'\" 13\n \n"
+    }
+   }
+  },
+  {
+   "name": "stages has no test run",
+   "scenario": "stages.qnt has passing test runs and keeps its invariants",
+   "step": "Then spec-index-and-model-list-are-true: this command run in spec/ exits 0 printing passing tests:",
+   "files": {
+    "spec/quint/stages.qnt": {
+     "patch": "--- a/spec/quint/stages.qnt\n+++ b/spec/quint/stages.qnt\n@@ -41,14 +41,2 @@\n \n-  run reviewedStagesLandOnceTest =\n-    init\n-      .then(all { s' = s.with(\"completed\", 2).with(\"phase\", \"final\") })\n-      .then(all { s' = s.with(\"full\", s.cand).with(\"phase\", \"review\") })\n-      .then(review).then(commit)\n-      .expect(s.commits == 1 and s.phase == \"landed\" and Safety)\n-\n-  run driftBlocksResumeTest =\n-    init\n-      .then(stop).then(drift)\n-      .expect(not(s.intact) and s.stopped and Safety)\n-      .then(resume.fail())\n }\n"
+    }
+   }
+  }
+ ]
+}

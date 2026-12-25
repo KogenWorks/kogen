@@ -72,10 +72,12 @@ refute() { # file expression seed
   echo "== non-vacuity ok: $1 reaches not($2)"
 }
 
-for f in shaping build run_control; do add typecheck_test "$f"; done
+for f in shaping build run_control recovery stages; do add typecheck_test "$f"; done
 add run shaping.qnt Safety 7 2000 20
 add run build.qnt Safety 11 3000 60
 add run run_control.qnt Safety 3 3000 30
+add run recovery.qnt Safety 11 100 30
+add run stages.qnt Safety 13 500 30
 add refute shaping.qnt "'st != Building'" 7
 add refute shaping.qnt "'st != Built'" 7
 add refute build.qnt "'phase != Done'" 11
@@ -95,6 +97,8 @@ add refute run_control.qnt "'not(status == Ended and signal == SigHup)'" 3
 add refute run_control.qnt "'not(status == Ended and signal == InternalError)'" 3
 add refute run_control.qnt "'not(status == Ended and signal == InternalError and committed)'" 3
 add refute run_control.qnt "'refusal != \"build_running\"'" 3
+add refute recovery.qnt "'s.phase != \"landed\"'" 11
+add refute stages.qnt "'s.phase != \"landed\"'" 13
 
 # Lane L runs tasks L, L+JOBS, ... in order. The Quint simulations come first, so they spread
 # over the lanes before the short checks fill them. As in a sequential run, nothing starts after

@@ -90,9 +90,13 @@ func TestSpecCheckRunsQuintInParallelAndReportsInOrder(t *testing.T) {
 	}
 	order := []string{
 		"== quint typecheck + test shaping.qnt", "== quint typecheck + test build.qnt", "== quint typecheck + test run_control.qnt",
+		"== quint typecheck + test recovery.qnt", "== quint typecheck + test stages.qnt",
 		"== quint run shaping.qnt --invariant Safety", "== quint run build.qnt --invariant Safety", "== quint run run_control.qnt --invariant Safety",
+		"== quint run recovery.qnt --invariant Safety", "== quint run stages.qnt --invariant Safety",
 		"== non-vacuity ok: shaping.qnt reaches not(st != Building)", "== non-vacuity ok: build.qnt reaches not(phase != Done)",
-		"== non-vacuity ok: run_control.qnt reaches not(refusal != \"build_running\")", "spec checks: all ok",
+		"== non-vacuity ok: run_control.qnt reaches not(refusal != \"build_running\")",
+		"== non-vacuity ok: recovery.qnt reaches not(s.phase != \"landed\")",
+		"== non-vacuity ok: stages.qnt reaches not(s.phase != \"landed\")", "spec checks: all ok",
 	}
 	at := 0
 	for _, want := range order {
@@ -114,6 +118,61 @@ func TestSpecCheckFailureIsTheFirstFailureInOrder(t *testing.T) {
 	}
 	if strings.Contains(out, "non-vacuity ok") || strings.Contains(out, "spec checks: all ok") {
 		t.Errorf("results after the first failure were printed:\n%s", out)
+	}
+}
+
+func TestSpecCheckRefusesAFileTheReadmeDoesNotName(t *testing.T) {
+	src := filepath.Join(repoRoot(t), "spec")
+	cases := []struct{ name, added, from string }{
+		{name: "clean copy"},
+		{name: "empty feature", added: "features/unlisted-example.feature"},
+		{name: "empty model", added: "quint/unlisted_example.qnt"},
+		{name: "name inside a listed name", added: "quint/control.qnt", from: "quint/stages.qnt"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			spec := t.TempDir()
+			for _, entry := range []string{"README.md", "features", "prose", "quint", "tools"} {
+				from, to := filepath.Join(src, entry), filepath.Join(spec, entry)
+				info, err := os.Stat(from)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if info.IsDir() {
+					err = os.CopyFS(to, os.DirFS(from))
+				} else {
+					copyScript(t, "spec/"+entry, to)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.added != "" {
+				var body []byte
+				if tc.from != "" {
+					var err error
+					if body, err = os.ReadFile(filepath.Join(src, tc.from)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if err := os.WriteFile(filepath.Join(spec, tc.added), body, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cmd := exec.Command("node", "tools/check.mjs")
+			cmd.Dir = spec
+			cmd.Env = append(os.Environ(), "KOGEN_SPEC_NODE_MODULES="+filepath.Join(src, "node_modules"))
+			out, err := cmd.CombinedOutput()
+			if tc.added == "" {
+				if err != nil {
+					t.Fatalf("got %v, want exit 0:\n%s", err, out)
+				}
+				return
+			}
+			if want := "README.md: does not name " + tc.added; err == nil || !strings.Contains(string(out), want) {
+				t.Fatalf("got error %v, want a nonzero exit printing %q:\n%s", err, want, out)
+			}
+		})
 	}
 }
 

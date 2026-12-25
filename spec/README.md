@@ -12,7 +12,7 @@ Around these sit only the parts needed to use them: setup, ChatGPT and SuperGrok
 
 The specification decides technical details; UI/UX choices are asked of the person requesting a feature (SHP-6). It follows KISS and YAGNI: no speculative defensive branches, fallbacks, compatibility layers or future-proof abstractions.
 
-Out of scope: queues, background runs, daemons, sandboxing, history or archive services, recipe or plugin frameworks, distributed execution, providers beyond ChatGPT and SuperGrok, API-key fallback, account switching, automatic updates, automatic Build recovery, rebasing, merging, pushing, and time or token limits on Builds.
+Out of scope: queues, background runs, daemons, sandboxing, history or archive services, recipe or plugin frameworks, distributed execution, API-key fallback, account switching, automatic updates, automatic Build recovery, rebasing, merging, pushing, and time or token limits on Builds.
 
 ## Structure
 
@@ -35,8 +35,23 @@ spec/
     shaping.qnt       shaping readiness and who may approve or start a Build
     build.qnt         Build, verify, repair, review and commit eligibility (no limits)
     run_control.qnt   one Build per repository, interruption, exit codes
-  features/          one .feature file per chapter, plus STEPS.md (conventions, fixtures,
-                     fake ChatGPT scripts, step patterns)
+    recovery.qnt      protected-blocker recovery: preserve, correct, new approval, fresh proof
+    stages.qnt        staged Build: two stages, final verification, review, one commit, resume
+  features/
+    STEPS.md                                  conventions, fixtures, fake ChatGPT scripts, step patterns
+    01-project-setup.feature                  kogen init configures and commits the project setup
+    02-shaping.feature                        writing, checking and refining an Intent
+    03-approval-and-build-start.feature       approval, starting a Build, one Build per repository
+    04-building.feature                       the builder's tools and its repair until green
+    05-verifying.feature                      fresh setup, required checks and repair
+    06-reviewing.feature                      independent review, repair and final verification
+    07-committing.feature                     one commit of the verified and reviewed contents
+    08-chatgpt.feature                        ChatGPT login, status, refresh, streaming and errors
+    09-cli-and-process.feature                command grammar, errors, exit codes and interruption
+    10-install-and-uninstall.feature          the installed command and kogen uninstall
+    11-release-acceptance.feature             live release acceptance on real projects
+    claude-code-full-lineup.feature           Claude Code serving Shape, Build and Review independently
+    executor-wakeup.feature                   a Claude Code builder awaits commands within its round
   tools/check.mjs    offline well-formedness check
   check.sh           runs every check
   package.json       pins the check tooling (package-lock.json pins the rest)
@@ -52,7 +67,7 @@ cd spec && npm ci && sh check.sh            # Node 24; npm ci only once
 
 `KOGEN_SPEC_NODE_MODULES` can point at an existing `node_modules` instead of running `npm ci`. The independent Quint runs go in parallel lanes (`KOGEN_SPEC_JOBS`, default half the CPU count, 2 to 4); the output keeps the order below and the first failure in that order decides the result. `check.sh` does the following:
 
-1. Parses every feature with `@cucumber/gherkin` 42.0.1 (scenarios under `Rule:` included; a scenario that compiles to no test case fails).
+1. Parses every feature with `@cucumber/gherkin` 42.0.1 (scenarios under `Rule:` included; a scenario that compiles to no test case fails), and checks that this README names every `.feature` file in `features/` and every `.qnt` file in `quint/`.
 2. Checks that every scenario has a requirement tag, that every requirement has a scenario, that every requirement id used in prose and this README is defined, and that every Quint name cited in prose is a conjunct of that model's `Safety`.
 3. Checks that every step matches exactly one pattern in `features/STEPS.md`, and prints the trace table (requirement → chapter → scenarios → Quint) on request with `node tools/check.mjs --trace`.
 4. Runs `quint typecheck` and `quint test` (Quint 0.33.0, TypeScript backend, Node only).
@@ -63,6 +78,8 @@ cd spec && npm ci && sh check.sh            # Node 24; npm ci only once
    | `shaping.qnt` | 7 | 2000 | 20 |
    | `build.qnt` | 11 | 3000 | 60 |
    | `run_control.qnt` | 3 | 3000 | 30 |
+   | `recovery.qnt` | 11 | 100 | 30 |
+   | `stages.qnt` | 13 | 500 | 30 |
 
 6. Runs non-vacuity checks: each deliberately false claim must produce an actual Quint counterexample, and any other failure fails the check.
 

@@ -39,4 +39,26 @@ module stages {
   val SafeResume = s.intact or s.stopped
   val Safety = Ordered and WholeDelivery and NoPartialCommit and SafeResume
 
+  // ---- Tests ----
+  // The gates are nondeterministic, so these start from the state after both stages passed.
+  action passed = s' = {completed: 2, cand: 0, full: 0, reviewed: 0, phase: "commit", stopped: false, intact: true, commits: 0}
+  action stay = s' = s
+
+  run verifiedAndReviewedCandidateLandsOnceTest =
+    passed.then(commit)
+      .expect(s.phase == "landed" and s.commits == 1 and Safety)
+      .then(any {edit, stay})
+      .expect(s.phase == "landed" and s.cand == 0)
+
+  run editDiscardsFinalProofTest =
+    passed.then(s' = s.with("phase", "review")).then(edit)
+      .expect(s.cand == 1 and s.full == -1 and s.reviewed == -1)
+
+  run intactStopResumesAndLandsTest =
+    passed.then(stop).then(resume).then(commit)
+      .expect(s.commits == 1 and Safety)
+
+  run driftedStopCannotResumeTest =
+    passed.then(stop).then(drift).then(any {resume, stay})
+      .expect(s.stopped and not(s.intact) and s.commits == 0)
 }
