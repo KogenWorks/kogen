@@ -29,7 +29,7 @@ Then run these commands in a Git repository with at least one commit (a Build ne
 ```sh
 cd my-project && kogen init        # finds and checks the project's commands, commits the configuration
 kogen intent shape my-feature ../request.md
-kogen intent refine my-feature <full-sha256-from-review-card> ../correction.md  # unapproved ready drafts; existing owned files only
+kogen intent shape my-feature ../correction.md --revise <full-sha256-from-review-card>
 kogen intent approve my-feature    # read the card, then approve with its hash
 kogen intent build my-feature
 ```

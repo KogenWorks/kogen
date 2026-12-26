@@ -121,6 +121,20 @@ To revise a ready Intent, copy the full SHA-256 from its review card and run `ko
 
 If Shape refuses with `shape/protected_conflict`, follow the [protected dependency update handoff](configuration.md#updating-dependencies-when-files-are-protected).
 
+### Writing a request
+
+Write one problem per request, in three parts:
+
+- **Problem**: what is wrong or missing today.
+- **Need**: what must change, including what stays unchanged.
+- **Acceptance**: numbered checks that fail today and pass once the need is met.
+
+Check it for contradictions before shaping:
+
+```sh
+kogen intent check-request request.md
+```
+
 ## 5. Approve
 
 ```sh
