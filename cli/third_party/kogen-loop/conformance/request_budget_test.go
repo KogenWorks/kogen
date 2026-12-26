@@ -3,6 +3,7 @@ package conformance
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -28,11 +29,12 @@ import (
 // summarization request: it answers with a summary naming every FACT-nnn the request carries,
 // so a fact survives only if it was in the exchanges given or in the summary given.
 type rbProvider struct {
-	t      *testing.T
-	srv    *httptest.Server
-	mu     sync.Mutex
-	bodies []map[string]any
-	normal int
+	t         *testing.T
+	srv       *httptest.Server
+	mu        sync.Mutex
+	bodies    []map[string]any
+	normal    int
+	onRequest func()
 	// plan answers the k-th conversation request (1-based) with response items.
 	plan func(k int) []map[string]any
 }
@@ -60,6 +62,7 @@ func (p *rbProvider) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.mu.Lock()
+	touch := p.onRequest
 	p.bodies = append(p.bodies, body)
 	var items []map[string]any
 	if tl, _ := body["tools"].([]any); len(tl) == 0 {
@@ -79,6 +82,9 @@ func (p *rbProvider) serve(w http.ResponseWriter, r *http.Request) {
 		items = p.plan(p.normal)
 	}
 	p.mu.Unlock()
+	if touch != nil {
+		touch()
+	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	for n, item := range items {
 		d, _ := json.Marshal(map[string]any{"type": "response.output_item.done", "output_index": n, "item": item})
@@ -212,6 +218,54 @@ func rbSummaryOf(body map[string]any) string {
 	return ""
 }
 
+func newRBProgressGuard(parent context.Context, window time.Duration, cause error) (context.Context, func(), func()) {
+	ctx, cancel := context.WithCancelCause(parent)
+	var mu sync.Mutex
+	done := false
+	timer := time.AfterFunc(window, func() {
+		cancel(cause)
+	})
+	touch := func() {
+		mu.Lock()
+		defer mu.Unlock()
+		if done {
+			return
+		}
+		timer.Reset(window)
+	}
+	stop := func() {
+		mu.Lock()
+		done = true
+		timer.Stop()
+		mu.Unlock()
+		cancel(nil)
+	}
+	return ctx, touch, stop
+}
+
+func TestRequestBudgetGuard(t *testing.T) {
+	t.Parallel()
+	const window = 80 * time.Millisecond
+	cause := errors.New("no emit or provider request within window")
+	ctx, touch, stop := newRBProgressGuard(context.Background(), window, cause)
+	defer stop()
+	for i := 0; i < 5; i++ {
+		time.Sleep(35 * time.Millisecond)
+		touch()
+		if err := ctx.Err(); err != nil {
+			t.Fatalf("guard cancelled during active progress (step %d): %v", i+1, context.Cause(ctx))
+		}
+	}
+	select {
+	case <-ctx.Done():
+	case <-time.After(time.Minute):
+		t.Fatal("guard did not cancel after silence")
+	}
+	if got := context.Cause(ctx); !errors.Is(got, cause) {
+		t.Fatalf("guard cause = %v, want %v", got, cause)
+	}
+}
+
 func TestRequestBudgetRetention(t *testing.T) {
 	t.Parallel()
 	const instructions = "RETENTION-INSTRUCTIONS: never lose a fact."
@@ -231,13 +285,18 @@ func TestRequestBudgetRetention(t *testing.T) {
 		return rbReads(first + many)(k - 1)
 	})
 	f := p.fake()
+	ctx, touch, stop := newRBProgressGuard(context.Background(), time.Minute, errors.New("no emit or provider request during TestRequestBudgetRetention"))
+	defer stop()
+	p.mu.Lock()
+	p.onRequest = touch
+	p.mu.Unlock()
 	role := provider.Role{Provider: "chatgpt", Model: "fixture-model", Effort: "medium"}
 	dir := filepath.Join(w.tmp, "session")
 	newCfg := func(events *[]api.Event) loop.SessionConfig {
 		return loop.SessionConfig{
 			Root: w.root, Role: role, Instructions: instructions, Dir: dir,
 			Client: provider.NewClient("kogen-loop test"), Session: sys.NewWith(w.env(f), w.root),
-			Emit: func(e api.Event) { *events = append(*events, e) },
+			Emit: func(e api.Event) { touch(); *events = append(*events, e) },
 		}
 	}
 	var events []api.Event
@@ -245,8 +304,6 @@ func TestRequestBudgetRetention(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
 	res, err := sess.Round(ctx, task, fixtureGoal(first+1))
 	if err != nil || res.Ending != loop.EndNoCall {
 		t.Fatalf("round 1: %v %v", res.Ending, err)
@@ -343,17 +400,20 @@ func TestRequestBudgetKeepsTerminalFeedback(t *testing.T) {
 		}
 		return rbReads(first + many)(k - 1)
 	})
+	ctx, touch, stop := newRBProgressGuard(context.Background(), time.Minute, errors.New("no emit or provider request during TestRequestBudgetKeepsTerminalFeedback"))
+	defer stop()
+	p.mu.Lock()
+	p.onRequest = touch
+	p.mu.Unlock()
 	role := provider.Role{Provider: "chatgpt", Model: "fixture-model", Effort: "medium"}
 	var events []api.Event
 	sess, err := loop.NewSession(loop.SessionConfig{
 		Root: w.root, Role: role, Client: provider.NewClient("kogen-loop test"), Session: sys.NewWith(w.env(p.fake()), w.root),
-		Emit: func(e api.Event) { events = append(events, e) },
+		Emit: func(e api.Event) { touch(); events = append(events, e) },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
 	if res, err := sess.Round(ctx, "TASK-ONE", fixtureGoal(first+1)); err != nil || res.Ending != loop.EndTerminal {
 		t.Fatalf("round 1: %v %v", res.Ending, err)
 	}

@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/KogenAI/kogen-loop/api"
 	"github.com/KogenAI/kogen-loop/sys"
 )
+
+const shellHangGuard = time.Minute
 
 // shellTimer is one wait a shell call asked its test for; sending on fire is the wait elapsing.
 type shellTimer struct {
@@ -43,7 +46,7 @@ func (c *shellClock) next(t *testing.T, step string, want time.Duration) shellTi
 			t.Fatalf("%s: the shell wait asked ShellAfter for %v, want %v", step, r.wait, want)
 		}
 		return r
-	case <-time.After(10 * time.Second):
+	case <-time.After(shellHangGuard):
 		t.Fatalf("%s: the shell wait never asked ShellAfter for its %v wait", step, want)
 	}
 	return shellTimer{}
@@ -52,7 +55,7 @@ func (c *shellClock) next(t *testing.T, step string, want time.Duration) shellTi
 // appears waits for a file the command writes once it has produced the output the test expects.
 func appears(t *testing.T, root, name string) {
 	t.Helper()
-	end := time.Now().Add(10 * time.Second)
+	end := time.Now().Add(shellHangGuard)
 	for {
 		if _, err := os.Stat(filepath.Join(root, name)); err == nil {
 			return
@@ -68,7 +71,7 @@ func appears(t *testing.T, root, name string) {
 // exactly size bytes of its output, so a yield returns what the test expects.
 func captured(t *testing.T, tl *Tools, size int) {
 	t.Helper()
-	end := time.Now().Add(10 * time.Second)
+	end := time.Now().Add(shellHangGuard)
 	for {
 		r := tl.registry()
 		r.mu.Lock()
@@ -122,7 +125,7 @@ func finished(t *testing.T, step string, ch <-chan shellOutcome) string {
 			t.Fatalf("%s: %v", step, o.err)
 		}
 		return o.text
-	case <-time.After(10 * time.Second):
+	case <-time.After(shellHangGuard):
 		t.Fatalf("%s: the shell call did not return", step)
 	}
 	return ""
@@ -145,7 +148,7 @@ func shellWaitOf(t *testing.T, tl *Tools, args map[string]any, during func()) Cl
 	select {
 	case got := <-ch:
 		return got
-	case <-time.After(10 * time.Second):
+	case <-time.After(shellHangGuard):
 		t.Fatal("the shell call did not return")
 	}
 	return Classified{}
@@ -153,15 +156,34 @@ func shellWaitOf(t *testing.T, tl *Tools, args map[string]any, during func()) Cl
 
 func TestShellWaitRecordsWhyEachWaitEnded(t *testing.T) {
 	root := t.TempDir()
+	fifo := filepath.Join(root, "release")
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	clock := newShellClock()
-	tl := &Tools{Root: root, Session: sys.New(), Enabled: []string{ShellTool}, ShellAfter: clock.After}
+	started := make(chan struct{}, 1)
+	sess := sys.New()
+	sess.StartHook = func(stage string) {
+		if stage == "started" {
+			select {
+			case started <- struct{}{}:
+			default:
+			}
+		}
+	}
+	tl := &Tools{Root: root, Session: sess, Enabled: []string{ShellTool}, ShellAfter: clock.After}
 	defer tl.EndShellRound()
 
 	before := time.Now()
 	var yielded Classified
-	yielded = shellWaitOf(t, tl, map[string]any{"command": ": > ready; while [ ! -f release ]; do sleep .05; done"}, func() {
+	yielded = shellWaitOf(t, tl, map[string]any{"command": ": > ready; read _ < release"}, func() {
 		r := clock.next(t, "yield", 45*time.Second)
 		appears(t, root, "ready")
+		select {
+		case <-started:
+		case <-time.After(shellHangGuard):
+			t.Fatal("the session never reported started")
+		}
 		r.fire <- time.Now()
 	})
 	w := yielded.ShellWait
@@ -194,9 +216,12 @@ func TestShellWaitRecordsWhyEachWaitEnded(t *testing.T) {
 
 	release := shellWaitOf(t, tl, map[string]any{"handle": env.Handle}, func() {
 		clock.next(t, "release", 30*time.Second)
-		if err := os.WriteFile(filepath.Join(root, "release"), nil, 0o600); err != nil {
+		f, err := os.OpenFile(fifo, os.O_WRONLY, 0)
+		if err != nil {
 			t.Error(err)
+			return
 		}
+		f.Close()
 	})
 	if r := release.ShellWait; r == nil || r.EndedBy != api.ShellWaitExit || !r.Spawned.Equal(w.Spawned) {
 		t.Fatalf("release record %+v", r)

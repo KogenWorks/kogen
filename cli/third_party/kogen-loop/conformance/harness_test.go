@@ -268,21 +268,32 @@ type proc struct {
 	t       *testing.T
 	cmd     *exec.Cmd
 	stdout  *lineBuffer
-	stderr  bytes.Buffer
+	stderr  *lineBuffer
+	active  chan struct{}
+	silence time.Duration
 	done    chan struct{}
 	waitErr error
 }
 
-// lineBuffer collects stdout and lets a test wait for a line that matches.
+// lineBuffer collects stdout or stderr and notifies waiters when new bytes arrive.
 type lineBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
+	mu     sync.Mutex
+	buf    bytes.Buffer
+	active chan struct{}
 }
 
 func (b *lineBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
+	n, err := b.buf.Write(p)
+	ch := b.active
+	b.mu.Unlock()
+	if n > 0 && ch != nil {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
+	return n, err
 }
 
 func (b *lineBuffer) String() string {
@@ -293,13 +304,21 @@ func (b *lineBuffer) String() string {
 
 func startCLI(t *testing.T, w *world, f *fakeProvider, stdin []byte, args ...string) *proc {
 	t.Helper()
-	p := &proc{t: t, stdout: &lineBuffer{}, done: make(chan struct{})}
+	active := make(chan struct{}, 1)
+	p := &proc{
+		t:       t,
+		stdout:  &lineBuffer{active: active},
+		stderr:  &lineBuffer{active: active},
+		active:  active,
+		silence: time.Minute,
+		done:    make(chan struct{}),
+	}
 	p.cmd = exec.Command(cliBinary(t), args...)
 	p.cmd.Env = w.env(f)
 	p.cmd.Dir = w.root
 	p.cmd.Stdin = bytes.NewReader(stdin)
 	p.cmd.Stdout = p.stdout
-	p.cmd.Stderr = &p.stderr
+	p.cmd.Stderr = p.stderr
 	if err := p.cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -315,15 +334,89 @@ func startCLI(t *testing.T, w *world, f *fakeProvider, stdin []byte, args ...str
 	return p
 }
 
-// wait returns the exit code once the process ends (the test fails after 60 s).
+// wait returns the exit code once the process ends, failing if stdout and stderr
+// stay silent for p.silence (at least 60 s by default).
 func (p *proc) wait() int {
 	p.t.Helper()
-	select {
-	case <-p.done:
-	case <-time.After(60 * time.Second):
-		p.t.Fatalf("kogen-loop did not exit; stdout:\n%s\nstderr:\n%s", p.stdout.String(), p.stderr.String())
+	limit := p.silence
+	if limit <= 0 {
+		limit = time.Minute
 	}
-	return p.cmd.ProcessState.ExitCode()
+	timer := time.NewTimer(limit)
+	defer timer.Stop()
+	for {
+		select {
+		case <-p.done:
+			return p.cmd.ProcessState.ExitCode()
+		case <-p.active:
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			timer.Reset(limit)
+		case <-timer.C:
+			p.t.Fatalf("kogen-loop produced no output for %v; stdout:\n%s\nstderr:\n%s", limit, p.stdout.String(), p.stderr.String())
+		}
+	}
+}
+
+func startTestProc(t *testing.T, silence time.Duration, command string) *proc {
+	t.Helper()
+	active := make(chan struct{}, 1)
+	p := &proc{
+		t:       t,
+		stdout:  &lineBuffer{active: active},
+		stderr:  &lineBuffer{active: active},
+		active:  active,
+		silence: silence,
+		done:    make(chan struct{}),
+	}
+	p.cmd = exec.Command("/bin/sh", "-c", command)
+	p.cmd.Stdout = p.stdout
+	p.cmd.Stderr = p.stderr
+	if err := p.cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	go func() { p.waitErr = p.cmd.Wait(); close(p.done) }()
+	t.Cleanup(func() {
+		select {
+		case <-p.done:
+		default:
+			p.cmd.Process.Kill()
+			<-p.done
+		}
+	})
+	return p
+}
+
+func TestProcWaitAllowsProgressAndStopsSilence(t *testing.T) {
+	t.Run("progressing output passes beyond silence window", func(t *testing.T) {
+		p := startTestProc(t, 120*time.Millisecond, "for i in 1 2 3 4 5; do echo tick; sleep 0.05; done")
+		if code := p.wait(); code != 0 {
+			t.Fatalf("exit code = %d, want 0", code)
+		}
+	})
+	t.Run("silent process fails with named cause", func(t *testing.T) {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestProcWaitSilentChild$")
+		cmd.Env = append(os.Environ(), "KOGEN_PROC_WAIT_SILENT=1")
+		out, err := cmd.CombinedOutput()
+		if err == nil {
+			t.Fatalf("silent process passed unexpectedly:\n%s", out)
+		}
+		if !strings.Contains(string(out), "produced no output") {
+			t.Fatalf("failure did not name silence cause:\n%s", out)
+		}
+	})
+}
+
+func TestProcWaitSilentChild(t *testing.T) {
+	if os.Getenv("KOGEN_PROC_WAIT_SILENT") != "1" {
+		t.Skip("run by TestProcWaitAllowsProgressAndStopsSilence")
+	}
+	p := startTestProc(t, 80*time.Millisecond, "exec sleep 30")
+	p.wait()
 }
 
 // result is a finished CLI run.

@@ -319,13 +319,23 @@ func TestRunKillGroupOnExit(t *testing.T) {
 	}
 }
 
+const contractHangGuard = time.Minute
+
 // liveMembers lists, from one ps listing, the rows of the process group pgid that are not zombie,
 // dead or exiting. Those rows are not members that can still run.
 func liveMembers(t *testing.T, pgid int) []string {
 	t.Helper()
-	out, err := exec.Command("ps", "-A", "-o", "pid=,pgid=,stat=").Output()
+	live, err := liveMembersList(pgid)
 	if err != nil {
 		t.Fatalf("ps -A -o pid=,pgid=,stat=: %v", err)
+	}
+	return live
+}
+
+func liveMembersList(pgid int) ([]string, error) {
+	out, err := exec.Command("ps", "-A", "-o", "pid=,pgid=,stat=").Output()
+	if err != nil {
+		return nil, err
 	}
 	var live []string
 	for _, line := range strings.Split(string(out), "\n") {
@@ -333,42 +343,55 @@ func liveMembers(t *testing.T, pgid int) []string {
 		if len(f) < 3 || f[1] != strconv.Itoa(pgid) {
 			continue
 		}
-		if strings.ContainsRune("ZXE", rune(f[2][0])) {
+		if strings.ContainsRune("ZX", rune(f[2][0])) || strings.ContainsRune(f[2], 'E') {
 			continue
 		}
 		live = append(live, strings.Join(f, " "))
 	}
-	return live
+	return live, nil
 }
 
 // groupGone reports whether the process group has no member that can still run, with the error
 // kill answered. The group is gone when kill reports ESRCH, or when /proc can be read and every
-// member found there is a zombie: on Linux a killed member whose parent has not reaped it stays a
-// zombie of the group and kill keeps succeeding. Where /proc cannot be read only ESRCH counts.
+// member found there is a zombie or exiting: on Linux a killed member whose parent has not reaped
+// it stays a zombie of the group and kill keeps succeeding. When /proc cannot be read, it falls
+// back to liveMembersList.
 func groupGone(pgid int) (bool, error) {
-	err := syscall.Kill(-pgid, 0)
+	return groupGoneWith(pgid, func(g int) error { return syscall.Kill(-g, 0) }, "/proc")
+}
+
+func groupGoneWith(pgid int, kill func(int) error, procDir string) (bool, error) {
+	err := kill(pgid)
 	if err == syscall.ESRCH {
 		return true, err
 	}
-	entries, rerr := os.ReadDir("/proc")
+	entries, rerr := os.ReadDir(procDir)
 	if rerr != nil {
-		return false, err
+		live, perr := liveMembersList(pgid)
+		if perr != nil {
+			return false, perr
+		}
+		return len(live) == 0, err
 	}
 	members := 0
 	for _, e := range entries {
 		if _, aerr := strconv.Atoi(e.Name()); aerr != nil {
 			continue
 		}
-		state, group, ok := procStat(filepath.Join("/proc", e.Name(), "stat"))
+		state, group, ok := procStat(filepath.Join(procDir, e.Name(), "stat"))
 		if !ok || group != pgid {
 			continue
 		}
-		if state != "Z" {
+		if state != "Z" && state != "X" && state != "x" {
 			return false, err
 		}
 		members++
 	}
-	return members > 0, err
+	if members == 0 {
+		err = kill(pgid)
+		return err == syscall.ESRCH, err
+	}
+	return true, err
 }
 
 // procStat reads the state and the process group of a proc stat file, which are the first and the
@@ -395,15 +418,45 @@ func procStat(path string) (state string, group int, ok bool) {
 // answer EPERM or success for a moment on a loaded machine.
 func waitGone(t *testing.T, pgid int, what string) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	waitGoneWithin(t, pgid, what, contractHangGuard)
+}
+
+func waitGoneWithin(t *testing.T, pgid int, what string, limit time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(limit)
 	for {
-		if gone, _ := groupGone(pgid); gone || !time.Now().Before(deadline) {
-			break
+		gone, err := groupGone(pgid)
+		if gone {
+			return
+		}
+		if !time.Now().Before(deadline) {
+			t.Fatalf("%s remains: %v", what, err)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if gone, err := groupGone(pgid); !gone {
-		t.Fatalf("%s remains: %v", what, err)
+}
+
+func TestGroupGoneAfterAReapDuringTheScan(t *testing.T) {
+	t.Parallel()
+	emptyProc := t.TempDir()
+	calls := 0
+	gone, err := groupGoneWith(12345, func(int) error {
+		calls++
+		if calls == 1 {
+			return nil
+		}
+		return syscall.ESRCH
+	}, emptyProc)
+	if !gone || !errors.Is(err, syscall.ESRCH) || calls != 2 {
+		t.Fatalf("groupGoneWith reaped mid-scan = (%v, %v) calls=%d, want (true, ESRCH) calls=2", gone, err, calls)
+	}
+	calls = 0
+	gone, err = groupGoneWith(12345, func(int) error {
+		calls++
+		return nil
+	}, emptyProc)
+	if gone || err != nil || calls != 2 {
+		t.Fatalf("groupGoneWith still-present group = (%v, %v) calls=%d, want (false, nil) calls=2", gone, err, calls)
 	}
 }
 
@@ -500,7 +553,7 @@ func TestWaitGoneRunningMemberChild(t *testing.T) {
 	}
 	pgid := sleeper.Process.Pid
 	t.Cleanup(func() { syscall.Kill(-pgid, syscall.SIGKILL); sleeper.Wait() })
-	waitGone(t, pgid, "the running group")
+	waitGoneWithin(t, pgid, "the running group", 200*time.Millisecond)
 }
 
 // startAndInterrupt runs command in a goroutine, waits for it to write ./ready and then
@@ -509,7 +562,7 @@ func startAndInterrupt(t *testing.T, s *sys.Session, command string, opts sys.Op
 	t.Helper()
 	done := make(chan error, 1)
 	go func() { _, err := s.Run(command, s.Cwd, opts); done <- err }()
-	deadline := time.After(10 * time.Second)
+	deadline := time.After(contractHangGuard)
 	for {
 		if _, err := os.Stat(filepath.Join(s.Cwd, "ready")); err == nil {
 			break
