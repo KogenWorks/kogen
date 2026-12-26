@@ -180,7 +180,8 @@ func newRunRecProject(t *testing.T, slug string, withIntent bool, providerURL st
 	p := &runRecProject{t: t, bin: bin, root: t.TempDir(), aux: t.TempDir()}
 	for _, kv := range os.Environ() {
 		if !strings.HasPrefix(kv, "GIT_") && !strings.HasPrefix(kv, "HOME=") &&
-			!strings.HasPrefix(kv, "KOGEN_PROVIDER_URL=") && !strings.HasPrefix(kv, "KOGEN_AUTH_URL=") {
+			!strings.HasPrefix(kv, "KOGEN_PROVIDER_URL=") && !strings.HasPrefix(kv, "KOGEN_AUTH_URL=") &&
+			!strings.HasPrefix(kv, "KOGEN_SHAPE_REQUEST_INTENT=") {
 			p.env = append(p.env, kv)
 		}
 	}

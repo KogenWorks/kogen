@@ -2,6 +2,30 @@
 
 `kogen intent shape <slug> <file|->` turns a request into an **Intent**: short prose, executable Gherkin with its step definitions, and a Quint model when the change has meaningful state or interacting rules (not for copy changes or plain wiring). The shaper makes the requested behavior precise, proves its risky technical assumptions with quick throwaway probes, asks the caller about material UI/UX choices, chooses straightforward technical details itself, and adds only what the requested behavior needs. It never approves and never builds.
 
+## The request as the Intent
+
+By default a model shapes every request. `KOGEN_SHAPE_REQUEST_INTENT` unset, empty or `0` keeps the default; `1` opts in for that run; any other value is refused as `environment/shape_request_intent` (exit 3).
+
+The opt-in applies only in a project without an executable `scripts/screen` and with no pending shaping questions. `kogen intent shape` then calls no model and needs no provider login: it writes `intent.md` itself, with a title, the line `Model: not applicable — the request is the whole contract`, an empty `Acceptance:` list and the request under `## Request`. Such a request Intent has no `acceptance.feature`, scenarios or shaping questions.
+
+Fresh shaping falls through to the model in the same run when the request names a protected or historical path the Build guards:
+
+- `.kogen/project.yaml`, `.kogen/models.yaml`, `.kogen/local/models.yaml` or `.kogen/local/checks.yaml`;
+- bare `project.yaml` or `models.yaml`;
+- any path or pattern under `protect:`;
+- a path glob matching any of those (such as `.kogen/*.yaml`);
+- an earlier Intent's folder, listed acceptance files or `<slug>__` / `<slug_with_underscores>_` step files.
+
+This holds with a leading `@`, `./`, leading `/`, a directory prefix, sentence punctuation or Markdown emphasis, in any combination. Forms not detected include shell brace expressions (such as `.kogen/{project,models}.yaml`), a protected folder named only as a word without a trailing slash (such as "the `third_party` directory" or "the `rules` folder"), and a request naming no path that still asks to change protected or historical material.
+
+Kogen does not pass `KOGEN_SHAPE_REQUEST_INTENT` on to project commands.
+
+`--revise` on an existing request Intent appends the new text under `### Correction` without a model, and refuses (`request/protected_file`, exit 1) when the correction names a protected or historical path.
+
+A blank request is refused by `kogen intent shape` as `intent/request_unavailable` (exit 2). Without pending questions, an input that only holds answers (`request/answers_file`, exit 2) and the request-check refusals (`request/needs_rewrite`, exit 1) are refused without writing an Intent.
+
+The rest of this chapter, outside this section, is about an Intent that a model writes.
+
 ## The Intent
 
 `.kogen/intents/<slug>/` holds `intent.md`, `acceptance.feature` and, when needed, `model.qnt`. Step definitions live in the Intent's own step files directly under `commands.acceptance.steps_dir`, each named `<slug>__<suffix>.js` with a nonempty suffix (for `is-even`, `features/steps/is-even__steps.js`). Every step sentence of its `acceptance.feature` and every step definition in those files starts with the literal prefix `<slug>: ` (for example `Given is-even: the input is 4`); its scenarios use no other Intent's step files or bindings. Packages shaped before this rule, such as already approved or landed Intents, keep their step file names and need not be renamed.

@@ -60,7 +60,13 @@ func runEngine(job engineJob) int {
 	jobPath, tokenPath := os.Getenv("KOGEN_KNOWLEDGE_JOB"), os.Getenv("KOGEN_STUDIO_TOKEN_FILE")
 	os.Unsetenv("KOGEN_KNOWLEDGE_JOB")
 	os.Unsetenv("KOGEN_STUDIO_TOKEN_FILE")
+	// The request Intent opt-in reaches only intent shape, through its session's environment:
+	// no other session has it, and no project command of another command inherits it.
+	if inv.command != "shape" {
+		os.Unsetenv("KOGEN_SHAPE_REQUEST_INTENT")
+	}
 	s := sys.New()
+	os.Unsetenv("KOGEN_SHAPE_REQUEST_INTENT")
 	if inv.command == "generate" {
 		s.Stdout = s.Stderr
 		s.Debug("kogen " + inv.command + " in " + s.Cwd)

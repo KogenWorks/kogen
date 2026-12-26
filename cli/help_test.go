@@ -127,3 +127,12 @@ func TestHelpDocumentsNonzeroWorkflowExits(t *testing.T) {
 		}
 	}
 }
+
+func TestHelpDocumentsRequestIntentOptIn(t *testing.T) {
+	text := commandHelp("intent shape")
+	for _, want := range []string{"KOGEN_SHAPE_REQUEST_INTENT=1", "scripts/screen", "protected or earlier-Intent path"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("got page %q, want it to state %q", text, want)
+		}
+	}
+}
