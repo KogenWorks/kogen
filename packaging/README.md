@@ -21,7 +21,7 @@ Sign in with any one of these routes:
 ```sh
 kogen provider login chatgpt                                  # browser
 printf '%s' "$ANTHROPIC_API_KEY" | kogen provider login anthropic     # Anthropic key on stdin
-printf '%s' "$CLAUDE_CODE_TOKEN" | kogen provider login claude-code   # Claude Code token on stdin
+printf '%s' "$CLAUDE_CODE_OAUTH_TOKEN" | kogen provider login claude-code   # Claude Code token on stdin
 ```
 
 Then run these commands in a Git repository with at least one commit (a Build needs a clean working tree, so keep the request file outside the repository, or commit it):

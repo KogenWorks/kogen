@@ -41,7 +41,7 @@ Scripts and agents name the provider instead; each command saves the login priva
 kogen provider login chatgpt                                          # browser, on the same machine
 printf '%s' "$ANTHROPIC_API_KEY" | kogen provider login anthropic     # no browser: an Anthropic API key on stdin
 kogen provider login claude-code                                      # interactive terminal: Kogen's own Claude Code signs in
-printf '%s' "$CLAUDE_CODE_TOKEN" | kogen provider login claude-code   # piped: stores the token you already have
+printf '%s' "$CLAUDE_CODE_OAUTH_TOKEN" | kogen provider login claude-code   # piped: stores the token you already have
 ```
 
 On an interactive terminal, `kogen provider login claude-code` installs Kogen's pinned Claude Code runtime under `~/.kogen/claude-code/` when it is missing, opens its browser sign-in and saves the subscription token privately.
