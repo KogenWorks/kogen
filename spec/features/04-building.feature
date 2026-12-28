@@ -19,14 +19,11 @@ Feature: Building
     And request 1 uses model "gpt-6.1-sol" with effort "medium"
     And request 1 offers exactly the tools "shell, read_file, view_image, write_file, replace_text, report_blocker"
     And request 1 contains the text of the file ".kogen/intents/is-even/acceptance.feature"
-    And request 1 contains the text of the file "README.md"
     And request 1 contains "python3 -m unittest"
     And request 1 contains "features/steps/is_even_steps.js"
     And request 1 contains ".style.cfg"
     And request 1 contains "background"
     And request 1 contains the text of the file ".kogen/intents/is-even/intent.md"
-    And request 1 contains "Use the narrowest test that exercises the rule"
-    And request 1 contains "Source provenance: unavailable (legacy)"
     And the fake ChatGPT server received 2 requests
 
   @LOOP-9 @LOOP-10 @REV-2 @model:build

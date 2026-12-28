@@ -49,7 +49,7 @@ v2 executors may serve the **shape** (including Refine), **build** and **review*
 
   No paid-route fallback exists. Personal local use doesn't imply any distribution entitlement.
 - **E7 Process custody.** Every executor process and its children run in their own process group. Cancellation, interruption or deadline terminates the whole group (SIGTERM, then SIGKILL after a bounded wait) before the round returns.
-- **E8 No prompt cloning.** Adapters give external harnesses the task and constraints only: Intent, acceptance, README, testing rules, commands, protected paths, file list and feedback. They don't copy Kogen's native builder prompt or prescribe the harness's internal workflow, tools or subagents.
+- **E8 No prompt cloning.** Adapters give external harnesses the task and constraints only; a builder task is the Intent, the acceptance feature when there is one, commands, protected paths and feedback. They don't copy Kogen's native builder prompt or prescribe the harness's internal workflow, tools or subagents.
 
 ## 2. Go API (`cli/executor`)
 
