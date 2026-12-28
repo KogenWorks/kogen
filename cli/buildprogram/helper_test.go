@@ -161,7 +161,7 @@ type env struct {
 func isolatedEnv(extra ...string) []string {
 	var out []string
 	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "GIT_") && !strings.HasPrefix(kv, "KOGEN_SHAPE_REQUEST_INTENT=") {
+		if !strings.HasPrefix(kv, "GIT_") {
 			out = append(out, kv)
 		}
 	}

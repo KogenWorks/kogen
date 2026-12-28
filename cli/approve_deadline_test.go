@@ -130,8 +130,7 @@ func buildApproveCLIFrom(t *testing.T, spec approveSpec, built string) *approveC
 	}
 	c := &approveCLI{t: t, bin: bin, Root: t.TempDir(), Aux: t.TempDir(), Home: t.TempDir()}
 	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "GIT_") && !strings.HasPrefix(kv, "HOME=") &&
-			!strings.HasPrefix(kv, "KOGEN_SHAPE_REQUEST_INTENT=") {
+		if !strings.HasPrefix(kv, "GIT_") && !strings.HasPrefix(kv, "HOME=") {
 			c.Env = append(c.Env, kv)
 		}
 	}

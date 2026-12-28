@@ -4,9 +4,9 @@
 
 ## The request as the Intent
 
-By default a model shapes every request. `KOGEN_SHAPE_REQUEST_INTENT` unset, empty or `0` keeps the default; `1` opts in for that run; any other value is refused as `environment/shape_request_intent` (exit 3).
+A request is shaped when it has Problem, Need and Acceptance sections outside code fences, each opened by a level-1 or level-2 heading or by a line holding only that name (plain or bold), each with content (subheadings and dividers are not content), and Acceptance holds a non-empty fenced code block, a list item of 5 or more words, or a paragraph of 5 or more words with a code span. A shaped request becomes the Intent without a model; every other request is shaped by the model in the same run.
 
-The opt-in applies only in a project without an executable `scripts/screen` and with no pending shaping questions. `kogen intent shape` then calls no model and needs no provider login: it writes `intent.md` itself, with a title, the line `Model: not applicable — the request is the whole contract`, an empty `Acceptance:` list and the request under `## Request`. Such a request Intent has no `acceptance.feature`, scenarios or shaping questions.
+A shaped request is taken as the Intent only in a project without an executable `scripts/screen` and with no pending shaping questions. `kogen intent shape` then calls no model and needs no provider login: it writes `intent.md` itself, with a title, the line `Model: not applicable — the request is the whole contract`, an empty `Acceptance:` list and the request under `## Request`. Such a request Intent has no `acceptance.feature`, scenarios or shaping questions.
 
 Fresh shaping falls through to the model in the same run when the request names a protected or historical path the Build guards:
 
@@ -17,8 +17,6 @@ Fresh shaping falls through to the model in the same run when the request names 
 - an earlier Intent's folder, listed acceptance files or `<slug>__` / `<slug_with_underscores>_` step files.
 
 This holds with a leading `@`, `./`, leading `/`, a directory prefix, sentence punctuation or Markdown emphasis, in any combination. Forms not detected include shell brace expressions (such as `.kogen/{project,models}.yaml`), a protected folder named only as a word without a trailing slash (such as "the `third_party` directory" or "the `rules` folder"), and a request naming no path that still asks to change protected or historical material.
-
-Kogen does not pass `KOGEN_SHAPE_REQUEST_INTENT` on to project commands.
 
 `--revise` on an existing request Intent appends the new text under `### Correction` without a model, and refuses (`request/protected_file`, exit 1) when the correction names a protected or historical path.
 

@@ -2,7 +2,7 @@
 
 If you use a coding agent, its claim that a change is done is not proof that the change does what you asked.
 
-- You shape a feature and approve an Intent with executable acceptance scenarios before any build. Or opt in for one run with `KOGEN_SHAPE_REQUEST_INTENT=1` to use the request itself as the Intent, without a model.
+- You shape a feature and approve an Intent with executable acceptance scenarios before any build. A request that already states Problem, Need and Acceptance with a check becomes the Intent without a model; every other request is shaped by the model.
 - The Build implements the Intent, then runs the Intent's scenarios, if it has any, and your project's own checks.
 - A reviewer that never sees the builder's conversation reviews the change and can repair it.
 - A successful Build lands one commit in your own Git repository under your Git identity.
