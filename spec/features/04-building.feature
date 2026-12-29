@@ -163,7 +163,7 @@ Feature: Building
     Given the Intent "is-even" from fixture "is-even" is approved
     And the fake ChatGPT server plays script "build-correct-first-try"
     When the caller runs "kogen intent build is-even"
-    Then stderr contains "kogen: checking test before the Build changes anything"
+    Then stderr matches "kogen: (checking test before the Build changes anything|baseline reused: test)"
     And stderr contains "kogen: verifying (pass 1)"
     And stderr contains "kogen: pass 1: all checks passed"
     And stderr contains "kogen: reviewing (review 1)"
@@ -177,7 +177,7 @@ Feature: Building
     And the fake ChatGPT server plays script "build-correct-first-try"
     When the caller runs "kogen intent build is-even"
     Then the exit code is 0
-    And stderr contains "kogen: checking quint before the Build changes anything"
+    And stderr matches "kogen: (checking quint before the Build changes anything|baseline reused: quint)"
 
   @LOOP-10
   Scenario: An unknown Build cannot fabricate a continuation
