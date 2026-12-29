@@ -125,6 +125,12 @@ function lineupSteps(world, label, args, latestRunDir) {
     assert.ok(!rolePrompt(world, args[0], Number(args[1])).includes(args[2]), `${args[0]} invocation ${args[1]} prompt contains ${args[2]}`);
     return true;
   }
+  if (label.startsWith('fake claude role ') && label.includes(' was instructed ')) {
+    const systemPrompt = flagValue(roleArgv(world, args[0], Number(args[1])), '--system-prompt') || '';
+    const prompt = rolePrompt(world, args[0], Number(args[1]));
+    assert.ok(systemPrompt.includes(args[2]) || prompt.includes(args[2]), `${args[0]} invocation ${args[1]} was not instructed ${args[2]}`);
+    return true;
+  }
   if (label.startsWith('fake claude role ') && label.includes(' received a prompt containing ')) {
     assert.ok(rolePrompt(world, args[0], Number(args[1])).includes(args[2]), `${args[0]} invocation ${args[1]} prompt lacks ${args[2]}`);
     return true;

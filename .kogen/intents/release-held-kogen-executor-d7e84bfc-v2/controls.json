@@ -1,0 +1,80 @@
+{
+  "correct": {
+    "files": {
+      "cli/claude_limits_test.go": {
+        "patch": "--- a/cli/claude_limits_test.go\n+++ b/cli/claude_limits_test.go\n@@ -137,9 +137,15 @@\n \t\t\t\t\t!strings.Contains(read(value(\"--settings\")), \"PreToolUse\") {\n \t\t\t\t\tt.Fatalf(\"round %d lost session, schema or hooks\", n)\n \t\t\t\t}\n-\t\t\t\tif n == 1 && (value(\"--append-system-prompt\") != tc.framing || !strings.Contains(read(filepath.Join(state, \"prompt-1.txt\")), tc.framing)) {\n-\t\t\t\t\tt.Error(\"role guidance differs from Executor\")\n+\t\t\t\tif n == 1 {\n+\t\t\t\t\tif slices.Contains(args, \"--system-prompt\") {\n+\t\t\t\t\t\tif value(\"--system-prompt\") != tc.framing {\n+\t\t\t\t\t\t\tt.Error(\"role guidance differs from Executor\")\n+\t\t\t\t\t\t}\n+\t\t\t\t\t} else if value(\"--append-system-prompt\") != tc.framing || !strings.Contains(read(filepath.Join(state, \"prompt-1.txt\")), tc.framing) {\n+\t\t\t\t\t\tt.Error(\"role guidance differs from Executor\")\n+\t\t\t\t\t}\n \t\t\t\t}\n \t\t\t}\n \t\t\t_, err := s.Round(t.Context(), in)\n \t\t\tif e, ok := sys.AsError(err); !ok || e.Reason != executor.ReasonRepeatedFailure {\n"
+      },
+      "spec/features/claude-code-full-lineup.feature": {
+        "patch": "--- a/spec/features/claude-code-full-lineup.feature\n+++ b/spec/features/claude-code-full-lineup.feature\n@@ -80,7 +80,7 @@\n     And fake claude role \"review\" invocation 1 received a prompt containing \"# Intent\"\n     And fake claude role \"review\" invocation 1 received a prompt containing \"isinstance\"\n     And fake claude role \"review\" invocation 1 received a prompt not containing \"BUILDER-CLAIM-MARKER-7f3a\"\n-    And fake claude role \"build\" invocation 1 received a prompt containing \"Do not edit the protected paths\"\n+    And fake claude role \"build\" invocation 1 was instructed \"Do not edit the protected paths\"\n     And the fake claude roles used 2 distinct sessions\n     And the fake ChatGPT server received 0 requests\n \n"
+      },
+      "spec/features/STEPS.md": {
+        "patch": "--- a/spec/features/STEPS.md\n+++ b/spec/features/STEPS.md\n@@ -327,6 +327,7 @@\n ^fake claude role \"([^\"]*)\" invocation (\\d+) received the argument \"([^\"]*)\"$\n ^fake claude role \"([^\"]*)\" invocation (\\d+) did not receive any of the arguments \"([^\"]*)\"$\n ^fake claude role \"([^\"]*)\" invocation (\\d+) received a prompt containing \"([^\"]*)\"$\n+^fake claude role \"([^\"]*)\" invocation (\\d+) was instructed \"([^\"]*)\"$\n ^fake claude role \"([^\"]*)\" invocation (\\d+) received a prompt not containing \"([^\"]*)\"$\n ^fake claude role \"([^\"]*)\" invocation (\\d+) resumed the session of its invocation (\\d+)$\n ^fake claude role \"([^\"]*)\" invocation (\\d+) started a session of its own$\n"
+      },
+      "test/acceptance/support/executor-steps.js": {
+        "patch": "--- a/test/acceptance/support/executor-steps.js\n+++ b/test/acceptance/support/executor-steps.js\n@@ -128,7 +128,13 @@\n   if (label.startsWith('fake claude role ') && label.includes(' received a prompt containing ')) {\n     assert.ok(rolePrompt(world, args[0], Number(args[1])).includes(args[2]), `${args[0]} invocation ${args[1]} prompt lacks ${args[2]}`);\n     return true;\n   }\n+  if (label.startsWith('fake claude role ') && label.includes(' was instructed ')) {\n+    const systemPrompt = flagValue(roleArgv(world, args[0], Number(args[1])), '--system-prompt') || '';\n+    const prompt = rolePrompt(world, args[0], Number(args[1]));\n+    assert.ok(systemPrompt.includes(args[2]) || prompt.includes(args[2]), `${args[0]} invocation ${args[1]} was not instructed ${args[2]}`);\n+    return true;\n+  }\n   if (label.startsWith('fake claude role ') && label.includes(' resumed the session of its invocation ')) {\n     const resumed = roleArgv(world, args[0], Number(args[1]));\n     assert.equal(flagValue(resumed, '--resume'), sessionOf(world, args[0], Number(args[2])));\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "still requires framing in prompt-1.txt when --system-prompt is present",
+      "scenario": "TestClaudeAdvisoryTargets accepts lean --system-prompt framing and preserves legacy framing checks",
+      "step": "And release-held-kogen-executor-d7e84bfc-v2: \"TestClaudeAdvisoryTargets/build\" passes when round 1 passes role framing in \"--system-prompt\" without framing in \"prompt-1.txt\"",
+      "files": {
+        "cli/claude_limits_test.go": {
+          "patch": "--- a/cli/claude_limits_test.go\n+++ b/cli/claude_limits_test.go\n@@ -139,9 +139,9 @@\n \t\t\t\t}\n \t\t\t\tif n == 1 {\n \t\t\t\t\tif slices.Contains(args, \"--system-prompt\") {\n-\t\t\t\t\t\tif value(\"--system-prompt\") != tc.framing {\n+\t\t\t\t\t\tif value(\"--system-prompt\") != tc.framing || !strings.Contains(read(filepath.Join(state, \"prompt-1.txt\")), tc.framing) {\n \t\t\t\t\t\t\tt.Error(\"role guidance differs from Executor\")\n \t\t\t\t\t\t}\n \t\t\t\t\t} else if value(\"--append-system-prompt\") != tc.framing || !strings.Contains(read(filepath.Join(state, \"prompt-1.txt\")), tc.framing) {\n"
+        }
+      }
+    },
+    {
+      "name": "ignores --system-prompt value when present",
+      "scenario": "TestClaudeAdvisoryTargets accepts lean --system-prompt framing and preserves legacy framing checks",
+      "step": "And release-held-kogen-executor-d7e84bfc-v2: \"TestClaudeAdvisoryTargets/build\" fails when round 1 passes wrong framing in \"--system-prompt\"",
+      "files": {
+        "cli/claude_limits_test.go": {
+          "patch": "--- a/cli/claude_limits_test.go\n+++ b/cli/claude_limits_test.go\n@@ -139,9 +139,7 @@\n \t\t\t\t}\n \t\t\t\tif n == 1 {\n \t\t\t\t\tif slices.Contains(args, \"--system-prompt\") {\n-\t\t\t\t\t\tif value(\"--system-prompt\") != tc.framing {\n-\t\t\t\t\t\t\tt.Error(\"role guidance differs from Executor\")\n-\t\t\t\t\t\t}\n+\t\t\t\t\t\t_ = value(\"--system-prompt\")\n \t\t\t\t\t} else if value(\"--append-system-prompt\") != tc.framing || !strings.Contains(read(filepath.Join(state, \"prompt-1.txt\")), tc.framing) {\n"
+        }
+      }
+    },
+    {
+      "name": "drops prompt-1.txt check when --system-prompt is absent",
+      "scenario": "TestClaudeAdvisoryTargets accepts lean --system-prompt framing and preserves legacy framing checks",
+      "step": "And release-held-kogen-executor-d7e84bfc-v2: \"TestClaudeAdvisoryTargets/build\" fails when round 1 uses \"--append-system-prompt\" without framing in \"prompt-1.txt\"",
+      "files": {
+        "cli/claude_limits_test.go": {
+          "patch": "--- a/cli/claude_limits_test.go\n+++ b/cli/claude_limits_test.go\n@@ -142,7 +142,7 @@\n \t\t\t\t\t\tif value(\"--system-prompt\") != tc.framing {\n \t\t\t\t\t\t\tt.Error(\"role guidance differs from Executor\")\n \t\t\t\t\t\t}\n-\t\t\t\t\t} else if value(\"--append-system-prompt\") != tc.framing || !strings.Contains(read(filepath.Join(state, \"prompt-1.txt\")), tc.framing) {\n+\t\t\t\t\t} else if value(\"--append-system-prompt\") != tc.framing {\n \t\t\t\t\t\tt.Error(\"role guidance differs from Executor\")\n \t\t\t\t\t}\n \t\t\t\t}\n"
+        }
+      }
+    },
+    {
+      "name": "places instructed pattern in wrong position in STEPS.md",
+      "scenario": "Full lineup feature and STEPS.md declare the instructed step and pass spec check",
+      "step": "And release-held-kogen-executor-d7e84bfc-v2: \"spec/features/STEPS.md\" lists the instructed pattern directly after the prompt containing pattern",
+      "files": {
+        "spec/features/STEPS.md": {
+          "patch": "--- a/spec/features/STEPS.md\n+++ b/spec/features/STEPS.md\n@@ -327,7 +327,7 @@\n ^fake claude role \"([^\"]*)\" invocation (\\d+) received the argument \"([^\"]*)\"$\n ^fake claude role \"([^\"]*)\" invocation (\\d+) did not receive any of the arguments \"([^\"]*)\"$\n ^fake claude role \"([^\"]*)\" invocation (\\d+) received a prompt containing \"([^\"]*)\"$\n-^fake claude role \"([^\"]*)\" invocation (\\d+) was instructed \"([^\"]*)\"$\n ^fake claude role \"([^\"]*)\" invocation (\\d+) received a prompt not containing \"([^\"]*)\"$\n+^fake claude role \"([^\"]*)\" invocation (\\d+) was instructed \"([^\"]*)\"$\n ^fake claude role \"([^\"]*)\" invocation (\\d+) resumed the session of its invocation (\\d+)$\n ^fake claude role \"([^\"]*)\" invocation (\\d+) started a session of its own$\n"
+        }
+      }
+    },
+    {
+      "name": "instructed step checks only --system-prompt and ignores prompt",
+      "scenario": "Executor steps accept instructed text in --system-prompt or prompt and reject when absent",
+      "step": "And release-held-kogen-executor-d7e84bfc-v2: the instructed step passes when the text is only in the prompt",
+      "files": {
+        "test/acceptance/support/executor-steps.js": {
+          "patch": "--- a/test/acceptance/support/executor-steps.js\n+++ b/test/acceptance/support/executor-steps.js\n@@ -130,8 +130,7 @@\n   }\n   if (label.startsWith('fake claude role ') && label.includes(' was instructed ')) {\n     const systemPrompt = flagValue(roleArgv(world, args[0], Number(args[1])), '--system-prompt') || '';\n-    const prompt = rolePrompt(world, args[0], Number(args[1]));\n-    assert.ok(systemPrompt.includes(args[2]) || prompt.includes(args[2]), `${args[0]} invocation ${args[1]} was not instructed ${args[2]}`);\n+    assert.ok(systemPrompt.includes(args[2]), `${args[0]} invocation ${args[1]} was not instructed ${args[2]}`);\n     return true;\n   }\n   if (label.startsWith('fake claude role ') && label.includes(' resumed the session of its invocation ')) {\n"
+        }
+      }
+    },
+    {
+      "name": "instructed step always passes even when text is absent",
+      "scenario": "Executor steps accept instructed text in --system-prompt or prompt and reject when absent",
+      "step": "And release-held-kogen-executor-d7e84bfc-v2: the instructed step fails when the text is in neither \"--system-prompt\" nor the prompt",
+      "files": {
+        "test/acceptance/support/executor-steps.js": {
+          "patch": "--- a/test/acceptance/support/executor-steps.js\n+++ b/test/acceptance/support/executor-steps.js\n@@ -129,9 +129,6 @@\n     return true;\n   }\n   if (label.startsWith('fake claude role ') && label.includes(' was instructed ')) {\n-    const systemPrompt = flagValue(roleArgv(world, args[0], Number(args[1])), '--system-prompt') || '';\n-    const prompt = rolePrompt(world, args[0], Number(args[1]));\n-    assert.ok(systemPrompt.includes(args[2]) || prompt.includes(args[2]), `${args[0]} invocation ${args[1]} was not instructed ${args[2]}`);\n     return true;\n   }\n   if (label.startsWith('fake claude role ') && label.includes(' resumed the session of its invocation ')) {\n"
+        }
+      }
+    }
+  ]
+}

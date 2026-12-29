@@ -137,8 +137,14 @@ func TestClaudeAdvisoryTargets(t *testing.T) {
 					!strings.Contains(read(value("--settings")), "PreToolUse") {
 					t.Fatalf("round %d lost session, schema or hooks", n)
 				}
-				if n == 1 && (value("--append-system-prompt") != tc.framing || !strings.Contains(read(filepath.Join(state, "prompt-1.txt")), tc.framing)) {
-					t.Error("role guidance differs from Executor")
+				if n == 1 {
+					if slices.Contains(args, "--system-prompt") {
+						if got := value("--system-prompt"); got != tc.framing {
+							t.Errorf("round 1 --system-prompt: got %q, want %q", got, tc.framing)
+						}
+					} else if value("--append-system-prompt") != tc.framing || !strings.Contains(read(filepath.Join(state, "prompt-1.txt")), tc.framing) {
+						t.Error("role guidance differs from Executor")
+					}
 				}
 			}
 			_, err := s.Round(t.Context(), in)

@@ -80,7 +80,7 @@ Feature: Claude Code serves a complete independent lineup
     And fake claude role "review" invocation 1 received a prompt containing "# Intent"
     And fake claude role "review" invocation 1 received a prompt containing "isinstance"
     And fake claude role "review" invocation 1 received a prompt not containing "BUILDER-CLAIM-MARKER-7f3a"
-    And fake claude role "build" invocation 1 received a prompt containing "Do not edit the protected paths"
+    And fake claude role "build" invocation 1 was instructed "Do not edit the protected paths"
     And the fake claude roles used 2 distinct sessions
     And the fake ChatGPT server received 0 requests
 

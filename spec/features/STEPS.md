@@ -327,6 +327,7 @@ One JavaScript regular expression per line.
 ^fake claude role "([^"]*)" invocation (\d+) received the argument "([^"]*)"$
 ^fake claude role "([^"]*)" invocation (\d+) did not receive any of the arguments "([^"]*)"$
 ^fake claude role "([^"]*)" invocation (\d+) received a prompt containing "([^"]*)"$
+^fake claude role "([^"]*)" invocation (\d+) was instructed "([^"]*)"$
 ^fake claude role "([^"]*)" invocation (\d+) received a prompt not containing "([^"]*)"$
 ^fake claude role "([^"]*)" invocation (\d+) resumed the session of its invocation (\d+)$
 ^fake claude role "([^"]*)" invocation (\d+) started a session of its own$
