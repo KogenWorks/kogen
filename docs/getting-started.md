@@ -135,6 +135,26 @@ Check it for contradictions before shaping:
 kogen intent check-request request.md
 ```
 
+### Landing a change you have already proven
+
+If a change already exists as one commit on a branch of `origin`, whose parent is your current HEAD, name it in the request. Shape writes the Intent with no model, and Build applies exactly that commit, runs your checks and Review, and lands it. No builder model runs.
+
+````markdown
+## Problem
+
+<what is wrong>
+
+## Need
+
+<what the commit does>
+
+```kogen-commit
+<branch> <root tree hash>
+```
+````
+
+Print the tree hash with `git rev-parse <branch>^{tree}`. Build refuses the change, and lands nothing, when the branch is not one commit on HEAD, when its tree differs, when a check fails, when Review finds a blocking fault, or when a check or Review edits the applied tree. To retry, fix the commit, rebase it on HEAD, push the branch to `origin`, update the tree hash in the request, discard any applied edits in the checkout, and shape and approve the request again.
+
 ## 5. Approve
 
 ```sh
