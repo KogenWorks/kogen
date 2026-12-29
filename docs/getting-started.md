@@ -119,7 +119,7 @@ Next: kogen intent approve <slug>
 With native or Antigravity Shape, if the model needs a decision, it prints numbered questions; answer with `printf '1: a\n' | kogen intent shape <slug> -`. An external `executor: claude-code` cannot resume numbered-answer custody: Kogen preserves the checkpoint and returns `shape/question_custody_external_unresumable`. Use native Shape to continue that checkpoint.
 To revise a ready Intent, copy the full SHA-256 from its review card and run `kogen intent shape <slug> <correction-file> --revise <sha256>`. Pending questions must be answered first. A changed revision needs a fresh exact approval.
 
-If Shape refuses with `shape/protected_conflict`, follow the [protected dependency update handoff](configuration.md#updating-dependencies-when-files-are-protected).
+When a change needs to edit a protected file (dependency manifest, tool-generated lockfile, project or lineup configuration, check script, or earlier Intent file), Shape declares `This change edits protected file <exact repository-relative path>: <reason>.` in `intent.md`. If a request asks to weaken or bypass checks, touch a forbidden custody path, or edit a path the request forbids, Shape refuses with `shape/protected_conflict`. See [Editing protected files](configuration.md#editing-protected-files).
 
 ### Writing a request
 
@@ -162,8 +162,8 @@ kogen intent approve <slug>
 kogen intent approve <slug> <sha256>
 ```
 
-The first prints the card (source comparison, acceptance scenarios, protected files) and exits with status 5 without approving.
-The second approves with the hash the card prints and ends with:
+The first prints the card (source comparison, acceptance scenarios, protected files, and any `Allowed protected edits` bound in `Approval.AllowedProtected`) and exits with status 5 without approving.
+The second approves with the hash the card prints and authorizes only those exact allowed protected paths (never the Intent's own files, Acceptance paths, or `.kogen/local/`), ending with:
 
 ```
 Next: kogen intent build <slug>

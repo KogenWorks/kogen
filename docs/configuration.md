@@ -47,20 +47,21 @@ An invalid file is refused as `environment/project_config_invalid` with one `lin
 
 All other inherited entries, including `PATH`, pass through unchanged. Kogen leaves `NPM_CONFIG_PROGRESS` and `npm_config_progress` to the caller: each spelling keeps its inherited value, or stays absent if the caller did not set it. An assignment inside a command (for example `FORCE_COLOR=2 cmd` or `npm_config_progress=false npm test`) still takes precedence.
 
-### Updating dependencies when files are protected
+### Editing protected files
 
-Dependency-only manifests and lockfiles can change in a Build while preserving checks and actual verification configuration. For example, `go.mod` and `go.sum` are ordinary dependency inputs; being consumed by a check is not grounds for protection. Do not add or remove paths from `protect` wholesale on that basis.
+Protected files — dependency manifests, tool-generated lockfiles, project or lineup configuration (`.kogen/project.yaml`, `.kogen/models.yaml`), check scripts, files matched by `protect:`, and earlier Intent files — are part of every approved baseline.
 
-If a combined manifest is explicitly protected, the whole file cannot change in an ordinary Build: there is no dependency-only exception, and approval of an Intent does not grant protected-file edit permission.
+The sole mechanism for editing a protected file during a Build is a standalone line in `intent.md` (outside code fences, HTML comments, `## Source comparison`, `## Feasibility`, and `## Tests`):
 
-For example, `mix.exs` can contain dependencies and the `test` alias reached by configured `mix test`. Likewise, `package.json` can contain dependencies and the `test` script reached by configured `npm test`. Whole-file protection applies to either only when it is explicitly protected, not because of its name or language.
+```
+This change edits protected file <exact repository-relative path>: <reason>.
+```
 
-After `shape/protected_conflict`, the CLI names the files to review. First revise the request to avoid the protected edit if possible. Otherwise, outside Build:
+There is no separate manifest file or patch sidecar for protected edits.
 
-1. Review the exact dependency and lockfile diff against the current base, keeping existing test definitions protected.
-2. Apply the candidate change to a fresh checkout and verify all existing checks and any proposed new checks.
-3. For a new required check, review its command and actual check configuration in that baseline change and verify it before enabling it.
-4. Commit the reviewed change, then shape again on the updated base with `kogen intent shape <slug> request.md`.
+- **Shaping.** Shape declares `This change edits protected file <exact repository-relative path>: <reason>.` only for protected paths the request actually needs to edit. A request that does not need a protected file gets no allowance. If the request forbids editing a file, asks to weaken or bypass checks, or targets forbidden paths, Shape refuses with `shape/protected_conflict` (naming the paths and reason) and starts no Build. Contract review also rejects unnecessary allowances that are wider than the request.
+- **Approval.** `kogen intent approve <slug>` displays an `Allowed protected edits` section on the approval card listing each declared path and reason, and binds that list in `Approval.AllowedProtected`. Approval authorizes only those exact regular repository-relative paths. It refuses wildcards, non-normal paths, `.git` components, the Intent's own files (`.kogen/intents/<slug>/...` and its `Acceptance:` paths), and anything under the local custody directory (`.kogen/local/`) with `intent/protected_edits`.
+- **Build, Verify, and Review.** Build may edit only the protected paths bound in `Approval.AllowedProtected` and never its own Intent files, Acceptance paths, or `.kogen/local/`. Editing any unlisted protected path or replacing a file with a symlink fails with `candidate/baseline_changed` and commits nothing. Verify runs `protected-edit-integrity` to ensure no check is removed, skipped, or weakened (for example with `|| true` or `exit 0`), and Review inspects the full diff of every allowed protected file against its stated reason.
 
 A Shape refusal starts no Build and does not need recovery. For a Build stopped by a protected-file contradiction, follow the separate [Build recovery instructions](getting-started.md#6-build).
 
