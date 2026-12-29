@@ -3,14 +3,14 @@ module kogen
 go 1.27.2
 
 require (
-	github.com/KogenAI/kogen-build v0.0.0-20261229050055-8ce48296f4d6
-	github.com/KogenAI/kogen-coordinator v0.0.0-20261229060633-4fed02c078c3
-	github.com/KogenAI/kogen-executor v0.0.0-20261228184718-d7e84bfc5224
+	github.com/KogenAI/kogen-build v0.0.0-20261229111147-4b2592968cae
+	github.com/KogenAI/kogen-coordinator v0.0.0-20261229094618-484851cd2d18
+	github.com/KogenAI/kogen-executor v0.0.0-20261229073619-f85604898c1f
 	github.com/KogenAI/kogen-loop v0.0.0-20261218080211-79cf900bae06
-	github.com/KogenAI/kogen-review v0.0.0-20261229043404-cc46c21fc063
-	github.com/KogenAI/kogen-setup v0.0.0-20261228230511-fbb2212d301b
-	github.com/KogenAI/kogen-shaping v0.0.0-20261229054958-a80cb214dd75
-	github.com/KogenAI/kogen-verification v0.0.0-20261226174521-61770df8d24a
+	github.com/KogenAI/kogen-review v0.0.0-20261229113927-ee8ccab42914
+	github.com/KogenAI/kogen-setup v0.0.0-20261229072553-154d9ee3c093
+	github.com/KogenAI/kogen-shaping v0.0.0-20261229122333-b69d49b500e0
+	github.com/KogenAI/kogen-verification v0.0.0-20261229122156-711cbf09e66c
 )
 
 require golang.org/x/text v0.43.0 // indirect
