@@ -137,6 +137,11 @@ The dispatcher generates the following fields.
 - For a Studio queue item, supply optional `queue_item` alongside `server`,
   `workspace`, `product` and the owner-only token file; `decisions` and
   `assets` pins are not required.
+- For Studio rules, supply optional `repo` alongside `server`, `workspace`,
+  `product` and `KOGEN_STUDIO_TOKEN_FILE` to pin workspace, product, and
+  repository Studio rules at Shape intake across pending answers, Refine
+  (`--revise`), Approve, Build, Review, and Build resume. Fresh attempts fetch
+  the latest rules, and `.kogen/studio-rules.yaml` is unused.
 - For artwork, supply `assets` with the exact source, digest and approving
   revision. See the [Coordinator requirements](https://github.com/KogenWorks/kogen-coordinator/blob/fe1e68a4da54d7a6b0963ea0217260b529f08e38/knowledge/README.md).
   An empty array delivers no artwork. For a selected lockup referenced

@@ -25,6 +25,7 @@ type knowledgeJob struct {
 	ID        string            `json:"id"`
 	Workspace string            `json:"workspace"`
 	Product   string            `json:"product"`
+	Repo      string            `json:"repo"`
 	Server    string            `json:"server"`
 	QueueItem string            `json:"queue_item"`
 	Decisions []knowledge.Pin   `json:"decisions"`
@@ -127,7 +128,7 @@ func prepareKnowledge(ctx context.Context, job *engineJob, path, tokenPath strin
 	var in knowledgeJob
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || !validKnowledgeID(in.ID) || (in.QueueItem != "" && !validKnowledgeID(in.QueueItem)) || in.Slug == "" || in.Root != root || (!in.Canon && in.Product == "") || (in.QueueItem != "" && (in.Workspace == "" || in.Product == "" || in.Server == "")) {
+	if dec.Decode(&in) != nil || dec.Decode(new(any)) != io.EOF || !validKnowledgeID(in.ID) || (in.QueueItem != "" && !validKnowledgeID(in.QueueItem)) || (in.Repo != "" && !validKnowledgeID(in.Repo)) || in.Slug == "" || in.Root != root || (!in.Canon && in.Product == "") || ((in.QueueItem != "" || in.Repo != "") && (in.Workspace == "" || in.Product == "" || in.Server == "")) {
 		return nil, errors.New("invalid knowledge job or checkout")
 	}
 	slug, err := knowledgeSlug(*job)
@@ -137,7 +138,7 @@ func prepareKnowledge(ctx context.Context, job *engineJob, path, tokenPath strin
 	if in.Slug != slug {
 		return nil, errors.New("knowledge job belongs to another Intent")
 	}
-	req := knowledge.Request{Root: root, RunID: "knowledge-" + in.ID, Workspace: in.Workspace, Product: in.Product, Server: in.Server, QueueItem: in.QueueItem, Decisions: in.Decisions, Assets: in.Assets}
+	req := knowledge.Request{Root: root, RunID: "knowledge-" + in.ID, Workspace: in.Workspace, Product: in.Product, Repo: in.Repo, Server: in.Server, QueueItem: in.QueueItem, Decisions: in.Decisions, Assets: in.Assets}
 	if in.Canon {
 		req.Canon = "kogen-canon"
 	}
