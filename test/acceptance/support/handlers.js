@@ -1870,7 +1870,10 @@ async function dispatchAssertions(world, label, args, attachment) {
   if (label.startsWith('the project has the Kogen configuration and ignore line written but not committed')) {
     const configFile = projectFile(world, '.kogen/project.yaml');
     mkdirp(path.dirname(configFile));
-    fs.writeFileSync(configFile, initTemplate());
+    const config = initTemplate()
+      .replace('run: null', "run: 'true'")
+      .replace('steps_dir: null', 'steps_dir: features/steps');
+    fs.writeFileSync(configFile, config);
     fs.writeFileSync(projectFile(world, '.kogen/models.yaml'), initModelsTemplate());
     const ignore = projectFile(world, '.gitignore');
     let text = fs.existsSync(ignore) ? fs.readFileSync(ignore, 'utf8') : '';
