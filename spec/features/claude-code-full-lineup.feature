@@ -163,7 +163,9 @@ Feature: Claude Code serves a complete independent lineup
       Add calc.is_even(n). Non-integers raise TypeError.
       """
     Then the exit code is 1
-    And stdout contains "shape/incomplete_package"
+    And stdout matches "(shape/incomplete_package|candidate/executor_round_limit)"
+    And stdout contains "submit takes exactly one of a non-empty questions list, a non-empty files list, or a blocked report"
+    And stdout contains "received: files (text)"
     And no Intent named is-even exists
     And HEAD is unchanged
     And the fake ChatGPT server received 0 requests
