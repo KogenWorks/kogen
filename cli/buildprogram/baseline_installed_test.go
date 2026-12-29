@@ -97,6 +97,14 @@ func baselineInstalledFrom(t *testing.T, archive string) {
 		}
 		e.prov.then(landScript(e.prov)...)
 		e.prov.then(submit(e.prov, "approve"))
+		for _, ledger := range []string{
+			filepath.Join(e.home, ".kogen", "check-ledger"),
+			filepath.Join(e.home, ".cache", "kogen", "check-ledger"),
+		} {
+			if err := os.RemoveAll(ledger); err != nil {
+				t.Fatal(err)
+			}
+		}
 		code, buildOut := baselineInstalledCLI(e, tools, bin, "intent", "build", testSlug)
 		if code != 0 {
 			t.Fatalf("build %d: %s", code, buildOut)
