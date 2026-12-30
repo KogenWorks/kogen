@@ -71,7 +71,6 @@ var fixedRoleClaims = map[string][3]roleClaim{
 		{state: "role verified", model: "chatgpt/gpt-6.1-sol", effort: "medium"},
 		{state: "role verified", model: "chatgpt/gpt-6.1-sol", effort: "high"},
 	},
-	"supergrok": {{state: "configurable"}, {state: "configurable"}, {state: "configurable"}},
 	"anthropic": {
 		{state: "configurable"},
 		{state: "configurable"},
@@ -177,8 +176,8 @@ func TestProvidersGuideRejectsAMissingRowAndAMissingRecord(t *testing.T) {
 	if guideProblem(missing, []string{"chatgpt"}) == "" {
 		t.Error("a verified role with a missing record was accepted")
 	}
-	if guideProblem(good, []string{"chatgpt", "supergrok"}) == "" {
-		t.Error("a table without a row for supergrok was accepted")
+	if guideProblem(good, []string{"chatgpt", "anthropic"}) == "" {
+		t.Error("a table without a row for anthropic was accepted")
 	}
 }
 
@@ -187,7 +186,7 @@ func TestProvidersGuideChecksTheFixedCellStates(t *testing.T) {
 	for _, good := range []struct{ provider, cell string }{
 		{"chatgpt", chatgptRolesCell},
 		{"anthropic", anthropicGood},
-		{"supergrok", "configurable: Shape; configurable: Build; configurable: Review"},
+		{"claude-code", "configurable: Shape; configurable: Build; configurable: Review"},
 	} {
 		if problem := roleCellProblem(good.provider, good.cell); problem != "" {
 			t.Errorf("a fixed cell was rejected: %s", problem)
@@ -195,13 +194,13 @@ func TestProvidersGuideChecksTheFixedCellStates(t *testing.T) {
 	}
 	bad := []struct{ name, provider, cell string }{
 		{"verified without a state word", "anthropic", "configurable: Shape; configurable: Build; Review: verified"},
-		{"a supergrok cell reading connection tested", "supergrok", "connection tested: Shape; configurable: Build; configurable: Review"},
+		{"a claude-code cell reading connection tested", "claude-code", "connection tested: Shape; configurable: Build; configurable: Review"},
 		{"a missing record path", "chatgpt", strings.ReplaceAll(chatgptRolesCell, "model-family-qualification.md", "no-such-record.md")},
 		{"missing model and effort", "chatgpt", strings.Replace(chatgptRolesCell, "role verified: Shape: verified (`"+qualificationRecord+"`, `chatgpt/gpt-6.1-sol`, `high`)", "role verified: Shape: verified (`"+qualificationRecord+"`)", 1)},
-		{"verified inside a configurable cell", "supergrok", "configurable: Shape; configurable: Build verified; configurable: Review"},
+		{"verified inside a configurable cell", "claude-code", "configurable: Shape; configurable: Build verified; configurable: Review"},
 		{"a claude-code cell reading role verified", "claude-code", "configurable: Shape; configurable: Build; role verified: Review: verified (`" + qualificationRecord + "`, `claude-code/x`, `high`)"},
-		{"a bare not qualified cell", "supergrok", "Shape: not qualified; configurable: Build; configurable: Review"},
-		{"a works claim", "supergrok", "configurable: Shape works; configurable: Build; configurable: Review"},
+		{"a bare not qualified cell", "claude-code", "Shape: not qualified; configurable: Build; configurable: Review"},
+		{"a works claim", "claude-code", "configurable: Shape works; configurable: Build; configurable: Review"},
 	}
 	for _, c := range bad {
 		if roleCellProblem(c.provider, c.cell) == "" {

@@ -159,7 +159,7 @@ func fixtureHandlers(printed map[string]string) string {
 	return b.String()
 }
 
-const providerLoginLine = "  login                    On an interactive terminal, ask which account to use and guide the sign-in\n"
+const providerLoginLine = "  login              On an interactive terminal, ask which account to use and guide the sign-in\n"
 
 func TestPrintedHelpPagesMatchChapter09AndHandlers(t *testing.T) {
 	chapter, err := os.ReadFile(chapter09Path)

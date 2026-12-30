@@ -279,20 +279,20 @@ func TestModelsChecks(t *testing.T) {
 	t.Run("the team models file names the roles and a role it omits stays the default", func(t *testing.T) {
 		root := t.TempDir()
 		writeProjectFile(t, root, project.ConfigPath, projectText)
-		writeProjectFile(t, root, project.ModelsPath, "models:\n  shape: {provider: supergrok, model: grok-4.7, effort: high}\n  build: {provider: supergrok, model: grok-4.7, effort: high}\n")
+		writeProjectFile(t, root, project.ModelsPath, "models:\n  shape: {provider: anthropic, model: claude-sonnet-5-5, effort: high}\n  build: {provider: anthropic, model: claude-sonnet-5-5, effort: high}\n")
 		c := checkModels(root, Input{Home: home})
-		if c.Status != "fail" || c.Fix != "kogen provider login supergrok; kogen provider login chatgpt" ||
-			c.Detail != "shape: supergrok has no stored login; build: supergrok has no stored login; review: chatgpt has no stored login" {
+		if c.Status != "fail" || c.Fix != "kogen provider login anthropic; kogen provider login chatgpt" ||
+			c.Detail != "shape: anthropic has no stored login; build: anthropic has no stored login; review: chatgpt has no stored login" {
 			t.Fatalf("%+v", c)
 		}
 	})
 	t.Run("the host-local models file wins per role", func(t *testing.T) {
 		root := t.TempDir()
 		writeProjectFile(t, root, project.ConfigPath, projectText)
-		writeProjectFile(t, root, project.ModelsPath, "models:\n  shape: {provider: supergrok, model: grok-4.7, effort: high}\n  build: {provider: supergrok, model: grok-4.7, effort: high}\n  review: {provider: supergrok, model: grok-4.7, effort: high}\n")
+		writeProjectFile(t, root, project.ModelsPath, "models:\n  shape: {provider: anthropic, model: claude-sonnet-5-5, effort: high}\n  build: {provider: anthropic, model: claude-sonnet-5-5, effort: high}\n  review: {provider: anthropic, model: claude-sonnet-5-5, effort: high}\n")
 		writeProjectFile(t, root, project.LocalModelsPath, "models:\n  build: {provider: chatgpt, model: gpt-6.1-terra, effort: high}\n")
 		c := checkModels(root, Input{Home: home})
-		want := Check{"models", "fail", "shape: supergrok has no stored login; build: chatgpt has no stored login; review: supergrok has no stored login", "kogen provider login supergrok; kogen provider login chatgpt"}
+		want := Check{"models", "fail", "shape: anthropic has no stored login; build: chatgpt has no stored login; review: anthropic has no stored login", "kogen provider login anthropic; kogen provider login chatgpt"}
 		if c != want {
 			t.Fatalf("%+v", c)
 		}
@@ -308,7 +308,7 @@ func TestModelsChecks(t *testing.T) {
 	})
 	t.Run("a models key in the project file is a fail line naming the project file", func(t *testing.T) {
 		root := t.TempDir()
-		writeProjectFile(t, root, project.ConfigPath, "version: 1\nmodels:\n  shape: {provider: supergrok, model: grok-4.7, effort: high}\n")
+		writeProjectFile(t, root, project.ConfigPath, "version: 1\nmodels:\n  shape: {provider: anthropic, model: claude-sonnet-5-5, effort: high}\n")
 		c := checkModels(root, Input{Home: home})
 		want := Check{"models", "fail", project.ConfigPath + ": line 2: models is no longer read from " + project.ConfigPath + "; move the model lineup to " + project.ModelsPath, "edit " + project.ConfigPath}
 		if c != want {
@@ -421,12 +421,12 @@ func runEnv(extra ...string) []string {
 	return append(append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0"), extra...)
 }
 
-const supergrokLineup = "models:\n" +
-	"  shape: {provider: supergrok, model: grok-4.7, effort: high}\n" +
-	"  build: {provider: supergrok, model: grok-4.7, effort: high}\n" +
-	"  review: {provider: supergrok, model: grok-4.7, effort: high}\n"
+const anthropicLineup = "models:\n" +
+	"  shape: {provider: anthropic, model: claude-sonnet-5-5, effort: high}\n" +
+	"  build: {provider: anthropic, model: claude-sonnet-5-5, effort: high}\n" +
+	"  review: {provider: anthropic, model: claude-sonnet-5-5, effort: high}\n"
 
-const supergrokDetail = "shape: supergrok has no stored login; build: supergrok has no stored login; review: supergrok has no stored login"
+const anthropicDetail = "shape: anthropic has no stored login; build: anthropic has no stored login; review: anthropic has no stored login"
 
 func TestRunReportsInOrderAndChecksTheRepositoryRoot(t *testing.T) {
 	repo := gitRepo(t)
@@ -438,7 +438,7 @@ func TestRunReportsInOrderAndChecksTheRepositoryRoot(t *testing.T) {
 		}
 	}
 	writeProjectFile(t, repo, project.ConfigPath, "version: 1\n")
-	writeProjectFile(t, repo, project.ModelsPath, supergrokLineup)
+	writeProjectFile(t, repo, project.ModelsPath, anthropicLineup)
 	nested := filepath.Join(repo, "services", "api")
 	if err := os.MkdirAll(nested, 0o755); err != nil {
 		t.Fatal(err)
@@ -451,7 +451,7 @@ func TestRunReportsInOrderAndChecksTheRepositoryRoot(t *testing.T) {
 	if c, want := checks[2], ok("config", project.ConfigPath+" is valid"); c != want {
 		t.Fatalf("config check = %+v, want %+v from the repository root", c, want)
 	}
-	if c := checks[3]; c.Status != "fail" || c.Detail != supergrokDetail {
+	if c := checks[3]; c.Status != "fail" || c.Detail != anthropicDetail {
 		t.Fatalf("models check = %+v, want the lineup of the repository root", c)
 	}
 }
@@ -460,7 +460,7 @@ func TestRunOutsideRepositoryStillReportsAllChecks(t *testing.T) {
 	base := t.TempDir()
 	dir := filepath.Join(base, "project")
 	writeProjectFile(t, dir, project.ConfigPath, "version: 1\n")
-	writeProjectFile(t, dir, project.ModelsPath, supergrokLineup)
+	writeProjectFile(t, dir, project.ModelsPath, anthropicLineup)
 	// The ceiling keeps Git from finding a repository above the temporary folder.
 	env := runEnv("GIT_CEILING_DIRECTORIES=" + base)
 	checks := Run(sys.NewWith(env, dir), Input{Project: dir, Home: t.TempDir()})
@@ -471,7 +471,7 @@ func TestRunOutsideRepositoryStillReportsAllChecks(t *testing.T) {
 	if c, want := checks[2], ok("config", project.ConfigPath+" is valid"); c != want {
 		t.Fatalf("config check = %+v, want %+v from the project directory", c, want)
 	}
-	if c := checks[3]; c.Status != "fail" || c.Detail != supergrokDetail {
+	if c := checks[3]; c.Status != "fail" || c.Detail != anthropicDetail {
 		t.Fatalf("models check = %+v, want the lineup of the project directory", c)
 	}
 }

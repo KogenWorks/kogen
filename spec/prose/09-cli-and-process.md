@@ -60,7 +60,6 @@ Commands by need:
   List intent subcommands                         kogen intent
   Sign in to a provider account                   kogen provider login
   Show local logins and compatibility             kogen provider list
-  Test a provider connection                      kogen provider test
   Update Kogen's Claude Code                      kogen provider update
   List provider subcommands                       kogen provider
   Print standalone Zsh tab completion             kogen completion zsh
@@ -103,14 +102,11 @@ Options:
 Usage: kogen provider <command>
 
 Commands:
-  login                    On an interactive terminal, ask which account to use and guide the sign-in
-  login chatgpt            Sign in with a ChatGPT account
-  login supergrok          Sign in with a SuperGrok subscription
-  login anthropic          Save your Anthropic API key privately from stdin
-  login claude-code        Sign in with Kogen's Claude Code on an interactive terminal; piped input is token storage only
-  login openai-compatible  Save a key for an OpenAI-compatible host: its base URL line, then the key line (stdin or terminal)
-  list [--json]            Show local logins and official compatibility
-  test <provider>          Opt in: send one minimal request to the configured endpoint and record the result
+  login              On an interactive terminal, ask which account to use and guide the sign-in
+  login chatgpt      Sign in with a ChatGPT account
+  login anthropic    Save your Anthropic API key privately from stdin
+  login claude-code  Sign in with Kogen's Claude Code on an interactive terminal; piped input is token storage only
+  list [--json]      Show local logins and official compatibility
 
 Logins belong to this machine, never to a repo.
 ```

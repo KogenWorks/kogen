@@ -42,7 +42,7 @@ func TestZshDynamicWiring(t *testing.T) {
 	if e != nil {
 		t.Fatalf("%s: %v", out, e)
 	}
-	for _, want := range []string{"chatgpt", "supergrok", "anthropic", "claude-code", "context", "fixture", "--json", "directory", "__complete build --project /selected checkout", "resume-corrected", "__complete resume-corrected", "--revise"} {
+	for _, want := range []string{"chatgpt", "anthropic", "claude-code", "context", "fixture", "--json", "directory", "__complete build --project /selected checkout", "resume-corrected", "__complete resume-corrected", "--revise"} {
 		if !strings.Contains(string(out), want) {
 			t.Fatalf("missing %q in %s", want, out)
 		}
@@ -50,6 +50,9 @@ func TestZshDynamicWiring(t *testing.T) {
 	for _, line := range strings.Split(string(out), "\n") {
 		if line == "refine" {
 			t.Fatalf("standalone refine appeared in completion: %s", out)
+		}
+		if line == "supergrok" || line == "openai-compatible" || line == "messages-compatible" {
+			t.Fatalf("removed provider %q appeared in completion: %s", line, out)
 		}
 	}
 	// check-request: offered beside shape, with its own options and files for its argument.

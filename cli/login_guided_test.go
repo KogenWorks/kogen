@@ -57,17 +57,22 @@ func sysText(err error) string {
 	return ""
 }
 
-func TestGuidedAdvancedOffersOnlyChatCompletions(t *testing.T) {
-	_, home, out, err := guidedRun(t, guidedModels, "5\n1\nhttps://example.com/v1\nsk-fake-guided-key\n")
-	if err != nil {
-		t.Fatal(err)
+func TestGuidedOffersOnlySupportedAccounts(t *testing.T) {
+	_, home, out, err := guidedRun(t, guidedModels, "4\n")
+	if err == nil {
+		t.Fatalf("expected refusal for choice 4, out %s", out)
 	}
-	if strings.Contains(out, "Messages") || !strings.Contains(out, "1) Chat Completions (openai-compatible)") {
-		t.Fatalf("endpoint choices: %s", out)
+	want := "1) ChatGPT\n2) Claude subscription\n3) Anthropic API key\n"
+	if !strings.Contains(out, want) {
+		t.Fatalf("got menu:\n%s\nwant substring:\n%s", out, want)
 	}
-	cred, _ := os.ReadFile(filepath.Join(home, ".kogen", "credentials", "openai-compatible.json"))
-	if !strings.Contains(string(cred), "https://example.com") {
-		t.Fatalf("credential: %s", cred)
+	for _, removed := range []string{"SuperGrok", "Advanced setup", "openai-compatible", "messages-compatible"} {
+		if strings.Contains(out, removed) {
+			t.Fatalf("removed choice %q appeared in menu:\n%s", removed, out)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(home, ".kogen")); !os.IsNotExist(err) {
+		t.Fatalf("home touched: %v", err)
 	}
 }
 

@@ -50,9 +50,6 @@ func runNative(inv *invocation, root string) (code int, ok bool) {
 			status = append(status, line)
 		}
 		for _, line := range status {
-			if strings.HasPrefix(line, "messages-compatible: ") {
-				line += " (experimental)"
-			}
 			fmt.Println(line)
 		}
 		if _, saved := provider.ClaudeCodeToken(home); !saved {
@@ -71,8 +68,6 @@ func runNative(inv *invocation, root string) (code int, ok bool) {
 			fmt.Println(line)
 		}
 		return 0, true
-	case "test":
-		return providerTest(inv), true
 	case "update":
 		return exitFor(updateClaudeCode()), true
 	case "login":
@@ -128,19 +123,13 @@ func updateClaudeCode() error {
 	return nil
 }
 
-// login signs in to one provider. Only openai-compatible and messages-compatible differ: they
-// read the base URL the key is for, then the key, and the loop binds the key to that URL's
-// origin under the provider's own name (K-CRED-ORIGIN). Every other provider goes through
-// Client.Login unchanged.
+// login signs in to one provider through Client.Login, or the guided menu when name is empty.
 func login(s *sys.Session, client *provider.Client, name string) error {
 	if name == "" {
 		return loginGuided(s, client, provider.StdinInput())
 	}
 	if name == provider.ClaudeCodeName && interactiveLogin() {
 		return loginClaudeCode(s, client)
-	}
-	if name == "openai-compatible" || name == "messages-compatible" {
-		return loginCompatible(s, client, name)
 	}
 	var redirect provider.RedirectFunc
 	if name == "chatgpt" {
@@ -174,32 +163,6 @@ func loginClaudeCode(s *sys.Session, client *provider.Client) error {
 	}
 	client.Input = &provider.Input{Reader: strings.NewReader(token)}
 	return client.Login(s.Context(), s, provider.ClaudeCodeName, nil)
-}
-
-// loginCompatible prompts `Base URL:` and reads a line, then prompts `API key:` and leaves the
-// key to the loop's private key input, for openai-compatible and messages-compatible alike. Both
-// come from one buffered reader over the same input source, so a key line already buffered with
-// the URL line is not lost. The URL is the user's own: it is never taken from the repository.
-// The loop saves the credential under the provider's own name, bound to the URL's origin.
-func loginCompatible(s *sys.Session, client *provider.Client, name string) error {
-	in := provider.StdinInput()
-	if client.Input != nil {
-		in = *client.Input
-	}
-	lines := bufio.NewReader(in.Reader)
-	in.Reader = lines
-	client.Input = &in
-	s.Puts("Base URL:")
-	what := "OpenAI-compatible base URL input"
-	if name == "messages-compatible" {
-		what = "Messages-compatible base URL input"
-	}
-	baseURL, err := readLine(s, lines, what)
-	if err != nil {
-		return err
-	}
-	s.Puts("API key:")
-	return client.LoginWithBaseURL(s.Context(), s, name, baseURL, nil)
 }
 
 // readLine reads one line without its line ending, giving up when the caller interrupts;

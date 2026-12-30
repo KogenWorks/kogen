@@ -15,22 +15,13 @@ import (
 const accountQuestion = "Which account do you want to use?"
 
 // accountChoices are the answers to the account question, in the order they are listed.
-var accountChoices = []string{"ChatGPT", "Claude subscription", "Anthropic API key", "SuperGrok", "Advanced setup"}
+var accountChoices = []string{"ChatGPT", "Claude subscription", "Anthropic API key"}
 
 // accountProviders maps the choices that run an existing login to the provider it signs in.
 var accountProviders = map[string]string{
 	"ChatGPT":             "chatgpt",
 	"Claude subscription": "claude-code",
 	"Anthropic API key":   "anthropic",
-	"SuperGrok":           "supergrok",
-}
-
-const chatCompletions = "Chat Completions (openai-compatible)"
-
-// endpointChoices are the custom endpoint kinds Advanced setup offers: Chat Completions only.
-// The experimental messages-compatible login is opt-in by its own command, not a guided choice.
-func endpointChoices() []string {
-	return []string{chatCompletions}
 }
 
 // loginGuided asks the account question and runs the chosen login. in is the terminal input.
@@ -42,8 +33,6 @@ func loginGuided(s *sys.Session, client *provider.Client, in provider.Input) err
 		return err
 	}
 	switch choice {
-	case "Advanced setup":
-		return loginAdvanced(s, client, in, lines)
 	case "Anthropic API key":
 		// Their existing login reads the key from the terminal with echo off.
 		s.Puts("API key:")
@@ -74,12 +63,4 @@ func ask(s *sys.Session, lines *bufio.Reader, question string, choices []string)
 		}
 	}
 	return "", sys.Fail("provider", "login_failed", "'"+answer+"' is not one of the choices; nothing saved", 2)
-}
-
-func loginAdvanced(s *sys.Session, client *provider.Client, in provider.Input, lines *bufio.Reader) error {
-	if _, err := ask(s, lines, "Which kind of custom endpoint?", endpointChoices()); err != nil {
-		return err
-	}
-	client.Input = &in
-	return loginCompatible(s, client, "openai-compatible")
 }

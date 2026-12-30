@@ -200,27 +200,15 @@ func terminalLogin(t *testing.T, bin, home, provider, url string) {
 func TestInstalledKeyLoginUnderPipesAndATerminal(t *testing.T) {
 	t.Parallel()
 	bin := sharedCLI(t)
-	ran := map[string]int{}
-	for _, provider := range []string{"anthropic", "openai-compatible"} {
-		url := ""
-		if provider == "openai-compatible" {
-			url = "https://a.example/v1"
-		}
-		for _, c := range []struct {
-			name string
-			run  func(t *testing.T, bin, home, provider, url string)
-		}{
-			{"piped invalid UTF-8", pipedLogin},
-			{"terminal", terminalLogin},
-		} {
-			t.Run(provider+" "+c.name, func(t *testing.T) {
-				ran[provider]++
-				c.run(t, bin, t.TempDir(), provider, url)
-			})
-		}
-	}
-	// The compatible subtests must have executed their drivers, not just let the parent pass.
-	if ran["openai-compatible"] != 2 {
-		t.Fatalf("openai-compatible installed subtests ran %d times, want 2", ran["openai-compatible"])
+	for _, c := range []struct {
+		name string
+		run  func(t *testing.T, bin, home, provider, url string)
+	}{
+		{"piped invalid UTF-8", pipedLogin},
+		{"terminal", terminalLogin},
+	} {
+		t.Run("anthropic "+c.name, func(t *testing.T) {
+			c.run(t, bin, t.TempDir(), "anthropic", "")
+		})
 	}
 }

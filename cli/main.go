@@ -41,7 +41,6 @@ const topPage = `Commands by need:
   List intent subcommands                         kogen intent
   Sign in to a provider account                   kogen provider login
   Show local logins and compatibility             kogen provider list
-  Test a provider connection                      kogen provider test
   Update Kogen's Claude Code                      kogen provider update
   List provider subcommands                       kogen provider
   Print standalone Zsh tab completion             kogen completion zsh
@@ -89,14 +88,11 @@ Options:
 const providerPage = `Usage: kogen provider <command>
 
 Commands:
-  login                    On an interactive terminal, ask which account to use and guide the sign-in
-  login chatgpt            Sign in with a ChatGPT account
-  login supergrok          Sign in with a SuperGrok subscription
-  login anthropic          Save your Anthropic API key privately from stdin
-  login claude-code        Sign in with Kogen's Claude Code on an interactive terminal; piped input is token storage only
-  login openai-compatible  Save a key for an OpenAI-compatible host: its base URL line, then the key line (stdin or terminal)
-  list [--json]            Show local logins and official compatibility
-  test <provider>          Opt in: send one minimal request to the configured endpoint and record the result
+  login              On an interactive terminal, ask which account to use and guide the sign-in
+  login chatgpt      Sign in with a ChatGPT account
+  login anthropic    Save your Anthropic API key privately from stdin
+  login claude-code  Sign in with Kogen's Claude Code on an interactive terminal; piped input is token storage only
+  list [--json]      Show local logins and official compatibility
 
 Logins belong to this machine, never to a repo.
 `
@@ -176,12 +172,11 @@ var leaves = map[string]spec{
 	"intent build":            {path: "intent build", command: "build", page: "intent", options: []string{"project", "context"}, positional: []string{"<slug>"}},
 	"provider login":          {path: "provider login", command: "login", page: "provider", positional: []string{"<provider>"}, optional: 1},
 	"provider list":           {path: "provider list", command: "list", page: "provider", options: []string{"json"}},
-	"provider test":           {path: "provider test", command: "test", page: "provider", positional: []string{"<provider>"}},
 	"provider update":         {path: "provider update", command: "update", page: "provider", positional: []string{"<provider>"}},
 }
 
 // loginProviders are the names `kogen provider login <provider>` accepts.
-var loginProviders = []string{"chatgpt", "supergrok", "anthropic", "claude-code", "openai-compatible", "messages-compatible"}
+var loginProviders = []string{"chatgpt", "anthropic", "claude-code"}
 
 var hashRe = regexp.MustCompile(`^[0-9a-f]{6,64}$`)
 var slugRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -302,13 +297,8 @@ func parse(args []string) (*invocation, string, *usageError) {
 		if len(pos) == 1 {
 			inv.provider = pos[0]
 			if !contains(loginProviders, pos[0]) {
-				return fail("unknown provider '%s' (supported: chatgpt, supergrok, anthropic, claude-code, openai-compatible)", pos[0])
+				return fail("unknown provider '%s' (supported: chatgpt, anthropic, claude-code)", pos[0])
 			}
-		}
-	case "test":
-		inv.provider = pos[0]
-		if pos[0] != testableProvider {
-			return fail("unknown provider '%s' (only %s can be tested)", pos[0], testableProvider)
 		}
 	case "update":
 		inv.provider = pos[0]
@@ -650,7 +640,7 @@ func uninstall(root string) error {
 	if err := removeClaudeRuntime(); err != nil {
 		return err
 	}
-	fmt.Print("Kept your ChatGPT, SuperGrok, OpenCode Go, Anthropic, Claude Code and OpenAI-compatible logins; remove it with: rm -f ~/.kogen/credentials/chatgpt.json ~/.kogen/credentials/chatgpt.lock ~/.kogen/host-id ~/.kogen/credentials/supergrok.json ~/.kogen/credentials/supergrok.lock ~/.kogen/credentials/opencode-go.json ~/.kogen/credentials/opencode-go.lock ~/.kogen/credentials/anthropic.json ~/.kogen/credentials/anthropic.lock ~/.kogen/credentials/claude-code.json ~/.kogen/credentials/claude-code.lock ~/.kogen/credentials/openai-compatible.json ~/.kogen/credentials/openai-compatible.lock ~/.kogen/credentials/openai-compatible.connection.json\n")
+	fmt.Print("Kept your ChatGPT, OpenCode Go, Anthropic and Claude Code logins; remove it with: rm -f ~/.kogen/credentials/chatgpt.json ~/.kogen/credentials/chatgpt.lock ~/.kogen/host-id ~/.kogen/credentials/opencode-go.json ~/.kogen/credentials/opencode-go.lock ~/.kogen/credentials/anthropic.json ~/.kogen/credentials/anthropic.lock ~/.kogen/credentials/claude-code.json ~/.kogen/credentials/claude-code.lock\n")
 	return nil
 }
 

@@ -32,7 +32,6 @@ Feature: CLI and process
         List intent subcommands                         kogen intent
         Sign in to a provider account                   kogen provider login
         Show local logins and compatibility             kogen provider list
-        Test a provider connection                      kogen provider test
         Update Kogen's Claude Code                      kogen provider update
         List provider subcommands                       kogen provider
         Print standalone Zsh tab completion             kogen completion zsh
@@ -68,7 +67,6 @@ Feature: CLI and process
         List intent subcommands                         kogen intent
         Sign in to a provider account                   kogen provider login
         Show local logins and compatibility             kogen provider list
-        Test a provider connection                      kogen provider test
         Update Kogen's Claude Code                      kogen provider update
         List provider subcommands                       kogen provider
         Print standalone Zsh tab completion             kogen completion zsh
@@ -103,7 +101,6 @@ Feature: CLI and process
         List intent subcommands                         kogen intent
         Sign in to a provider account                   kogen provider login
         Show local logins and compatibility             kogen provider list
-        Test a provider connection                      kogen provider test
         Update Kogen's Claude Code                      kogen provider update
         List provider subcommands                       kogen provider
         Print standalone Zsh tab completion             kogen completion zsh
@@ -152,7 +149,7 @@ Feature: CLI and process
       | kogen intent build              | kogen intent build: missing <slug>                                 | intent   |
       | kogen intent build a --detach   | kogen intent build: unknown option '--detach'                      | intent   |
       | kogen intent shape a b c        | kogen intent shape: unexpected argument 'c'                        | intent   |
-      | kogen provider login grok       | kogen provider login: unknown provider 'grok' (supported: chatgpt, supergrok, anthropic, claude-code, openai-compatible) | provider |
+      | kogen provider login grok       | kogen provider login: unknown provider 'grok' (supported: chatgpt, anthropic, claude-code) | provider |
       | kogen provider login openai-compatible --base-url https://a.example/v1 | kogen provider login: unknown option '--base-url' | provider |
 
   @CLI-2

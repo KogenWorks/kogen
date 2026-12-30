@@ -9,7 +9,7 @@ Feature: ChatGPT connection
   @GPT-2 @GPT-3 @GPT-4
   Scenario: Browser login, private credentials and the status command
     When the caller runs "kogen provider list"
-    Then stdout matches "^chatgpt: not signed in\nsupergrok: not signed in\nanthropic: not signed in\nclaude-code: not signed in\nclaude-code runtime: Claude Code 2\.1\.318 not installed\nOfficial compatibility \(text/tool input, normal routes only\):\nchatgpt-sol-6-1: chatgpt/gpt-6\.1-sol — https://api\.openai\.com/v1/responses\n  shape/high \[go-live-2026-10-24\]\n  build/medium \[go-live-2026-10-24\]\n  review/high \[native-go-sol-review-2026-10-24\]\nanthropic-sonnet-5-5: anthropic/claude-sonnet-5-5 — https://api\.anthropic\.com/v1/messages\n  review/medium \[go-live-2026-10-24\]\nRecommended ChatGPT defaults: Shape gpt-6\.1-sol/high, Build gpt-6\.1-sol/medium, Review gpt-6\.1-terra/medium \(omitted roles keep these defaults\)\.\n(?:Route messages-compatible \(experimental\): an explicit streamed Messages wire sent only to the role's base_url; no profile qualifies it, so every model on it is experimental\. Local fixtures only; live qualification and account debit reconciliation are still required\.\n)?Other model/effort/role strings and custom routes are experimental, may fail, and are not blocked\. Recommended defaults are not qualification\. Login status is local only; no credentials refreshed or account checked\.\nstates chatgpt: none\nstates supergrok: none\nstates anthropic: none\nstates claude-code: none$"
+    Then stdout matches "^chatgpt: not signed in\nanthropic: not signed in\nclaude-code: not signed in\nclaude-code runtime: Claude Code 2\.1\.318 not installed\nOfficial compatibility \(text/tool input, normal routes only\):\nchatgpt-sol-6-1: chatgpt/gpt-6\.1-sol — https://api\.openai\.com/v1/responses\n  shape/high \[go-live-2026-10-24\]\n  build/medium \[go-live-2026-10-24\]\n  review/high \[native-go-sol-review-2026-10-24\]\nanthropic-sonnet-5-5: anthropic/claude-sonnet-5-5 — https://api\.anthropic\.com/v1/messages\n  review/medium \[go-live-2026-10-24\]\nRecommended ChatGPT defaults: Shape gpt-6\.1-sol/high, Build gpt-6\.1-sol/medium, Review gpt-6\.1-terra/medium \(omitted roles keep these defaults\)\.\n(?:Route messages-compatible \(experimental\): an explicit streamed Messages wire sent only to the role's base_url; no profile qualifies it, so every model on it is experimental\. Local fixtures only; live qualification and account debit reconciliation are still required\.\n)?Other model/effort/role strings and custom routes are experimental, may fail, and are not blocked\. Recommended defaults are not qualification\. Login status is local only; no credentials refreshed or account checked\.\nstates chatgpt: none\nstates anthropic: none\nstates claude-code: none$"
     When the caller runs "kogen provider login chatgpt" in the background
     And the browser completes sign-in for "user@example.com"
     And the background command finishes
@@ -23,7 +23,7 @@ Feature: ChatGPT connection
     And the authorization request used PKCE S256 and a fresh state
     And the file "{home}/.kogen/credentials/chatgpt.json" has mode "600"
     When the caller runs "kogen provider list"
-    Then stdout matches "^chatgpt: signed in \(user@example\.com\)\nsupergrok: not signed in\nanthropic: not signed in\nclaude-code: not signed in\nclaude-code runtime: Claude Code 2\.1\.318 not installed\nOfficial compatibility \(text/tool input, normal routes only\):\nchatgpt-sol-6-1: chatgpt/gpt-6\.1-sol — https://api\.openai\.com/v1/responses\n  shape/high \[go-live-2026-10-24\]\n  build/medium \[go-live-2026-10-24\]\n  review/high \[native-go-sol-review-2026-10-24\]\nanthropic-sonnet-5-5: anthropic/claude-sonnet-5-5 — https://api\.anthropic\.com/v1/messages\n  review/medium \[go-live-2026-10-24\]\nRecommended ChatGPT defaults: Shape gpt-6\.1-sol/high, Build gpt-6\.1-sol/medium, Review gpt-6\.1-terra/medium \(omitted roles keep these defaults\)\.\n(?:Route messages-compatible \(experimental\): an explicit streamed Messages wire sent only to the role's base_url; no profile qualifies it, so every model on it is experimental\. Local fixtures only; live qualification and account debit reconciliation are still required\.\n)?Other model/effort/role strings and custom routes are experimental, may fail, and are not blocked\. Recommended defaults are not qualification\. Login status is local only; no credentials refreshed or account checked\.\nstates chatgpt: key saved\nstates supergrok: none\nstates anthropic: none\nstates claude-code: none$"
+    Then stdout matches "^chatgpt: signed in \(user@example\.com\)\nanthropic: not signed in\nclaude-code: not signed in\nclaude-code runtime: Claude Code 2\.1\.318 not installed\nOfficial compatibility \(text/tool input, normal routes only\):\nchatgpt-sol-6-1: chatgpt/gpt-6\.1-sol — https://api\.openai\.com/v1/responses\n  shape/high \[go-live-2026-10-24\]\n  build/medium \[go-live-2026-10-24\]\n  review/high \[native-go-sol-review-2026-10-24\]\nanthropic-sonnet-5-5: anthropic/claude-sonnet-5-5 — https://api\.anthropic\.com/v1/messages\n  review/medium \[go-live-2026-10-24\]\nRecommended ChatGPT defaults: Shape gpt-6\.1-sol/high, Build gpt-6\.1-sol/medium, Review gpt-6\.1-terra/medium \(omitted roles keep these defaults\)\.\n(?:Route messages-compatible \(experimental\): an explicit streamed Messages wire sent only to the role's base_url; no profile qualifies it, so every model on it is experimental\. Local fixtures only; live qualification and account debit reconciliation are still required\.\n)?Other model/effort/role strings and custom routes are experimental, may fail, and are not blocked\. Recommended defaults are not qualification\. Login status is local only; no credentials refreshed or account checked\.\nstates chatgpt: key saved\nstates anthropic: none\nstates claude-code: none$"
 
   @GPT-4
   Scenario: An incomplete saved login is not reported as signed in
@@ -33,7 +33,7 @@ Feature: ChatGPT connection
       """
     When the caller runs "kogen provider list"
     Then the exit code is 0
-    And stdout matches "^chatgpt: saved login cannot be used; run kogen provider login chatgpt\nsupergrok: not signed in\nanthropic: not signed in\nclaude-code: not signed in\nclaude-code runtime: Claude Code 2\.1\.318 not installed\nOfficial compatibility \(text/tool input, normal routes only\):\nchatgpt-sol-6-1: chatgpt/gpt-6\.1-sol — https://api\.openai\.com/v1/responses\n  shape/high \[go-live-2026-10-24\]\n  build/medium \[go-live-2026-10-24\]\n  review/high \[native-go-sol-review-2026-10-24\]\nanthropic-sonnet-5-5: anthropic/claude-sonnet-5-5 — https://api\.anthropic\.com/v1/messages\n  review/medium \[go-live-2026-10-24\]\nRecommended ChatGPT defaults: Shape gpt-6\.1-sol/high, Build gpt-6\.1-sol/medium, Review gpt-6\.1-terra/medium \(omitted roles keep these defaults\)\.\n(?:Route messages-compatible \(experimental\): an explicit streamed Messages wire sent only to the role's base_url; no profile qualifies it, so every model on it is experimental\. Local fixtures only; live qualification and account debit reconciliation are still required\.\n)?Other model/effort/role strings and custom routes are experimental, may fail, and are not blocked\. Recommended defaults are not qualification\. Login status is local only; no credentials refreshed or account checked\.\nstates chatgpt: none\nstates supergrok: none\nstates anthropic: none\nstates claude-code: none$"
+    And stdout matches "^chatgpt: saved login cannot be used; run kogen provider login chatgpt\nanthropic: not signed in\nclaude-code: not signed in\nclaude-code runtime: Claude Code 2\.1\.318 not installed\nOfficial compatibility \(text/tool input, normal routes only\):\nchatgpt-sol-6-1: chatgpt/gpt-6\.1-sol — https://api\.openai\.com/v1/responses\n  shape/high \[go-live-2026-10-24\]\n  build/medium \[go-live-2026-10-24\]\n  review/high \[native-go-sol-review-2026-10-24\]\nanthropic-sonnet-5-5: anthropic/claude-sonnet-5-5 — https://api\.anthropic\.com/v1/messages\n  review/medium \[go-live-2026-10-24\]\nRecommended ChatGPT defaults: Shape gpt-6\.1-sol/high, Build gpt-6\.1-sol/medium, Review gpt-6\.1-terra/medium \(omitted roles keep these defaults\)\.\n(?:Route messages-compatible \(experimental\): an explicit streamed Messages wire sent only to the role's base_url; no profile qualifies it, so every model on it is experimental\. Local fixtures only; live qualification and account debit reconciliation are still required\.\n)?Other model/effort/role strings and custom routes are experimental, may fail, and are not blocked\. Recommended defaults are not qualification\. Login status is local only; no credentials refreshed or account checked\.\nstates chatgpt: none\nstates anthropic: none\nstates claude-code: none$"
 
   @GPT-2
   Scenario: A redirect with the wrong state is ignored and the right one succeeds
@@ -275,21 +275,14 @@ Feature: ChatGPT connection
     And stdout contains "usage"
 
   @GPT-4
-  Scenario: SuperGrok status is local and requires Kogen-owned credentials
+  Scenario: Removed SuperGrok credentials are ignored by kogen provider list
     Given the file "{home}/.kogen/credentials/supergrok.json" contains:
       """
       {"client_id":"fixture","referrer":"kogen","access_token":"synthetic-access","refresh_token":"synthetic-refresh","expires_at":0,"email":"grok@example.com"}
       """
     When the caller runs "kogen provider list"
     Then the exit code is 0
-    And stdout matches "^chatgpt: not signed in\nsupergrok: signed in \(grok@example\.com\)\nanthropic: not signed in\nclaude-code: not signed in\nclaude-code runtime: Claude Code 2\.1\.318 not installed\nOfficial compatibility \(text/tool input, normal routes only\):\nchatgpt-sol-6-1: chatgpt/gpt-6\.1-sol — https://api\.openai\.com/v1/responses\n  shape/high \[go-live-2026-10-24\]\n  build/medium \[go-live-2026-10-24\]\n  review/high \[native-go-sol-review-2026-10-24\]\nanthropic-sonnet-5-5: anthropic/claude-sonnet-5-5 — https://api\.anthropic\.com/v1/messages\n  review/medium \[go-live-2026-10-24\]\nRecommended ChatGPT defaults: Shape gpt-6\.1-sol/high, Build gpt-6\.1-sol/medium, Review gpt-6\.1-terra/medium \(omitted roles keep these defaults\)\.\n(?:Route messages-compatible \(experimental\): an explicit streamed Messages wire sent only to the role's base_url; no profile qualifies it, so every model on it is experimental\. Local fixtures only; live qualification and account debit reconciliation are still required\.\n)?Other model/effort/role strings and custom routes are experimental, may fail, and are not blocked\. Recommended defaults are not qualification\. Login status is local only; no credentials refreshed or account checked\.\nstates chatgpt: none\nstates supergrok: key saved\nstates anthropic: none\nstates claude-code: none$"
-    Given the file "{home}/.kogen/credentials/supergrok.json" contains:
-      """
-      {"client_id":"fixture","referrer":"another-harness","access_token":"synthetic-access","refresh_token":"synthetic-refresh","expires_at":0}
-      """
-    When the caller runs "kogen provider list"
-    Then the exit code is 0
-    And stdout matches "^chatgpt: not signed in\nsupergrok: saved login cannot be used; run kogen provider login supergrok\nanthropic: not signed in\nclaude-code: not signed in\nclaude-code runtime: Claude Code 2\.1\.318 not installed\nOfficial compatibility \(text/tool input, normal routes only\):\nchatgpt-sol-6-1: chatgpt/gpt-6\.1-sol — https://api\.openai\.com/v1/responses\n  shape/high \[go-live-2026-10-24\]\n  build/medium \[go-live-2026-10-24\]\n  review/high \[native-go-sol-review-2026-10-24\]\nanthropic-sonnet-5-5: anthropic/claude-sonnet-5-5 — https://api\.anthropic\.com/v1/messages\n  review/medium \[go-live-2026-10-24\]\nRecommended ChatGPT defaults: Shape gpt-6\.1-sol/high, Build gpt-6\.1-sol/medium, Review gpt-6\.1-terra/medium \(omitted roles keep these defaults\)\.\n(?:Route messages-compatible \(experimental\): an explicit streamed Messages wire sent only to the role's base_url; no profile qualifies it, so every model on it is experimental\. Local fixtures only; live qualification and account debit reconciliation are still required\.\n)?Other model/effort/role strings and custom routes are experimental, may fail, and are not blocked\. Recommended defaults are not qualification\. Login status is local only; no credentials refreshed or account checked\.\nstates chatgpt: none\nstates supergrok: none\nstates anthropic: none\nstates claude-code: none$"
+    And stdout matches "^chatgpt: not signed in\nanthropic: not signed in\nclaude-code: not signed in\nclaude-code runtime: Claude Code 2\.1\.318 not installed\nOfficial compatibility \(text/tool input, normal routes only\):\nchatgpt-sol-6-1: chatgpt/gpt-6\.1-sol — https://api\.openai\.com/v1/responses\n  shape/high \[go-live-2026-10-24\]\n  build/medium \[go-live-2026-10-24\]\n  review/high \[native-go-sol-review-2026-10-24\]\nanthropic-sonnet-5-5: anthropic/claude-sonnet-5-5 — https://api\.anthropic\.com/v1/messages\n  review/medium \[go-live-2026-10-24\]\nRecommended ChatGPT defaults: Shape gpt-6\.1-sol/high, Build gpt-6\.1-sol/medium, Review gpt-6\.1-terra/medium \(omitted roles keep these defaults\)\.\n(?:Route messages-compatible \(experimental\): an explicit streamed Messages wire sent only to the role's base_url; no profile qualifies it, so every model on it is experimental\. Local fixtures only; live qualification and account debit reconciliation are still required\.\n)?Other model/effort/role strings and custom routes are experimental, may fail, and are not blocked\. Recommended defaults are not qualification\. Login status is local only; no credentials refreshed or account checked\.\nstates chatgpt: none\nstates anthropic: none\nstates claude-code: none$"
 
   @GPT-4
   Scenario: Saved native Claude keys are local status rather than verified API access
@@ -299,35 +292,29 @@ Feature: ChatGPT connection
       """
     When the caller runs "kogen provider list"
     Then the exit code is 0
-    And stdout matches "^chatgpt: not signed in\nsupergrok: not signed in\nanthropic: key saved \(not verified\)\nclaude-code: not signed in\nclaude-code runtime: Claude Code 2\.1\.318 not installed\nOfficial compatibility \(text/tool input, normal routes only\):\nchatgpt-sol-6-1: chatgpt/gpt-6\.1-sol — https://api\.openai\.com/v1/responses\n  shape/high \[go-live-2026-10-24\]\n  build/medium \[go-live-2026-10-24\]\n  review/high \[native-go-sol-review-2026-10-24\]\nanthropic-sonnet-5-5: anthropic/claude-sonnet-5-5 — https://api\.anthropic\.com/v1/messages\n  review/medium \[go-live-2026-10-24\]\nRecommended ChatGPT defaults: Shape gpt-6\.1-sol/high, Build gpt-6\.1-sol/medium, Review gpt-6\.1-terra/medium \(omitted roles keep these defaults\)\.\n(?:Route messages-compatible \(experimental\): an explicit streamed Messages wire sent only to the role's base_url; no profile qualifies it, so every model on it is experimental\. Local fixtures only; live qualification and account debit reconciliation are still required\.\n)?Other model/effort/role strings and custom routes are experimental, may fail, and are not blocked\. Recommended defaults are not qualification\. Login status is local only; no credentials refreshed or account checked\.\nstates chatgpt: none\nstates supergrok: none\nstates anthropic: key saved\nstates claude-code: none$"
+    And stdout matches "^chatgpt: not signed in\nanthropic: key saved \(not verified\)\nclaude-code: not signed in\nclaude-code runtime: Claude Code 2\.1\.318 not installed\nOfficial compatibility \(text/tool input, normal routes only\):\nchatgpt-sol-6-1: chatgpt/gpt-6\.1-sol — https://api\.openai\.com/v1/responses\n  shape/high \[go-live-2026-10-24\]\n  build/medium \[go-live-2026-10-24\]\n  review/high \[native-go-sol-review-2026-10-24\]\nanthropic-sonnet-5-5: anthropic/claude-sonnet-5-5 — https://api\.anthropic\.com/v1/messages\n  review/medium \[go-live-2026-10-24\]\nRecommended ChatGPT defaults: Shape gpt-6\.1-sol/high, Build gpt-6\.1-sol/medium, Review gpt-6\.1-terra/medium \(omitted roles keep these defaults\)\.\n(?:Route messages-compatible \(experimental\): an explicit streamed Messages wire sent only to the role's base_url; no profile qualifies it, so every model on it is experimental\. Local fixtures only; live qualification and account debit reconciliation are still required\.\n)?Other model/effort/role strings and custom routes are experimental, may fail, and are not blocked\. Recommended defaults are not qualification\. Login status is local only; no credentials refreshed or account checked\.\nstates chatgpt: none\nstates anthropic: key saved\nstates claude-code: none$"
 
   @GPT-4
-  Scenario: The compatible login reads the base URL, then the key, and binds the key to that origin
+  Scenario: Removed compatible login is refused without writing a credential file
     When the caller runs "kogen provider login openai-compatible" with stdin:
       """
       https://a.example/v1
       KEY
       """
-    Then the exit code is 0
-    And stdout is:
-      """
-      Base URL:
-      API key:
-      openai-compatible: key saved (not verified)
-      """
-    And the file "{home}/.kogen/credentials/openai-compatible.json" contains "https://a.example"
-    And the file "{home}/.kogen/credentials/openai-compatible.json" has mode "600"
+    Then the exit code is 2
+    And stdout contains "kogen provider login: unknown provider 'openai-compatible' (supported: chatgpt, anthropic, claude-code)"
+    And the file "{home}/.kogen/credentials/openai-compatible.json" does not exist
 
   @GPT-4
-  Scenario: The compatible login refuses an HTTP base URL and keeps a keyless localhost host login-free
-    When the caller runs "kogen provider login openai-compatible" with stdin:
+  Scenario: Removed messages-compatible login is refused without writing a credential file
+    When the caller runs "kogen provider login messages-compatible" with stdin:
       """
       http://localhost:11434/v1
       KEY
       """
-    Then the exit code is 4
-    And stdout contains "provider/login_failed: OpenAI-compatible key login needs an HTTPS base URL, not http://localhost:11434; saved login unchanged"
-    And the file "{home}/.kogen/credentials/openai-compatible.json" does not exist
+    Then the exit code is 2
+    And stdout contains "kogen provider login: unknown provider 'messages-compatible' (supported: chatgpt, anthropic, claude-code)"
+    And the file "{home}/.kogen/credentials/messages-compatible.json" does not exist
 
   @GPT-4
   Scenario: Offline machine catalog separates exact qualifications and evidence
