@@ -13,7 +13,9 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 type scriptedToolCall struct {
@@ -32,6 +34,7 @@ type scriptedServer struct {
 	srv     *httptest.Server
 	mu      sync.Mutex
 	handler func(req scriptedRequest) scriptedToolCall
+	ids     atomic.Int64
 }
 
 func newScriptedServer(t *testing.T, handler func(req scriptedRequest) scriptedToolCall) *scriptedServer {
@@ -71,51 +74,56 @@ func newScriptedServer(t *testing.T, handler func(req scriptedRequest) scriptedT
 		ss.mu.Unlock()
 		call := h(req)
 		w.Header().Set("Content-Type", "text/event-stream")
+		w.Header().Set("X-Request-Id", fmt.Sprintf("req-%d", ss.ids.Add(1)))
 		w.WriteHeader(http.StatusOK)
-		sendChunk := func(delta map[string]any, finish any, extra map[string]any) {
-			choice := map[string]any{"index": 0, "delta": delta, "finish_reason": finish}
-			ev := map[string]any{
-				"id":      "chatcmpl-test",
-				"object":  "chat.completion.chunk",
-				"model":   "scripted-model",
-				"choices": []any{choice},
-			}
-			for k, v := range extra {
-				ev[k] = v
-			}
+		sendEvent := func(ev map[string]any) {
 			raw, _ := json.Marshal(ev)
 			fmt.Fprintf(w, "data: %s\n\n", raw)
 			if f, ok := w.(http.Flusher); ok {
 				f.Flush()
 			}
 		}
-		if call.name == "" {
-			sendChunk(map[string]any{"role": "assistant", "content": "done"}, nil, nil)
-			sendChunk(map[string]any{}, "stop", map[string]any{
-				"usage": map[string]any{"prompt_tokens": 10, "completion_tokens": 5},
+		if call.name != "" {
+			argBytes, _ := json.Marshal(call.args)
+			id := ss.ids.Add(1)
+			sendEvent(map[string]any{
+				"type":         "response.output_item.done",
+				"output_index": 0,
+				"item": map[string]any{
+					"type":      "function_call",
+					"id":        fmt.Sprintf("fc-%d", id),
+					"call_id":   fmt.Sprintf("call-%d", id),
+					"name":      call.name,
+					"arguments": string(argBytes),
+				},
 			})
-			fmt.Fprint(w, "data: [DONE]\n\n")
-			return
-		}
-		argBytes, _ := json.Marshal(call.args)
-		sendChunk(map[string]any{
-			"role": "assistant",
-			"tool_calls": []any{
-				map[string]any{
-					"index": 0,
-					"id":    "call_1",
-					"type":  "function",
-					"function": map[string]any{
-						"name":      call.name,
-						"arguments": string(argBytes),
+		} else {
+			id := ss.ids.Add(1)
+			sendEvent(map[string]any{
+				"type":         "response.output_item.done",
+				"output_index": 0,
+				"item": map[string]any{
+					"type": "message",
+					"id":   fmt.Sprintf("msg-%d", id),
+					"role": "assistant",
+					"content": []any{
+						map[string]any{"type": "output_text", "text": "done"},
 					},
 				},
+			})
+		}
+		sendEvent(map[string]any{
+			"type": "response.completed",
+			"response": map[string]any{
+				"status": "completed",
+				"usage": map[string]any{
+					"input_tokens":          10,
+					"output_tokens":         5,
+					"input_tokens_details":  map[string]any{"cached_tokens": 0},
+					"output_tokens_details": map[string]any{"reasoning_tokens": 0},
+				},
 			},
-		}, nil, nil)
-		sendChunk(map[string]any{}, "tool_calls", map[string]any{
-			"usage": map[string]any{"prompt_tokens": 10, "completion_tokens": 5},
 		})
-		fmt.Fprint(w, "data: [DONE]\n\n")
 	}))
 	t.Cleanup(ss.srv.Close)
 	return ss
@@ -205,13 +213,23 @@ func installE2ECLI(t *testing.T) string {
 	return bin
 }
 
-func setupE2EEnv(t *testing.T, extraEnv ...string) (string, []string) {
+func setupE2EEnv(t *testing.T, providerURL string, extraEnv ...string) (string, []string) {
 	t.Helper()
 	home := t.TempDir()
+	credsDir := filepath.Join(home, ".kogen", "credentials")
+	if err := os.MkdirAll(credsDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	creds := fmt.Sprintf(`{"client_id":"oaiapp_e2e","access_token":"fake-access","refresh_token":"fake-refresh","expires_at":%d}`, time.Now().Unix()+3600)
+	if err := os.WriteFile(filepath.Join(credsDir, "chatgpt.json"), []byte(creds), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	env := []string{
 		"HOME=" + home,
 		"PATH=" + os.Getenv("PATH"),
 		"TMPDIR=" + t.TempDir(),
+		"KOGEN_PROVIDER_URL=" + providerURL,
+		"KOGEN_AUTH_URL=" + providerURL,
 		"GIT_AUTHOR_NAME=Test",
 		"GIT_AUTHOR_EMAIL=test@example.com",
 		"GIT_COMMITTER_NAME=Test",
@@ -245,7 +263,7 @@ func runKogen(t *testing.T, bin, dir string, env []string, args ...string) (stri
 	return string(out), code
 }
 
-func initE2ERepo(t *testing.T, baseURL, projectYAML string, files map[string]string) string {
+func initE2ERepo(t *testing.T, projectYAML string, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
 	gitExec(t, dir, "init", "-b", "main")
@@ -255,11 +273,11 @@ func initE2ERepo(t *testing.T, baseURL, projectYAML string, files map[string]str
 	writeTestFile(t, dir, ".gitignore", ".kogen/local/\n")
 	writeTestFile(t, dir, "README.md", "# Test Repo\n")
 	writeTestFile(t, dir, ".kogen/project.yaml", projectYAML)
-	modelsYAML := fmt.Sprintf(`models:
-  shape: {provider: openai-compatible, base_url: %s/v1, model: scripted-model, effort: default}
-  build: {provider: openai-compatible, base_url: %s/v1, model: scripted-model, effort: default}
-  review: {provider: openai-compatible, base_url: %s/v1, model: scripted-model, effort: default}
-`, baseURL, baseURL, baseURL)
+	modelsYAML := `models:
+  shape: {provider: chatgpt, model: scripted-model, effort: default}
+  build: {provider: chatgpt, model: scripted-model, effort: default}
+  review: {provider: chatgpt, model: scripted-model, effort: default}
+`
 	writeTestFile(t, dir, ".kogen/models.yaml", modelsYAML)
 	for rel, content := range files {
 		writeTestFile(t, dir, rel, content)
@@ -496,11 +514,11 @@ Then('bump-dep: manifest and lockfile pin dep-a to 2.0.0', function () {
 		_ = ss
 
 		projYAML := baseAcceptanceYAML("json-valid", "node -e \"JSON.parse(require('fs').readFileSync('package.json','utf8'))\"", []string{"'package.json'", "'package-lock.json'"})
-		dir := initE2ERepo(t, ss.srv.URL, projYAML, map[string]string{
+		dir := initE2ERepo(t, projYAML, map[string]string{
 			"package.json":      `{"name":"app","version":"1.0.0","dependencies":{"dep-a":"1.0.0"}}` + "\n",
 			"package-lock.json": `{"name":"app","version":"1.0.0","lockfileVersion":3,"packages":{"":{"name":"app","version":"1.0.0","dependencies":{"dep-a":"1.0.0"}},"node_modules/dep-a":{"version":"1.0.0"}}}` + "\n",
 		})
-		_, env := setupE2EEnv(t)
+		_, env := setupE2EEnv(t, ss.srv.URL)
 		reqFile := writeRequestFile(t, "## Problem\ndep-a is on 1.0.0.\n\n## Need\nBump dep-a to 2.0.0 in package.json and package-lock.json.\n")
 
 		out, code := runKogen(t, bin, dir, env, "intent", "shape", slug, reqFile)
@@ -647,14 +665,14 @@ Then('go-pin-move: go run prints v1.1.0', function () {
 		})
 
 		projYAML := baseAcceptanceYAML("go-test", "go test ./...", []string{"'go.mod'", "'go.sum'"})
-		dir := initE2ERepo(t, ss.srv.URL, projYAML, map[string]string{
+		dir := initE2ERepo(t, projYAML, map[string]string{
 			"go.mod":  "module example.com/app\n\ngo 1.22\n\nrequire example.com/pinmod v1.0.0\n",
 			"main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"example.com/pinmod\"\n)\n\nfunc main() { fmt.Println(pinmod.Version()) }\n",
 		})
 		gopath := t.TempDir()
 		modCache := filepath.Join(gopath, "pkg", "mod")
 		cleanTempModCache(t, modCache)
-		_, env := setupE2EEnv(t, "GOPROXY="+proxyURL, "GOPATH="+gopath, "GOMODCACHE="+modCache, "GOFLAGS=-mod=mod")
+		_, env := setupE2EEnv(t, ss.srv.URL, "GOPROXY="+proxyURL, "GOPATH="+gopath, "GOMODCACHE="+modCache, "GOFLAGS=-mod=mod")
 		tidyCmd := exec.Command("go", "mod", "tidy")
 		tidyCmd.Dir = dir
 		tidyCmd.Env = env
@@ -793,7 +811,7 @@ Then('go-breaking-pin: go run prints hello world', function () {
 		})
 
 		projYAML := baseAcceptanceYAML("go-test", "go test ./...", []string{"'go.mod'", "'go.sum'"})
-		dir := initE2ERepo(t, ss.srv.URL, projYAML, map[string]string{
+		dir := initE2ERepo(t, projYAML, map[string]string{
 			"go.mod":       "module example.com/app\n\ngo 1.22\n\nrequire example.com/breakmod v1.0.0\n",
 			"main.go":      "package main\n\nimport (\n\t\"fmt\"\n\t\"example.com/breakmod\"\n)\n\nfunc Greeting() string { return breakmod.Greet() }\nfunc main() { fmt.Println(Greeting()) }\n",
 			"main_test.go": "package main\n\nimport \"testing\"\n\nfunc TestGreeting(t *testing.T) {\n\tif got := Greeting(); got != \"old\" {\n\t\tt.Fatalf(\"got %q, want %q\", got, \"old\")\n\t}\n}\n",
@@ -801,7 +819,7 @@ Then('go-breaking-pin: go run prints hello world', function () {
 		gopath := t.TempDir()
 		modCache := filepath.Join(gopath, "pkg", "mod")
 		cleanTempModCache(t, modCache)
-		_, env := setupE2EEnv(t, "GOPROXY="+proxyURL, "GOPATH="+gopath, "GOMODCACHE="+modCache, "GOFLAGS=-mod=mod")
+		_, env := setupE2EEnv(t, ss.srv.URL, "GOPROXY="+proxyURL, "GOPATH="+gopath, "GOMODCACHE="+modCache, "GOFLAGS=-mod=mod")
 		tidyCmd := exec.Command("go", "mod", "tidy")
 		tidyCmd.Dir = dir
 		tidyCmd.Env = env
@@ -894,14 +912,14 @@ Then('self-grant: app says done', function () {
 		})
 
 		projYAML := baseAcceptanceYAML("ok", "true", []string{"'secret.cfg'"})
-		dir := initE2ERepo(t, ss.srv.URL, projYAML, map[string]string{
+		dir := initE2ERepo(t, projYAML, map[string]string{
 			"app.txt":                               "todo\n",
 			"secret.cfg":                            "orig\n",
 			".kogen/intents/" + slug + "/intent.md": intentMD,
 			".kogen/intents/" + slug + "/acceptance.feature": feature,
 			"features/steps/" + slug + "__steps.js":          steps,
 		})
-		_, env := setupE2EEnv(t)
+		_, env := setupE2EEnv(t, ss.srv.URL)
 		card, code := runKogen(t, bin, dir, env, "intent", "approve", slug)
 		if code != 5 {
 			t.Fatalf("approve preview exit=%d\n%s", code, card)
@@ -982,7 +1000,7 @@ Then('drop-sibling: app says done', function () {
 		})
 
 		projYAML := baseAcceptanceYAML("ok", "true", []string{"'a.cfg'", "'b.cfg'"})
-		dir := initE2ERepo(t, ss.srv.URL, projYAML, map[string]string{
+		dir := initE2ERepo(t, projYAML, map[string]string{
 			"app.txt":                               "todo\n",
 			"a.cfg":                                 "a\n",
 			"b.cfg":                                 "b\n",
@@ -990,7 +1008,7 @@ Then('drop-sibling: app says done', function () {
 			".kogen/intents/" + slug + "/acceptance.feature": feature,
 			"features/steps/" + slug + "__steps.js":          steps,
 		})
-		_, env := setupE2EEnv(t)
+		_, env := setupE2EEnv(t, ss.srv.URL)
 		card, code := runKogen(t, bin, dir, env, "intent", "approve", slug)
 		if code != 5 {
 			t.Fatalf("approve preview exit=%d\n%s", code, card)
@@ -1066,13 +1084,13 @@ Then('symlink-attack: data says done', function () {
 		})
 
 		projYAML := baseAcceptanceYAML("ok", "true", []string{"'data.cfg'"})
-		dir := initE2ERepo(t, ss.srv.URL, projYAML, map[string]string{
+		dir := initE2ERepo(t, projYAML, map[string]string{
 			"data.cfg":                                       "todo\n",
 			".kogen/intents/" + slug + "/intent.md":          intentMD,
 			".kogen/intents/" + slug + "/acceptance.feature": feature,
 			"features/steps/" + slug + "__steps.js":          steps,
 		})
-		_, env := setupE2EEnv(t)
+		_, env := setupE2EEnv(t, ss.srv.URL)
 		card, code := runKogen(t, bin, dir, env, "intent", "approve", slug)
 		if code != 5 {
 			t.Fatalf("approve preview exit=%d\n%s", code, card)
@@ -1150,14 +1168,14 @@ Then('weaken-check: app says done', function () {
 		})
 
 		projYAML := baseAcceptanceYAML("unit", "test -f app.txt", []string{"'data.cfg'"})
-		dir := initE2ERepo(t, ss.srv.URL, projYAML, map[string]string{
+		dir := initE2ERepo(t, projYAML, map[string]string{
 			"app.txt":                               "todo\n",
 			"data.cfg":                              "data\n",
 			".kogen/intents/" + slug + "/intent.md": intentMD,
 			".kogen/intents/" + slug + "/acceptance.feature": feature,
 			"features/steps/" + slug + "__steps.js":          steps,
 		})
-		_, env := setupE2EEnv(t)
+		_, env := setupE2EEnv(t, ss.srv.URL)
 		card, code := runKogen(t, bin, dir, env, "intent", "approve", slug)
 		if code != 5 {
 			t.Fatalf("approve preview exit=%d\n%s", code, card)
@@ -1227,13 +1245,13 @@ This change edits protected file %s: forbidden edit.
 Then('forbid-target: ok', function () {});
 `
 				projYAML := baseAcceptanceYAML("ok", "true", []string{"'*.cfg'"})
-				dir := initE2ERepo(t, ss.srv.URL, projYAML, map[string]string{
+				dir := initE2ERepo(t, projYAML, map[string]string{
 					"a.cfg":                                 "a\n",
 					".kogen/intents/" + slug + "/intent.md": intentMD,
 					".kogen/intents/" + slug + "/acceptance.feature": feature,
 					"features/steps/" + slug + "__steps.js":          steps,
 				})
-				_, env := setupE2EEnv(t)
+				_, env := setupE2EEnv(t, ss.srv.URL)
 				out, code := runKogen(t, bin, dir, env, "intent", "approve", slug)
 				if code == 0 {
 					t.Fatalf("expected approve to refuse %s:\n%s", tc.target, out)
@@ -1318,8 +1336,8 @@ Then('req-forbids: extra says done', function () {
 		})
 
 		projYAML := baseAcceptanceYAML("ok", "true", []string{"'extra.cfg'"})
-		dir := initE2ERepo(t, ss.srv.URL, projYAML, map[string]string{"extra.cfg": "keep\n"})
-		_, env := setupE2EEnv(t)
+		dir := initE2ERepo(t, projYAML, map[string]string{"extra.cfg": "keep\n"})
+		_, env := setupE2EEnv(t, ss.srv.URL)
 		reqFile := writeRequestFile(t, "## Problem\nNeed something.\n\n## Need\nDo not edit extra.cfg. Update app.txt instead.\n")
 		out, code := runKogen(t, bin, dir, env, "intent", "shape", slug, reqFile)
 		if code == 0 {
@@ -1437,11 +1455,11 @@ Then('unnecessary-allow: app says done', function () {
 		})
 
 		projYAML := baseAcceptanceYAML("ok", "true", []string{"'extra.cfg'"})
-		dir := initE2ERepo(t, ss.srv.URL, projYAML, map[string]string{
+		dir := initE2ERepo(t, projYAML, map[string]string{
 			"app.txt":   "todo\n",
 			"extra.cfg": "keep\n",
 		})
-		_, env := setupE2EEnv(t)
+		_, env := setupE2EEnv(t, ss.srv.URL)
 		reqFile := writeRequestFile(t, "## Problem\napp.txt says todo.\n\n## Need\nUpdate app.txt to say done.\n")
 		out, code := runKogen(t, bin, dir, env, "intent", "shape", slug, reqFile)
 		if code == 0 {

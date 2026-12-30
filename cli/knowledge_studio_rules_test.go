@@ -883,7 +883,10 @@ Update app.txt so that it holds candidate.
 		}
 
 		prov.on("build",
-			prov.calls("write_file", map[string]any{"path": "app.txt", "content": "candidate\n"}),
+			prov.calls(
+				"write_file", map[string]any{"path": "app.txt", "content": "candidate\n"},
+				"write_file", map[string]any{"path": ".kogen/intents/" + slug + "/acceptance.feature", "content": studioRulesFeature(slug) + "# model: none — single file update without state machine\n"},
+			),
 			prov.calls("finish", map[string]any{"summary": "Updated app.txt to candidate."}),
 		)
 		prov.on("review", prov.calls("submit_review", map[string]any{"verdict": "approve", "findings": []any{}}))

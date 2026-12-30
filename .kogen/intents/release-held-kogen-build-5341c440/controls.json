@@ -1,0 +1,17 @@
+{
+  "deferred": "Updating protected cli/go.mod and cli/go.sum to kogen-build main and migrating cli/protected_edits_e2e_test.go to the Responses SSE protocol cannot be run-verified in this read-only shaping checkout without modifying protected files.",
+  "unproven": [
+    {
+      "scenario": "kogen-build dependency is updated past the previous pin",
+      "needs": "cli/go.mod"
+    },
+    {
+      "scenario": "Kogen builds, vets, and passes the affected end-to-end tests",
+      "needs": "cli/go.mod"
+    },
+    {
+      "scenario": "No Kogen test configures a removed provider for a Build",
+      "needs": "cli/go.mod"
+    }
+  ]
+}
