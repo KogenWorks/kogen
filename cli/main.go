@@ -423,6 +423,7 @@ func run(args []string, locate func() (string, error)) int {
 	if handled, code := helpDispatch(args); handled {
 		return code
 	}
+	prepareGitShim()
 	if handled, code := localRead(args); handled {
 		return code
 	}
