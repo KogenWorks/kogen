@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { defineStep } = require('@cucumber/cucumber');
 const { dispatch } = require('../support/handlers');
+const { COMMAND_TIMEOUT_MS } = require('../support/world');
 
 const repository = path.resolve(__dirname, '../../..');
 const vocabulary = fs.readFileSync(path.join(repository, 'spec/features/STEPS.md'), 'utf8');
@@ -42,6 +43,6 @@ for (const source of patterns) {
       return pending;
     };
   `)(dispatch, source, captures);
-  if (source === '^the\\ caller\\ runs\\ "([^"]*)"$') defineStep(pattern, { timeout: -1 }, definition);
+  if (source === '^the\\ caller\\ runs\\ "([^"]*)"$') defineStep(pattern, { timeout: COMMAND_TIMEOUT_MS + 60 * 1000 }, definition);
   else defineStep(pattern, definition);
 }

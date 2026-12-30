@@ -122,6 +122,7 @@ Before(async function ({ pickle }) {
   this.archive = shared.archive;
   this.sharedSource = shared.source;
   await this.setup();
+  this.scenarioName = pickle.name;
   // Only these assertions need snapshots of real process arguments/environments.
   // PID/group instrumentation remains active for every scenario.
   this.observeProcessArguments = pickle.steps.some(step => step.text.startsWith('no Kogen process had '));

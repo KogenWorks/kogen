@@ -19,6 +19,7 @@ const ELIXIR_DIRS = [...new Set(ELIXIR_TOOLS.map(name => findProgram(name)).filt
 const ERL_FLAGS = process.env.ERL_FLAGS ?? '+S 2:2 +SDcpu 1 +SDio 1';
 const NPM_CACHE = process.env.npm_config_cache || path.join(os.homedir(), '.npm');
 const COMMAND_GROUP_CAPTURE_MS = 10000;
+const COMMAND_TIMEOUT_MS = 4 * 60 * 60 * 1000;
 
 function capture(file, args, options = {}) {
   try {
@@ -145,6 +146,8 @@ class AcceptanceWorld extends World {
     this.commandGroups = new Set();
     this.kogenGroups = new Set();
     this.pollTimers = new Set();
+    this.commandTimeoutMs = COMMAND_TIMEOUT_MS;
+    this.scenarioName = null;
     this.requestText = null;
     this.server = null;
     this.gitPath = findProgram('git');
@@ -409,9 +412,41 @@ fi\n` : '';
       this.currentProcess = record;
       return record;
     }
-    await record.done;
+    const timeoutMs = Number.isFinite(this.commandTimeoutMs) ? this.commandTimeoutMs : COMMAND_TIMEOUT_MS;
+    if (timeoutMs > 0) {
+      let timer;
+      const finished = await Promise.race([
+        record.done.then(() => true),
+        new Promise(resolve => { timer = setTimeout(() => resolve(false), timeoutMs); }),
+      ]).finally(() => clearTimeout(timer));
+      if (!finished) {
+        await this.stopRecord(record);
+        const scenario = this.scenarioName || 'unknown scenario';
+        throw new Error(`command timed out after ${timeoutMs} ms in scenario "${scenario}": ${raw}`);
+      }
+    } else {
+      await record.done;
+    }
     this.remember(record);
     return record;
+  }
+
+  async stopRecord(record) {
+    if (record.isKogen && record.child.exitCode === null && record.child.signalCode === null) {
+      this.trackSupervisedGroups(record);
+    }
+    if (record.child.exitCode === null && record.child.signalCode === null && record.child.pid) {
+      try { process.kill(-record.child.pid, 'SIGKILL'); } catch {}
+      try { record.child.kill('SIGKILL'); } catch {}
+    }
+    for (const group of this.commandGroups) {
+      try { process.kill(-Number(group), 'SIGKILL'); } catch {}
+    }
+    for (const group of this.kogenGroups) {
+      try { process.kill(-Number(group), 'SIGKILL'); } catch {}
+    }
+    this.stopProcessTreeMonitor(record);
+    await waitBounded(record.done, 2000);
   }
 
   projectForCommand(raw, cwd) {
@@ -735,6 +770,7 @@ fi\n` : '';
     this.multiResults = null;
     this.lastResult = null;
     this.lastBuildWithEdits = null;
+    this.scenarioName = null;
     this.requestText = null;
     this.workspace = null;
     this.home = null;
@@ -751,6 +787,7 @@ module.exports = {
   AcceptanceWorld,
   REPO,
   ACCEPTANCE,
+  COMMAND_TIMEOUT_MS,
   NODE24,
   PYTHON_BIN,
   capture,
