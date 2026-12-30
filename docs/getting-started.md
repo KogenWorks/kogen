@@ -137,7 +137,29 @@ kogen intent check-request request.md
 
 ### Landing a change you have already proven
 
-If a change already exists as one commit on a branch of `origin`, whose parent is your current HEAD, name it in the request. Shape writes the Intent with no model, and Build applies exactly that commit, runs your checks and Review, and lands it. No builder model runs.
+If a change is already proven against your current `HEAD`, put it in the checkout as one patch file (written by `git diff --binary` or `git format-patch`) and name it in the request. Shape writes the Intent with no model, and Build applies exactly that patch, runs your checks and Review, and lands it. No builder model runs, and no branch is created or pushed.
+
+Write the patch from your change, then restore the checkout to `HEAD` (keeping the patch file):
+
+```sh
+git add -A <paths>
+git diff --binary --cached > change.patch
+git reset --hard HEAD
+```
+
+(Or write a single commit with `git format-patch -1 --binary --stdout <commit> > change.patch`.)
+
+Compute the root tree hash of `HEAD` with only the patch applied, using a temporary index:
+
+```sh
+idx=$(mktemp)
+GIT_INDEX_FILE="$idx" git read-tree HEAD
+GIT_INDEX_FILE="$idx" git apply --cached --whitespace=nowarn change.patch
+GIT_INDEX_FILE="$idx" git write-tree
+rm -f "$idx"
+```
+
+Put the patch file path and that tree hash on one line inside a fenced `kogen-commit` block in your request:
 
 ````markdown
 ## Problem
@@ -146,14 +168,20 @@ If a change already exists as one commit on a branch of `origin`, whose parent i
 
 ## Need
 
-<what the commit does>
+<what the patch does>
 
 ```kogen-commit
-<branch> <root tree hash>
+change.patch <root tree hash>
 ```
 ````
 
-Print the tree hash with `git rev-parse <branch>^{tree}`. Build refuses the change, and lands nothing, when the branch is not one commit on HEAD, when its tree differs, when a check fails, when Review finds a blocking fault, or when a check or Review edits the applied tree. To retry, fix the commit, rebase it on HEAD, push the branch to `origin`, update the tree hash in the request, discard any applied edits in the checkout, and shape and approve the request again.
+A block quoted inside another code fence does not count; of any others, the last counts. The patch file may be a provided file or an untracked file in the checkout.
+
+The landed commit holds the applied change and the Intent files (with the `Kogen-Intent` trailer). The patch file is not part of the landed commit: Build removes it from the checkout after landing and leaves it in place after a refusal.
+
+Build refuses the change, and lands nothing, when the `kogen-commit` block is malformed (`intent/proven_commit`), when the named file is missing or not a regular file in the checkout (`intent/proven_patch`), when the patch does not apply to `HEAD` (`candidate/proven_apply`), when the resulting tree differs from the named hash (`candidate/proven_tree`), when the Intent has no scenario (`candidate/no_scenario`), when `HEAD` moved (`candidate/proven_base`), when a check fails (`candidate/proven_red`), when Review finds a blocking fault (`candidate/review_blocked`, which cannot be resumed), or when a check or Review edits the applied tree (`candidate/proven_changed`).
+
+To try again, fix the change, regenerate the patch file against `HEAD` and place it in the checkout, recompute the root tree hash, update the hash in the request, discard any applied edits in the checkout (keeping the patch file), and shape and approve the request again.
 
 ## 5. Approve
 
