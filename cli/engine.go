@@ -114,7 +114,7 @@ func runEngine(job engineJob) int {
 	case "init":
 		code, err = setup.Init(s.Context(), s, setup.InitInput{Client: client, Tools: tools, KogenVersion: version})
 		if err == nil && code == 0 {
-			printReadiness(s, job.root, s.Cwd)
+			code = printReadiness(s, job.root, s.Cwd)
 		}
 	case "shape":
 		code, err = shape.Shape(s.Context(), s, shape.ShapeInput{Project: job.project, Slug: inv.slug, Revise: inv.hash,
