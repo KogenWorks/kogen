@@ -626,6 +626,7 @@ func assertNoRequestContains(t *testing.T, reqs []recordedModelReq, forbidMarker
 }
 
 func TestKnowledgeStudioRules(t *testing.T) {
+	t.Parallel()
 	const token = "synthetic-studio-token"
 	r1 := []studioRuleFixture{{
 		ID:        "studio-rule-pin",
@@ -647,6 +648,7 @@ func TestKnowledgeStudioRules(t *testing.T) {
 	}}
 
 	t.Run("model_shape_six_boundaries_and_fail_closed", func(t *testing.T) {
+		t.Parallel()
 		const slug = "rules-model"
 		prov := newStudioRulesProvider(t)
 		studioSrv, rulesPtr, _, ruleReqs := startStudioRulesStandIn(t, token, "workspace", "product", "kogen", r1)
@@ -797,6 +799,7 @@ func TestKnowledgeStudioRules(t *testing.T) {
 	})
 
 	t.Run("prose_request_as_intent", func(t *testing.T) {
+		t.Parallel()
 		const slug = "rules-prose"
 		prov := newStudioRulesProvider(t)
 		studioSrv, rulesPtr, _, ruleReqs := startStudioRulesStandIn(t, token, "workspace", "product", "kogen", r1)
@@ -903,6 +906,7 @@ Update app.txt so that it holds candidate.
 	})
 
 	t.Run("fresh_attempt_fetches_r2", func(t *testing.T) {
+		t.Parallel()
 		const slug = "rules-fresh"
 		prov := newStudioRulesProvider(t)
 		studioSrv, _, _, ruleReqs := startStudioRulesStandIn(t, token, "workspace", "product", "kogen", r2)

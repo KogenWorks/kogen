@@ -43,7 +43,16 @@ if git rev-parse --verify -q HEAD >/dev/null 2>&1 && [ -z "$(git status --porcel
   line="kogen $sha ($date)"
   json=$(printf '{"version":"%s","commit":"%s","date":"%s","uncommitted":false}' "$version" "$commit" "$date")
 else
-  hash=$(sources | while read -r f; do printf '%s\0%s\n' "$f" "$(shasum -a 256 "$f" | cut -d' ' -f1)"; done | shasum -a 256 | cut -c1-8)
+  hash=$(sources | node -e '
+const fs = require("node:fs");
+const crypto = require("node:crypto");
+const total = crypto.createHash("sha256");
+for (const f of fs.readFileSync(0, "utf8").split("\n").filter(Boolean)) {
+  const sum = crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
+  total.update(`${f}\0${sum}\n`);
+}
+process.stdout.write(total.digest("hex").slice(0, 8));
+')
   date=$(date -u +%Y-%m-%d)
   version="dev+$hash"
   line="kogen dev+$hash ($date, uncommitted source)"
@@ -70,10 +79,10 @@ printf '%s\n' "$json" > "$work/lib/VERSION.json"
 (cd cli && CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -buildvcs=false -o "$work/bin/kogen" .)
 mkdir -p "$work/lib/quint"
 cp packaging/quint/package.json packaging/quint/package-lock.json "$work/lib/quint/"
-(cd "$work/lib/quint" && npm ci --ignore-scripts --no-audit --no-fund --silent >&2)
+(cd "$work/lib/quint" && npm ci --ignore-scripts --no-audit --no-fund --prefer-offline --silent >&2)
 mkdir -p "$work/lib/cucumber"
 cp packaging/cucumber/package.json packaging/cucumber/package-lock.json "$work/lib/cucumber/"
-(cd "$work/lib/cucumber" && npm ci --ignore-scripts --omit=dev --no-audit --no-fund --silent >&2)
+(cd "$work/lib/cucumber" && npm ci --ignore-scripts --omit=dev --no-audit --no-fund --prefer-offline --silent >&2)
 cp packaging/install.sh packaging/README.md LICENSE NOTICE "$work/"
 # Third-party licences: the Go runtime's text, and every bundled npm package with its licence.
 cp -R packaging/licenses "$work/licenses"
