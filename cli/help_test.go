@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -133,6 +134,95 @@ func TestHelpDocumentsWhichRequestNeedsModel(t *testing.T) {
 	for _, want := range []string{"every other request is shaped by the model", "scripts/screen", "protected or earlier-Intent path"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("got page %q, want it to state %q", text, want)
+		}
+	}
+}
+
+func topPageCommands(page string) (map[string]int, []string) {
+	counts := map[string]int{}
+	var bad []string
+	for _, line := range strings.Split(page, "\n") {
+		if !strings.HasPrefix(line, "  ") {
+			continue
+		}
+		need, cmd, ok := strings.Cut(line, "  kogen ")
+		if !ok {
+			bad = append(bad, line)
+			continue
+		}
+		if strings.TrimSpace(need) == "" || strings.TrimSpace(cmd) == "" {
+			bad = append(bad, line)
+			continue
+		}
+		counts[strings.TrimSpace(cmd)]++
+	}
+	return counts, bad
+}
+
+func missingHelpCommands(pages map[string]helpInfo, top string) []string {
+	counts, _ := topPageCommands(top)
+	var missing []string
+	for path := range pages {
+		if counts[path] == 0 {
+			missing = append(missing, path)
+		}
+	}
+	if counts["help principles"] == 0 {
+		missing = append(missing, "help principles")
+	}
+	sort.Strings(missing)
+	return missing
+}
+
+func TestTopHelpListsEveryCommandByNeed(t *testing.T) {
+	counts, bad := topPageCommands(topPage)
+	if len(bad) > 0 {
+		t.Fatalf("got malformed command lines %q, want need then kogen <command>", bad)
+	}
+	for cmd, n := range counts {
+		if n != 1 {
+			t.Errorf("command %q appears %d times, want 1", cmd, n)
+		}
+	}
+	if missing := missingHelpCommands(helpPages, topPage); len(missing) > 0 {
+		t.Fatalf("got missing commands %v in top help, want none", missing)
+	}
+	if lines := strings.Count(topPage, "\n"); lines > 35 {
+		t.Errorf("got %d lines in top help, want it on one screen", lines)
+	}
+}
+
+func TestMissingHelpCommandCheckDetectsUnlistedCommand(t *testing.T) {
+	extended := make(map[string]helpInfo, len(helpPages)+1)
+	for k, v := range helpPages {
+		extended[k] = v
+	}
+	extended["intent hypothetical"] = helpInfo{purpose: "Test command."}
+	got := missingHelpCommands(extended, topPage)
+	if len(got) != 1 || got[0] != "intent hypothetical" {
+		t.Fatalf("got missing %v, want [intent hypothetical]", got)
+	}
+}
+
+func TestHelpPrinciplesPrintsInterviewSteps(t *testing.T) {
+	inv, page, err := parse([]string{"help", "principles"})
+	if err != nil {
+		t.Fatalf("got error %+v, want nil", err)
+	}
+	if inv != nil {
+		t.Fatalf("got invocation %+v, want nil", inv)
+	}
+	for _, want := range []string{
+		"README",
+		"recent git history",
+		"at most three principles",
+		"one question at a time",
+		"keep, change or drop",
+		"PRINCIPLES.md",
+		"only if the person allows it",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("got page %q, want it to contain %q", page, want)
 		}
 	}
 }

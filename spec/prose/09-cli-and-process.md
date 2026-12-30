@@ -27,11 +27,12 @@ kogen provider list
 kogen uninstall
 kogen version
 kogen help
+kogen help principles
 ```
 
 `intent` commands also take `--project <checkout>` (default: the working directory). The checkout read interfaces and their JSON errors are specified below.
 
-**CLI-2 — Grammar.** `--name value` or `--name=value`; options anywhere after the command path; the last repeated option wins; `--` ends options; `-h` is the only short option; a lone `-` is a positional. `--help` or `-h` after a command path prints that path's own help page (CLI-3), exit 0. `--version` prints the same version line as `kogen version` (CLI-10), exit 0. First match wins: `kogen` and `kogen help` print the top page and a group alone (`intent`, `provider`) its page (exit 0); otherwise `kogen help: unexpected argument '<token>'`, `kogen <group>: unknown command '<sub>'`, `kogen: unknown command '<x>'`, `kogen <path>: unknown option '<opt>'`, `kogen <path>: <opt> needs a value`, `kogen <path>: missing <name>`, `kogen <path>: unexpected argument '<arg>'`, `kogen provider <verb>: unknown provider '<p>' (supported: chatgpt, supergrok)`, `kogen intent approve: <hash> must be 6 to 64 lowercase hex characters`, `kogen intent shape: --revise must be 64 lowercase hex characters`, `kogen intent resume-corrected: <plan-sha256> must be 64 lowercase hex characters`. A usage error prints the message, an empty line and the page of the group meant (the top page outside groups), exit 2. Only fresh `intent build` accepts `--context`; every other command path, including resume, rejects it with ordinary unknown-option grammar. The file is resolved relative to the caller working directory, not `--project`; it is never stdin or command text. A missing `--project` directory is `environment/project_unavailable: <path>` (exit 3).
+**CLI-2 — Grammar.** `--name value` or `--name=value`; options anywhere after the command path; the last repeated option wins; `--` ends options; `-h` is the only short option; a lone `-` is a positional. `--help` or `-h` after a command path prints that path's own help page (CLI-3), exit 0. `--version` prints the same version line as `kogen version` (CLI-10), exit 0. First match wins: `kogen` and `kogen help` print the top page, `kogen help principles` prints the principles interview steps, and a group alone (`intent`, `provider`) its page (exit 0); otherwise `kogen help: unexpected argument '<token>'`, `kogen <group>: unknown command '<sub>'`, `kogen: unknown command '<x>'`, `kogen <path>: unknown option '<opt>'`, `kogen <path>: <opt> needs a value`, `kogen <path>: missing <name>`, `kogen <path>: unexpected argument '<arg>'`, `kogen provider <verb>: unknown provider '<p>' (supported: chatgpt, supergrok)`, `kogen intent approve: <hash> must be 6 to 64 lowercase hex characters`, `kogen intent shape: --revise must be 64 lowercase hex characters`, `kogen intent resume-corrected: <plan-sha256> must be 64 lowercase hex characters`. A usage error prints the message, an empty line and the page of the group meant (the top page outside groups), exit 2. Only fresh `intent build` accepts `--context`; every other command path, including resume, rejects it with ordinary unknown-option grammar. The file is resolved relative to the caller working directory, not `--project`; it is never stdin or command text. A missing `--project` directory is `environment/project_unavailable: <path>` (exit 3).
 
 **CLI-3 — Help pages.** Byte-exact.
 
@@ -39,18 +40,36 @@ kogen help
 
 `kogen`, `kogen help`:
 ```
-Commands:
-  context    Read checkout-local facts (JSON)
-  completion zsh  Print standalone Zsh completion
-  generate   Create a new app from a stack menu
-  init       Prepare this Git repository for Kogen
-  intent     Shape, approve and build an Intent
-  provider   Sign in to a provider and show logins
-  uninstall  Remove the installed kogen
-  version    Show the Kogen version
-  help       List commands
+Commands by need:
+  Create a new app from a stack menu              kogen generate
+  Prepare this Git repository for Kogen           kogen init
+  Read checkout-local facts as JSON               kogen context
+  See what is built here and what is still open   kogen intent list
+  Check a request for contradictions              kogen intent check-request
+  Turn a request into an Intent or revise it      kogen intent shape
+  Diagnose a retained Shape draft                 kogen intent recheck
+  Show the review card or approve an Intent       kogen intent approve
+  Check prerequisites before a build              kogen intent preflight
+  Build, verify, review and commit an Intent      kogen intent build
+  Continue a stopped build in place               kogen intent resume
+  Continue a build after a fix made by hand       kogen intent resume-corrected
+  Save a protected blocker and clear edits        kogen intent recover
+  Inspect evidence of a build                     kogen intent inspect
+  Explain local provider token usage              kogen intent usage
+  Export a build receipt before cleanup           kogen intent export
+  List intent subcommands                         kogen intent
+  Sign in to a provider account                   kogen provider login
+  Show local logins and compatibility             kogen provider list
+  Test a provider connection                      kogen provider test
+  Update Kogen's Claude Code                      kogen provider update
+  List provider subcommands                       kogen provider
+  Print standalone Zsh tab completion             kogen completion zsh
+  List completion subcommands                     kogen completion
+  Interview to write repo rules in PRINCIPLES.md  kogen help principles
+  Show the Kogen version                          kogen version
+  Remove the installed Kogen                      kogen uninstall
 
-Run kogen <command> to see its subcommands and options.
+Run kogen <command> --help for details.
 ```
 
 `kogen intent`:

@@ -11,32 +11,70 @@ func TestParseHelpPagesCLI3(t *testing.T) {
 		args []string
 		want string
 	}{
-		{name: "implicit top page", want: `Commands:
-  context    Read checkout-local facts (JSON)
-  completion zsh  Print standalone Zsh completion
-  generate   Create a new app from a stack menu
-  init       Prepare this Git repository for Kogen
-  intent     Shape, approve and build an Intent
-  provider   Sign in to a provider and show logins
-  uninstall  Remove the installed kogen
-  version    Show the Kogen version
-  help       List commands
+		{name: "implicit top page", want: `Commands by need:
+  Create a new app from a stack menu              kogen generate
+  Prepare this Git repository for Kogen           kogen init
+  Read checkout-local facts as JSON               kogen context
+  See what is built here and what is still open   kogen intent list
+  Check a request for contradictions              kogen intent check-request
+  Turn a request into an Intent or revise it      kogen intent shape
+  Diagnose a retained Shape draft                 kogen intent recheck
+  Show the review card or approve an Intent       kogen intent approve
+  Check prerequisites before a build              kogen intent preflight
+  Build, verify, review and commit an Intent      kogen intent build
+  Continue a stopped build in place               kogen intent resume
+  Continue a build after a fix made by hand       kogen intent resume-corrected
+  Save a protected blocker and clear edits        kogen intent recover
+  Inspect evidence of a build                     kogen intent inspect
+  Explain local provider token usage              kogen intent usage
+  Export a build receipt before cleanup           kogen intent export
+  List intent subcommands                         kogen intent
+  Sign in to a provider account                   kogen provider login
+  Show local logins and compatibility             kogen provider list
+  Test a provider connection                      kogen provider test
+  Update Kogen's Claude Code                      kogen provider update
+  List provider subcommands                       kogen provider
+  Print standalone Zsh tab completion             kogen completion zsh
+  List completion subcommands                     kogen completion
+  Interview to write repo rules in PRINCIPLES.md  kogen help principles
+  Show the Kogen version                          kogen version
+  Remove the installed Kogen                      kogen uninstall
 
-Run kogen <command> to see its subcommands and options.
+Run kogen <command> --help for details.
 `},
-		{name: "explicit top page", args: []string{"help"}, want: `Commands:
-  context    Read checkout-local facts (JSON)
-  completion zsh  Print standalone Zsh completion
-  generate   Create a new app from a stack menu
-  init       Prepare this Git repository for Kogen
-  intent     Shape, approve and build an Intent
-  provider   Sign in to a provider and show logins
-  uninstall  Remove the installed kogen
-  version    Show the Kogen version
-  help       List commands
+		{name: "explicit top page", args: []string{"help"}, want: `Commands by need:
+  Create a new app from a stack menu              kogen generate
+  Prepare this Git repository for Kogen           kogen init
+  Read checkout-local facts as JSON               kogen context
+  See what is built here and what is still open   kogen intent list
+  Check a request for contradictions              kogen intent check-request
+  Turn a request into an Intent or revise it      kogen intent shape
+  Diagnose a retained Shape draft                 kogen intent recheck
+  Show the review card or approve an Intent       kogen intent approve
+  Check prerequisites before a build              kogen intent preflight
+  Build, verify, review and commit an Intent      kogen intent build
+  Continue a stopped build in place               kogen intent resume
+  Continue a build after a fix made by hand       kogen intent resume-corrected
+  Save a protected blocker and clear edits        kogen intent recover
+  Inspect evidence of a build                     kogen intent inspect
+  Explain local provider token usage              kogen intent usage
+  Export a build receipt before cleanup           kogen intent export
+  List intent subcommands                         kogen intent
+  Sign in to a provider account                   kogen provider login
+  Show local logins and compatibility             kogen provider list
+  Test a provider connection                      kogen provider test
+  Update Kogen's Claude Code                      kogen provider update
+  List provider subcommands                       kogen provider
+  Print standalone Zsh tab completion             kogen completion zsh
+  List completion subcommands                     kogen completion
+  Interview to write repo rules in PRINCIPLES.md  kogen help principles
+  Show the Kogen version                          kogen version
+  Remove the installed Kogen                      kogen uninstall
 
-Run kogen <command> to see its subcommands and options.
+Run kogen <command> --help for details.
 `},
+		{name: "help principles page", args: []string{"help", "principles"}, want: principlesPage},
+		{name: "help principles help flag", args: []string{"help", "principles", "--help"}, want: principlesPage},
 		{name: "intent page", args: []string{"intent"}, want: `Usage: kogen intent <command> <slug> [arguments] [options]
 
 Commands:
@@ -179,6 +217,7 @@ func TestParseGrammarCLI2(t *testing.T) {
 		{name: "group command match precedes option parsing", args: []string{"intent", "--project", "/checkout"}, msg: "kogen intent: unknown command '--project'", page: "intent"},
 		{name: "unknown provider command", args: []string{"provider", "frob"}, msg: "kogen provider: unknown command 'frob'", page: "provider"},
 		{name: "help takes no arguments", args: []string{"help", "extra", "later"}, msg: "kogen help: unexpected argument 'extra'", page: "top"},
+		{name: "help principles rejects extra argument", args: []string{"help", "principles", "extra"}, msg: "kogen help: unexpected argument 'extra'", page: "top"},
 		{name: "unknown long option", args: []string{"intent", "build", "feature", "--detach"}, msg: "kogen intent build: unknown option '--detach'", page: "intent"},
 		{name: "unknown equals option", args: []string{"intent", "build", "feature", "--detach=yes"}, msg: "kogen intent build: unknown option '--detach'", page: "intent"},
 		{name: "short option", args: []string{"intent", "build", "feature", "-p", "/checkout"}, msg: "kogen intent build: unknown option '-p'", page: "intent"},
