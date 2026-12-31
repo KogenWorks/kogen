@@ -685,7 +685,7 @@ class FakeServers {
     if (name === 'build-runs-command-twice') return buildRunsCommandTwice({ server: this, record, args, ordinal, functionCall, finishCalls: () => calls(correct) });
     if (name === 'build-with-background-server') {
       const start = 'python3 -m http.server 8765 > server.log 2>&1 &';
-      const wait = 'for i in $(seq 50); do curl -s -o /dev/null http://127.0.0.1:8765/ && break; sleep 0.1; done';
+      const wait = 'for i in $(seq 300); do curl -s -o /dev/null http://127.0.0.1:8765/ && break; sleep 0.1; done';
       const curl = 'curl -s -o /dev/null -w %{http_code} http://127.0.0.1:8765/';
       if (!this.hasToolOutput(record, 'shell', value => value.command === start)) return { items: [functionCall('shell', { command: start }, `server_${ordinal}`)] };
       if (!this.hasToolOutput(record, 'shell', value => value.command === wait)) return { items: [functionCall('shell', { command: wait }, `wait_server_${ordinal}`)] };
