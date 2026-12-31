@@ -77,6 +77,7 @@ class FakeServers {
     this.contractChecks = [];
     this.decisionChecks = 0;
     this.literalChecks = 0;
+    this.titleChecks = 0;
     this.responseItems = [];
     this.toolResults = [];
     this.seenToolResults = new Set();
@@ -143,6 +144,7 @@ class FakeServers {
     this.contractChecks = [];
     this.decisionChecks = 0;
     this.literalChecks = 0;
+    this.titleChecks = 0;
     this.responseItems = [];
     this.toolResults = [];
     this.seenToolResults = new Set();
@@ -167,6 +169,7 @@ class FakeServers {
     this.contractChecks = [];
     this.decisionChecks = 0;
     this.literalChecks = 0;
+    this.titleChecks = 0;
     this.responseItems = [];
     this.toolResults = [];
     this.seenToolResults = new Set();
@@ -280,6 +283,16 @@ class FakeServers {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
       res.write(responseEvent('response.created', { response: { id: `resp_${id}` } }));
       res.write(responseEvent('response.output_item.done', { output_index: 0, item }));
+      res.end(responseEvent('response.completed', {
+        response: { usage: { input_tokens: 0, input_tokens_details: { cached_tokens: 0 }, output_tokens: 0, output_tokens_details: { reasoning_tokens: 0 } } },
+      }));
+      return;
+    }
+    if (tools.includes('submit_title_check')) {
+      const id = `title_check_${++this.titleChecks}`;
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+      res.write(responseEvent('response.created', { response: { id: `resp_${id}` } }));
+      res.write(responseEvent('response.output_item.done', { output_index: 0, item: functionCall('submit_title_check', { imperative: true, why: 'starts with an imperative verb' }, id) }));
       res.end(responseEvent('response.completed', {
         response: { usage: { input_tokens: 0, input_tokens_details: { cached_tokens: 0 }, output_tokens: 0, output_tokens_details: { reasoning_tokens: 0 } } },
       }));

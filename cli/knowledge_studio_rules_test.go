@@ -94,6 +94,8 @@ func (p *studioRulesProvider) serve(w http.ResponseWriter, r *http.Request) {
 		kind = "aux_decision_check"
 	case toolSet["submit_literal_check"]:
 		kind = "aux_literal_check"
+	case toolSet["submit_title_check"]:
+		kind = "aux_title_check"
 	case toolSet["submit_contract_review"]:
 		kind = "aux_contract_review"
 	case toolSet["submit_contract_confirmation"]:
@@ -128,6 +130,9 @@ func (p *studioRulesProvider) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	case "aux_literal_check":
 		p.writeSSECalls(w, "submit_literal_check", map[string]any{"items": []any{}})
+		return
+	case "aux_title_check":
+		p.writeSSECalls(w, "submit_title_check", map[string]any{"imperative": true, "why": "starts with an imperative verb"})
 		return
 	case "aux_contract_review":
 		p.writeSSECalls(w, "submit_contract_review", map[string]any{"findings": []any{}, "environment": []any{}, "properties": []any{}})

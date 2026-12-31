@@ -329,7 +329,13 @@ function isDecisionCheck() {
   } catch { return false; }
 }
 
-function answerDecisionCheck() {
+function isTitleCheck() {
+  try {
+    return Boolean((JSON.parse(flag('--json-schema')).properties || {}).imperative);
+  } catch { return false; }
+}
+
+function answerApartFromScript(structured) {
   const session = flag('--session-id') || flag('--resume');
   out({
     type: 'system', subtype: 'init', cwd: fs.realpathSync(process.cwd()), session_id: session, tools: ['Bash', 'Edit', 'MultiEdit', 'NotebookEdit', 'Read', 'Write'],
@@ -341,7 +347,7 @@ function answerDecisionCheck() {
     type: 'result', subtype: 'success', is_error: false, duration_ms: 1000, duration_api_ms: 900, num_turns: 1,
     result: 'Done.', stop_reason: 'end_turn', terminal_reason: 'completed', session_id: session, total_cost_usd: 0,
     usage: { input_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 0 }, permission_denials: [],
-    structured_output: { items: [] },
+    structured_output: structured,
   });
 }
 
@@ -364,7 +370,8 @@ function answerContractCheck(prompt, structured) {
 }
 
 readPrompt().then(prompt => {
-  if (isDecisionCheck()) return answerDecisionCheck();
+  if (isDecisionCheck()) return answerApartFromScript({ items: [] });
+  if (isTitleCheck()) return answerApartFromScript({ imperative: true, why: 'starts with an imperative verb' });
   const structured = contractCheckAnswer(prompt);
   if (structured) return answerContractCheck(prompt, structured);
   begin(prompt);

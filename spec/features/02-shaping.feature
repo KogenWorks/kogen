@@ -275,7 +275,7 @@ Feature: Shaping
 
     Examples:
       | fixture                | message                                              |
-      | is-even-title-period   | title: the title must not end with a period          |
+      | is-even-title-period   | title: ends with a period                            |
       | is-even-unsourced      | decisions: - Non-integers raise TypeError instead of returning False. must end with                  |
       | is-even-skip-tag       | acceptance: scenario Odd numbers is tagged @skip     |
       | is-even-broken-gherkin | acceptance.feature line 7:                           |

@@ -49,6 +49,8 @@ Shape's question check (SHP-6) is answered apart from the script and is not amon
 
 Shape's decision check is answered apart from the script too and is not among the requests the scenarios number or count: a request whose tools include `submit_decision_check` gets one streamed `submit_decision_check` call with arguments `{"items":[]}`, followed by `response.completed` with zero usage (input, cached, output and reasoning tokens all 0), so the usage totals that scenarios pin stay unchanged.
 
+Shape's title check is answered apart from the script in the same way: a request whose tools include `submit_title_check` gets one streamed `submit_title_check` call with arguments `{"imperative":true,"why":"starts with an imperative verb"}` and zero usage. The fake `claude` answers a `--json-schema` with an `imperative` property with the same object as structured output, leaving no record.
+
 | Script | Behavior |
 | --- | --- |
 | `shape-failed-and-undefined-step` | submits a feature whose assertion fails before an undefined step in the same scenario |

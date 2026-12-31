@@ -339,6 +339,13 @@ func emptyDecisionCheckCall() scriptedToolCall {
 	}
 }
 
+func imperativeTitleCheckCall() scriptedToolCall {
+	return scriptedToolCall{
+		name: "submit_title_check",
+		args: map[string]any{"imperative": true, "why": "starts with an imperative verb"},
+	}
+}
+
 func doneCall() scriptedToolCall {
 	return scriptedToolCall{}
 }
@@ -477,6 +484,8 @@ Then('bump-dep: manifest and lockfile pin dep-a to 2.0.0', function () {
 				return emptyLiteralCheckCall()
 			case hasTool(req, "submit_decision_check"):
 				return emptyDecisionCheckCall()
+			case hasTool(req, "submit_title_check"):
+				return imperativeTitleCheckCall()
 			case hasTool(req, "submit_contract_review"):
 				return cleanContractReviewCall()
 			case hasTool(req, "submit_review"):
@@ -635,6 +644,8 @@ Then('go-pin-move: go run prints v1.1.0', function () {
 				return emptyLiteralCheckCall()
 			case hasTool(req, "submit_decision_check"):
 				return emptyDecisionCheckCall()
+			case hasTool(req, "submit_title_check"):
+				return imperativeTitleCheckCall()
 			case hasTool(req, "submit_contract_review"):
 				return cleanContractReviewCall()
 			case hasTool(req, "submit_review"):
@@ -775,6 +786,8 @@ Then('go-breaking-pin: go run prints hello world', function () {
 				return emptyLiteralCheckCall()
 			case hasTool(req, "submit_decision_check"):
 				return emptyDecisionCheckCall()
+			case hasTool(req, "submit_title_check"):
+				return imperativeTitleCheckCall()
 			case hasTool(req, "submit_contract_review"):
 				return cleanContractReviewCall()
 			case hasTool(req, "submit_review"):
@@ -1316,6 +1329,9 @@ Then('req-forbids: extra says done', function () {
 			if hasTool(req, "submit_decision_check") {
 				return emptyDecisionCheckCall()
 			}
+			if hasTool(req, "submit_title_check") {
+				return imperativeTitleCheckCall()
+			}
 			if hasTool(req, "submit_contract_review") {
 				return cleanContractReviewCall()
 			}
@@ -1401,6 +1417,8 @@ Then('unnecessary-allow: app says done', function () {
 				return emptyLiteralCheckCall()
 			case hasTool(req, "submit_decision_check"):
 				return emptyDecisionCheckCall()
+			case hasTool(req, "submit_title_check"):
+				return imperativeTitleCheckCall()
 			case hasTool(req, "submit_contract_confirmation"):
 				return scriptedToolCall{
 					name: "submit_contract_confirmation",

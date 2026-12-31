@@ -9,7 +9,7 @@ require (
 	github.com/KogenAI/kogen-loop v0.0.0-20261218080211-79cf900bae06
 	github.com/KogenAI/kogen-review v0.0.0-20261229171407-8805f0517a74
 	github.com/KogenAI/kogen-setup v0.0.0-20261230195001-e8f18d41fb5a
-	github.com/KogenAI/kogen-shaping v0.0.0-20261229210900-26e84a2aaa0a
+	github.com/KogenAI/kogen-shaping v0.0.0-20261231013649-a3286dc2d4a5
 	github.com/KogenAI/kogen-verification v0.0.0-20261230163949-efc2f04f4267
 )
 
