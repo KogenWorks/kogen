@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/KogenAI/kogen-loop/api"
@@ -245,25 +246,27 @@ func newRBProgressGuard(parent context.Context, window time.Duration, cause erro
 
 func TestRequestBudgetGuard(t *testing.T) {
 	t.Parallel()
-	const window = 80 * time.Millisecond
-	cause := errors.New("no emit or provider request within window")
-	ctx, touch, stop := newRBProgressGuard(context.Background(), window, cause)
-	defer stop()
-	for i := 0; i < 5; i++ {
-		time.Sleep(35 * time.Millisecond)
-		touch()
-		if err := ctx.Err(); err != nil {
-			t.Fatalf("guard cancelled during active progress (step %d): %v", i+1, context.Cause(ctx))
+	synctest.Test(t, func(t *testing.T) {
+		const window = 80 * time.Millisecond
+		cause := errors.New("no emit or provider request within window")
+		ctx, touch, stop := newRBProgressGuard(context.Background(), window, cause)
+		defer stop()
+		for i := 0; i < 5; i++ {
+			time.Sleep(35 * time.Millisecond)
+			touch()
+			if err := ctx.Err(); err != nil {
+				t.Fatalf("guard cancelled during active progress (step %d): %v", i+1, context.Cause(ctx))
+			}
 		}
-	}
-	select {
-	case <-ctx.Done():
-	case <-time.After(time.Minute):
-		t.Fatal("guard did not cancel after silence")
-	}
-	if got := context.Cause(ctx); !errors.Is(got, cause) {
-		t.Fatalf("guard cause = %v, want %v", got, cause)
-	}
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Minute):
+			t.Fatal("guard did not cancel after silence")
+		}
+		if got := context.Cause(ctx); !errors.Is(got, cause) {
+			t.Fatalf("guard cause = %v, want %v", got, cause)
+		}
+	})
 }
 
 func TestRequestBudgetRetention(t *testing.T) {
