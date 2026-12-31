@@ -584,13 +584,13 @@ func TestBodyDoesNotSendToolsWhenThereAreNone(t *testing.T) {
 
 func TestRefusalNamesEditableRoleSelection(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct{ role, mapping string }{
-		{"shape", "models.shape"},
-		{"build", "models.build"},
-		{"review", "models.review"},
-		{"read", "shape_workers.read"},
-		{"probe", "shape_workers.probe"},
-		{"draft", "shape_workers.draft"},
+	for _, tc := range []struct{ role, selector string }{
+		{"shape", ".kogen/models.yaml models.shape.model / models.shape.effort"},
+		{"build", ".kogen/models.yaml models.build.model / models.build.effort"},
+		{"review", ".kogen/models.yaml models.review.model / models.review.effort"},
+		{"read", ".kogen/models.yaml (role selection)"},
+		{"probe", ".kogen/models.yaml (role selection)"},
+		{"draft", ".kogen/models.yaml (role selection)"},
 	} {
 		t.Run(tc.role, func(t *testing.T) {
 			t.Parallel()
@@ -605,13 +605,20 @@ func TestRefusalNamesEditableRoleSelection(t *testing.T) {
 			if se.Detail != "SuperGrok refused the request: 400 model not found" || se.Exit != 4 {
 				t.Fatal(se.Render())
 			}
+			rendered := se.Render()
 			for _, want := range []string{
-				"selection experimental: role " + tc.role + ", provider supergrok, configured model no-such-model, effort high",
-				".kogen/project.yaml " + tc.mapping + ".model / " + tc.mapping + ".effort",
+				"selection experimental: role " + tc.role + ", provider supergrok, configured model no-such-model, effort high; edit " + tc.selector + " (.kogen/local/models.yaml wins when it sets that role)",
+				".kogen/models.yaml (.kogen/local/models.yaml wins when it sets that role)",
 			} {
-				if !strings.Contains(se.Render(), want) {
-					t.Errorf("missing %q in %s", want, se.Render())
+				if !strings.Contains(rendered, want) {
+					t.Errorf("missing %q in %s", want, rendered)
 				}
+			}
+			if strings.Contains(rendered, "project.yaml") {
+				t.Errorf("unexpected project.yaml in %s", rendered)
+			}
+			if strings.Contains(rendered, "shape_workers") {
+				t.Errorf("unexpected shape_workers in %s", rendered)
 			}
 			if len(f.requests()) != 1 || len(e.clk.slept()) != 0 {
 				t.Fatalf("%d requests, slept %v", len(f.requests()), e.clk.slept())

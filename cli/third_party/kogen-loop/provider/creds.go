@@ -218,7 +218,7 @@ func RequireLogin(home string, roles []Role) error {
 }
 
 func unknownProvider(name string) error {
-	return sys.Fail("provider", "refused", "unknown provider "+name+"; change the provider in .kogen/project.yaml", 4)
+	return sys.Fail("provider", "refused", "unknown provider "+name+"; change the provider in .kogen/models.yaml (.kogen/local/models.yaml wins when it sets that role)", 4)
 }
 
 func providerFail(reason, detail string) *sys.Error {

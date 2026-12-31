@@ -249,7 +249,7 @@ func TestChatCompletionsErrorsAreClassifiedWithoutFallback(t *testing.T) {
 			if se.Class != "provider" || se.Reason != c.reason || se.Detail != c.text || se.Exit != 4 || len(f.requests()) != 1 || len(e.clk.slept()) != 0 {
 				t.Fatalf("%v, %d requests", se, len(f.requests()))
 			}
-			last := "selection experimental: role unknown, provider openai-compatible, configured model kimi-k3, effort high; edit .kogen/project.yaml (role selection)"
+			last := "selection experimental: role unknown, provider openai-compatible, configured model kimi-k3, effort high; edit .kogen/models.yaml (role selection) (.kogen/local/models.yaml wins when it sets that role)"
 			if len(se.Lines) < 2 || se.Lines[0] != "provider failure: "+c.diag || se.Lines[len(se.Lines)-1] != last {
 				t.Fatalf("lines = %v", se.Lines)
 			}

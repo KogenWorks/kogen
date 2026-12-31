@@ -182,7 +182,7 @@ func TestAModelRefusalIsClearAndNotRetried(t *testing.T) {
 			}
 			label, _ := Lookup(c.provider)
 			hint := "model kimi-k9 with effort high was sent to " + label.Label + " unchanged and not retried; if " + label.Label +
-				" does not offer them, set another model or effort for this role in .kogen/project.yaml"
+				" does not offer them, set another model or effort for this role in .kogen/models.yaml (.kogen/local/models.yaml wins when it sets that role)"
 			if !slices.Contains(se.Lines, hint) {
 				t.Fatalf("missing hint in %q", se.Lines)
 			}
@@ -199,7 +199,7 @@ func TestNoModelHintOnOtherFailures(t *testing.T) {
 	e, _, role := compatibleEnv(t, testKey, jsonAnswer(401, map[string]any{}))
 	_, err := e.c.Respond(context.Background(), e.s, Request{Role: role, Instructions: "p", Input: user("x"), Scope: "s"}, nil)
 	for _, l := range mustErr(t, err).Lines {
-		if strings.Contains(l, "project.yaml") {
+		if strings.Contains(l, "models.yaml") {
 			t.Fatalf("unexpected hint %q", l)
 		}
 	}

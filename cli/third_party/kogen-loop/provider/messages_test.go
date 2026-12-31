@@ -357,9 +357,9 @@ func TestAnthropicErrorsAreClassifiedByStatusKeepingOnlyTheBoundedMessage(t *tes
 				want += "|Anthropic said: SECRET_BODY_TEXT [redacted]"
 			}
 			if c.reason == "model_unavailable" || strings.Contains(c.diag, `"http_status":400`) {
-				want += "|model claude-opus-5-5 with effort high was sent to Anthropic unchanged and not retried; if Anthropic does not offer them, set another model or effort for this role in .kogen/project.yaml"
+				want += "|model claude-opus-5-5 with effort high was sent to Anthropic unchanged and not retried; if Anthropic does not offer them, set another model or effort for this role in .kogen/models.yaml (.kogen/local/models.yaml wins when it sets that role)"
 			}
-			want += "|selection experimental: role unknown, provider anthropic, configured model claude-opus-5-5, effort high; edit .kogen/project.yaml (role selection)"
+			want += "|selection experimental: role unknown, provider anthropic, configured model claude-opus-5-5, effort high; edit .kogen/models.yaml (role selection) (.kogen/local/models.yaml wins when it sets that role)"
 			if strings.Join(se.Lines, "|") != want || strings.Contains(se.Render(), testKey) || ((c.name == "not json" || c.name == "redirect") && strings.Contains(se.Render(), "SECRET")) {
 				t.Fatalf("lines = %v", se.Lines)
 			}

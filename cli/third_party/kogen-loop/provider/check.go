@@ -33,7 +33,7 @@ func (c *Client) CheckLogin(ctx context.Context, s *sys.Session, role Role) erro
 		budget = c.ResponseBudget
 	}
 	if info.external() && role.BaseURL == "" {
-		return sys.Fail("provider", "refused", info.Name+" needs base_url in .kogen/project.yaml", 4)
+		return sys.Fail("provider", "refused", info.Name+" needs base_url in .kogen/models.yaml (.kogen/local/models.yaml wins when it sets that role)", 4)
 	}
 	if info.messagesCompatible() && s.Getenv("KOGEN_PROVIDER_URL") != "" {
 		return sys.Fail("provider", "refused", info.Name+" is sent only to the role's base_url; KOGEN_PROVIDER_URL is not used for it, unset it", 4)

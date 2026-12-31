@@ -226,7 +226,7 @@ func (c *Client) Respond(ctx context.Context, s *sys.Session, req Request, obs O
 		budget = c.ResponseBudget
 	}
 	if info.external() && req.Role.BaseURL == "" {
-		return nil, sys.Fail("provider", "refused", info.Name+" needs base_url in .kogen/project.yaml", 4)
+		return nil, sys.Fail("provider", "refused", info.Name+" needs base_url in .kogen/models.yaml (.kogen/local/models.yaml wins when it sets that role)", 4)
 	}
 	if info.messagesCompatible() && s.Getenv("KOGEN_PROVIDER_URL") != "" {
 		return nil, sys.Fail("provider", "refused", info.Name+" is sent only to the role's base_url; KOGEN_PROVIDER_URL is not used for it, unset it", 4)
@@ -273,16 +273,14 @@ func (c *Client) Respond(ctx context.Context, s *sys.Session, req Request, obs O
 	if e, ok := err.(*sys.Error); ok && e.Class == "provider" && (e.Reason == "refused" || e.Reason == "model_unavailable" || e.Reason == "context_too_long") {
 		classification := Classify(req, s)
 		copy := *e
-		selector := ".kogen/project.yaml (role selection)"
+		selector := ".kogen/models.yaml (role selection)"
 		role := classification.Role
 		if role == "shape" || role == "build" || role == "review" {
-			selector = ".kogen/project.yaml models." + role + ".model / models." + role + ".effort"
-		} else if role == "read" || role == "probe" || role == "draft" {
-			selector = ".kogen/project.yaml shape_workers." + role + ".model / shape_workers." + role + ".effort"
+			selector = ".kogen/models.yaml models." + role + ".model / models." + role + ".effort"
 		} else if role == "" {
 			role = "unknown"
 		}
-		copy.Lines = append(append([]string(nil), e.Lines...), "selection "+classification.Status+": role "+role+", provider "+classification.Provider+", configured model "+classification.Model+", effort "+classification.Effort+"; edit "+selector)
+		copy.Lines = append(append([]string(nil), e.Lines...), "selection "+classification.Status+": role "+role+", provider "+classification.Provider+", configured model "+classification.Model+", effort "+classification.Effort+"; edit "+selector+" (.kogen/local/models.yaml wins when it sets that role)")
 		err = &copy
 	}
 	return resp, err
@@ -302,7 +300,7 @@ func modelHint(err error, info Info, role Role) error {
 	}
 	c := *e
 	c.Lines = append(append([]string(nil), e.Lines...), "model "+role.Model+" with effort "+role.Effort+
-		" was sent to "+info.Label+" unchanged and not retried; if "+info.Label+" does not offer them, set another model or effort for this role in .kogen/project.yaml")
+		" was sent to "+info.Label+" unchanged and not retried; if "+info.Label+" does not offer them, set another model or effort for this role in .kogen/models.yaml (.kogen/local/models.yaml wins when it sets that role)")
 	return &c
 }
 

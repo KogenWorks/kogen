@@ -124,7 +124,7 @@ func TestCheckLoginPreflight(t *testing.T) {
 	t.Parallel()
 	t.Run("unknown_provider", func(t *testing.T) {
 		t.Parallel()
-		const want = "unknown provider opencode-go; change the provider in .kogen/project.yaml"
+		const want = "unknown provider opencode-go; change the provider in .kogen/models.yaml (.kogen/local/models.yaml wins when it sets that role)"
 		f := newFake(t, textAnswer("unexpected model request"))
 		e := newEnv(t, f)
 		e.saveCreds("chatgpt", e.chatgptCreds())
@@ -188,7 +188,7 @@ func TestCheckLoginPreflight(t *testing.T) {
 		e := newEnv(t, f)
 		se := mustErr(t, e.c.CheckLogin(context.Background(), e.s, Role{Provider: "openai-compatible", Model: "fixture"}))
 		if se.Class != "provider" || se.Reason != "refused" || se.Exit != 4 ||
-			se.Detail != "openai-compatible needs base_url in .kogen/project.yaml" {
+			se.Detail != "openai-compatible needs base_url in .kogen/models.yaml (.kogen/local/models.yaml wins when it sets that role)" {
 			t.Fatalf("%v", se)
 		}
 		checkLoginTraffic(t, f, 0, 0)
