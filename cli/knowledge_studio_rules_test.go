@@ -883,10 +883,14 @@ Update app.txt so that it holds candidate.
 		}
 
 		prov.on("build",
-			prov.calls(
-				"write_file", map[string]any{"path": "app.txt", "content": "candidate\n"},
-				"write_file", map[string]any{"path": ".kogen/intents/" + slug + "/acceptance.feature", "content": studioRulesFeature(slug) + "# model: none — single file update without state machine\n"},
-			),
+			func(w http.ResponseWriter, r *http.Request) {
+				writes := []any{"write_file", map[string]any{"path": "app.txt", "content": "candidate\n"}}
+				reqs := prov.recorded()
+				if strings.Contains(reqs[len(reqs)-1].body, "# Scenarios and model to write") {
+					writes = append(writes, "write_file", map[string]any{"path": ".kogen/intents/" + slug + "/acceptance.feature", "content": studioRulesFeature(slug) + "# model: none — single file update without state machine\n"})
+				}
+				prov.calls(writes...)(w, r)
+			},
 			prov.calls("finish", map[string]any{"summary": "Updated app.txt to candidate."}),
 		)
 		prov.on("review", prov.calls("submit_review", map[string]any{"verdict": "approve", "findings": []any{}}))
