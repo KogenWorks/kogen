@@ -25,6 +25,7 @@ node_modules/
 # Editors and the operating system.
 .DS_Store
 .kogen/local/
+.kogen/runs/
 
 # Keep existing local build caches ignored when upgrading an Elixir checkout.
 /_build/

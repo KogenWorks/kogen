@@ -1,0 +1,25 @@
+{
+  "correct": {
+    "files": {
+      ".gitignore": "# Temporary files, for example, from tests.\n/tmp/\n\n# Kogen: release archives built by packaging/package.sh.\n/dist/\n\n# Kogen: the Go command built in place by `go build` in cli/.\n/cli/kogen\n\n# Kogen: npm dependencies of the spec checks, the acceptance suite, the example and fixtures.\nnode_modules/\n\n# Go (cli/): test binaries, coverage profiles and workspace files.\n/cli/*.test\n/cli/*.out\n/cli/coverage.*\n/cli/*.coverprofile\n/cli/profile.cov\n/cli/go.work\n/cli/go.work.sum\n\n# Credentials and local environment settings.\n.env\n\n# Editors and the operating system.\n.DS_Store\n.kogen/local/\n.kogen/runs/\n\n# Keep existing local build caches ignored when upgrading an Elixir checkout.\n/_build/\n/cover/\n/deps/\n/doc/\nerl_crash.dump\n*.ez\nkogen-*.tar\n/.elixir_ls/\n"
+    }
+  },
+  "wrong": [
+    {
+      "name": "omit .kogen/runs/ from .gitignore",
+      "scenario": "Git ignores files under .kogen/runs/",
+      "step": "Then kogen-spec-only-migrate-runs: Git ignores \".kogen/runs/example.json\" using \".gitignore\"",
+      "files": {
+        ".gitignore": "# Temporary files, for example, from tests.\n/tmp/\n\n# Kogen: release archives built by packaging/package.sh.\n/dist/\n\n# Kogen: the Go command built in place by `go build` in cli/.\n/cli/kogen\n\n# Kogen: npm dependencies of the spec checks, the acceptance suite, the example and fixtures.\nnode_modules/\n\n# Go (cli/): test binaries, coverage profiles and workspace files.\n/cli/*.test\n/cli/*.out\n/cli/coverage.*\n/cli/*.coverprofile\n/cli/profile.cov\n/cli/go.work\n/cli/go.work.sum\n\n# Credentials and local environment settings.\n.env\n\n# Editors and the operating system.\n.DS_Store\n.kogen/local/\n\n# Keep existing local build caches ignored when upgrading an Elixir checkout.\n/_build/\n/cover/\n/deps/\n/doc/\nerl_crash.dump\n*.ez\nkogen-*.tar\n/.elixir_ls/\n"
+      }
+    },
+    {
+      "name": "place .kogen/runs/ at end of .gitignore instead of after .kogen/local/",
+      "scenario": ".kogen/runs/ is listed immediately after .kogen/local/ in .gitignore",
+      "step": "Then kogen-spec-only-migrate-runs: \".gitignore\" contains \".kogen/runs/\" on the line immediately after \".kogen/local/\"",
+      "files": {
+        ".gitignore": "# Temporary files, for example, from tests.\n/tmp/\n\n# Kogen: release archives built by packaging/package.sh.\n/dist/\n\n# Kogen: the Go command built in place by `go build` in cli/.\n/cli/kogen\n\n# Kogen: npm dependencies of the spec checks, the acceptance suite, the example and fixtures.\nnode_modules/\n\n# Go (cli/): test binaries, coverage profiles and workspace files.\n/cli/*.test\n/cli/*.out\n/cli/coverage.*\n/cli/*.coverprofile\n/cli/profile.cov\n/cli/go.work\n/cli/go.work.sum\n\n# Credentials and local environment settings.\n.env\n\n# Editors and the operating system.\n.DS_Store\n.kogen/local/\n\n# Keep existing local build caches ignored when upgrading an Elixir checkout.\n/_build/\n/cover/\n/deps/\n/doc/\nerl_crash.dump\n*.ez\nkogen-*.tar\n/.elixir_ls/\n.kogen/runs/\n"
+      }
+    }
+  ]
+}
