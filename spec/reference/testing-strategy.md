@@ -1,6 +1,6 @@
 # Testing strategy
 
-`sh test/suite.sh` runs the complete deterministic suite: the Go tests (unit, property and integration, uncached, with the race detector), every non-live Gherkin scenario against the installed program, specification checks and the real-use script’s own failure-propagation check. Real provider journeys remain the separate release checks below.
+`KOGEN_SUITE_SCOPE=full sh test/suite.sh` runs the complete deterministic suite: the Go tests (unit, property and integration, uncached, with the race detector), every non-live Gherkin scenario against the installed program, specification checks and the real-use script’s own failure-propagation check. Without that setting, `sh test/suite.sh` runs the complete suite only on a clean checkout; with uncommitted paths, as while a Build verifies a candidate, it runs only what they map to: a changed Go package and the packages that import it (plus the acceptance scenarios when the program changes), or the layers that read a changed `spec/`, `docs/`, `test/acceptance/`, `test/live/` or `features/` file. New files under `features/` and files under `.kogen/intents/` map to no layer; any other path runs everything. The suite prints the scope it chose. Real provider journeys remain the separate release checks below.
 
 Kogen is one Go program. Building and testing it needs Go, Node (Quint and Cucumber) and Git; it needs no Erlang or Elixir. Only the Elixir fixture project of the scenarios and the Tiny Tasks example, which are projects Kogen builds, need Elixir.
 
@@ -73,7 +73,7 @@ Kogen's Build has no limits. If the harness abandons a run (for example, the hos
 
 - While editing: the focused tests for the code being changed.
 - **Routine gate, before an ordinary commit:** the Go tests of the package being changed (`go test -race ./<package>` in `cli/`), the scenarios of the behavior the change touches (the feature files whose clauses it changes, or that run the changed code), `spec/check.sh` when `spec/` changed, and the whole `go test -race ./...` before the commit when `cli/` changed. A change to a default value or to documentation needs only what shows that value or text.
-- **Release gate:** `sh test/suite.sh` (every layer, every non-`@live` scenario) on macOS and Linux, then the live runs. Also run the full suite on both platforms after changes to packaging, processes, signals, locale or paths. A trial build for someone to try may ship after the routine gate; say what it has not been through.
+- **Release gate:** `KOGEN_SUITE_SCOPE=full sh test/suite.sh` (every layer, every non-`@live` scenario) on macOS and Linux, then the live runs. Also run the full suite on both platforms after changes to packaging, processes, signals, locale or paths. A trial build for someone to try may ship after the routine gate; say what it has not been through.
 
 Direct external-agent repairs are permitted during development. Preserve original evidence, classify interrupted attempts as incomplete and independently verify repaired behavior. Trial builds do not replace the release gate or self-build qualification.
 

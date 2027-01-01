@@ -1,8 +1,8 @@
 #!/bin/sh
-# The complete deterministic suite (REL-4). Build one current archive, prepare
-# dependencies before workers start, then run independent layers concurrently:
+# The suite (REL-4): complete on a clean checkout or with KOGEN_SUITE_SCOPE=full, else only what uncommitted
+# paths map to. Builds one archive, prepares dependencies, then runs the selected layers concurrently:
 # go, spec, live-helper and acceptance. Needs Go, Node and git. The ex-app test fixture also uses Mix, Elixir and Erlang.
-# Every layer must pass. KOGEN_ARCHIVE selects an already-built archive.
+# Every selected layer must pass. KOGEN_ARCHIVE selects an already-built archive.
 set -eu
 cd "$(dirname "$0")/.."
 archive=${KOGEN_ARCHIVE:-$(sh packaging/package.sh)}
@@ -40,6 +40,85 @@ const layers = [
   ['live-helper', root, 'sh', ['-c', 'sh test/live/check-verify.sh && sh test/live/check-journey.sh']],
   ['acceptance', path.join(root, 'test/acceptance'), 'npm', ['test']],
 ];
+function changedFiles() {
+  const git = args => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 16 * 1024 * 1024 });
+  try {
+    if (fs.realpathSync(git(['rev-parse', '--show-toplevel']).trim()) !== root) return [];
+  } catch (error) {
+    if (error.status !== 128) throw error;
+    return [];
+  }
+  return git(['status', '--porcelain', '-z', '--untracked-files=all', '--no-renames']).split('\0').filter(Boolean)
+    .map(entry => ({ added: entry[0] === '?' || entry[0] === 'A', file: entry.slice(3) }));
+}
+function goPackages() {
+  const format = '{{.ImportPath}}\t{{.Dir}}\t{{join .Imports " "}}\t{{join .TestImports " "}} {{join .XTestImports " "}}';
+  const cli = path.join(root, 'cli');
+  return execFileSync('go', ['list', '-f', format, './...'], { cwd: cli, encoding: 'utf8' })
+    .split('\n').filter(Boolean).map(line => {
+      const [name, dir, imports, testImports] = line.split('\t');
+      return { name, dir: path.relative(cli, dir), imports: imports.split(' '), testImports: testImports.split(' ') };
+    });
+}
+function selectScope(changes) {
+  const selected = new Set();
+  const goDirs = new Set();
+  let packages;
+  const addGo = file => {
+    packages ||= goPackages();
+    const isGoFile = file.endsWith('.go');
+    let dir = path.dirname(file);
+    while (!isGoFile && dir !== '.' && !packages.some(p => p.dir === dir)) dir = path.dirname(dir);
+    const changed = packages.find(p => p.dir === (dir === '.' ? '' : dir));
+    if (!changed) return false;
+    selected.add('go');
+    goDirs.add(changed.dir);
+    if (file.endsWith('_test.go') || file.split('/').includes('testdata')) return true;
+    const affected = new Set([changed.name]);
+    let size;
+    do {
+      size = affected.size;
+      for (const p of packages) if (p.imports.some(name => affected.has(name))) affected.add(p.name);
+    } while (affected.size !== size);
+    for (const p of packages) {
+      if (affected.has(p.name) || p.testImports.some(name => affected.has(name))) goDirs.add(p.dir);
+      if (p.dir === '' && affected.has(p.name)) selected.add('acceptance');
+    }
+    return true;
+  };
+  const addRootTests = (...others) => {
+    for (const name of ['go', ...others]) selected.add(name);
+    goDirs.add('');
+  };
+  for (const { added, file } of changes) {
+    if (file.startsWith('.kogen/intents/') || (added && file.startsWith('features/'))) continue;
+    if (file.startsWith('features/')) addRootTests();
+    else if (file.startsWith('spec/features/')) addRootTests('spec', 'acceptance');
+    else if (file.startsWith('spec/')) addRootTests('spec');
+    else if (file.startsWith('docs/') || file.startsWith('test/acceptance/')) addRootTests('acceptance');
+    else if (file.startsWith('test/live/')) addRootTests('live-helper');
+    else if (!file.startsWith('cli/') || /^cli\/(go\.(mod|sum)$|third_party\/)/.test(file) || !addGo(file.slice(4))) {
+      return { full: `${file} maps to every layer` };
+    }
+  }
+  return { selected, goPatterns: [...goDirs].sort().map(dir => dir ? `./${dir}` : '.') };
+}
+function scopedLayers() {
+  const requested = process.env.KOGEN_SUITE_SCOPE || '';
+  if (requested !== '' && requested !== 'full') throw new Error(`suite: KOGEN_SUITE_SCOPE must be full or unset, got ${requested}`);
+  const changes = requested ? [] : changedFiles();
+  const scope = requested ? { full: 'KOGEN_SUITE_SCOPE=full' }
+    : changes.length === 0 ? { full: 'no uncommitted paths' } : selectScope(changes);
+  if (scope.full) {
+    console.log(`suite: scope full: ${scope.full}`);
+    return layers;
+  }
+  const chosen = layers.filter(([name]) => scope.selected.has(name)).map(([name, cwd, executable, args]) =>
+    [name, cwd, executable, name === 'go' ? [...args.slice(0, -1), ...scope.goPatterns] : args]);
+  const names = chosen.map(([name]) => name === 'go' ? `go ${scope.goPatterns.join(' ')}` : name);
+  console.log(`suite: scope changed paths: ${names.join(', ') || 'no layer is mapped'}`);
+  return chosen;
+}
 const groups = new Set();
 let interrupted = 0;
 let stopping;
@@ -106,7 +185,7 @@ async function run([name, cwd, executable, args]) {
   process.stdout.write(fs.readFileSync(log));
   return status;
 }
-Promise.all(layers.map(run)).then(async statuses => {
+Promise.all(scopedLayers().map(run)).then(async statuses => {
   if (stopping) await stopping;
   fs.rmSync(logs, { recursive: true, force: true });
   process.exitCode = interrupted || (statuses.some(status => status !== 0) ? 1 : 0);
