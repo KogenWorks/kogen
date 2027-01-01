@@ -1354,7 +1354,7 @@ Then('req-forbids: extra says done', function () {
 		projYAML := baseAcceptanceYAML("ok", "true", []string{"'extra.cfg'"})
 		dir := initE2ERepo(t, projYAML, map[string]string{"extra.cfg": "keep\n"})
 		_, env := setupE2EEnv(t, ss.srv.URL)
-		reqFile := writeRequestFile(t, "## Problem\nNeed something.\n\n## Need\nDo not edit extra.cfg. Update app.txt instead.\n")
+		reqFile := writeRequestFile(t, "Need something.\n\nDo not edit extra.cfg. Update app.txt instead.\n")
 		out, code := runKogen(t, bin, dir, env, "intent", "shape", slug, reqFile)
 		if code == 0 {
 			t.Fatalf("expected shape to refuse forbidden-by-request allowance:\n%s", out)
@@ -1478,7 +1478,7 @@ Then('unnecessary-allow: app says done', function () {
 			"extra.cfg": "keep\n",
 		})
 		_, env := setupE2EEnv(t, ss.srv.URL)
-		reqFile := writeRequestFile(t, "## Problem\napp.txt says todo.\n\n## Need\nUpdate app.txt to say done.\n")
+		reqFile := writeRequestFile(t, "app.txt says todo.\n\nUpdate app.txt to say done.\n")
 		out, code := runKogen(t, bin, dir, env, "intent", "shape", slug, reqFile)
 		if code == 0 {
 			t.Fatalf("expected shape to reject unnecessary allowance:\n%s", out)

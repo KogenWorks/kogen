@@ -431,7 +431,7 @@ Feature: Shaping
       """
     Then the exit code is 0
     And the tool result for "probe python3 -c 'print(1.5 % 2)'" contains "1.5"
-    And request 1 contains "mise trust"
+    And request 1 contains "trust folders like mise if needed"
     And the probe ran outside the project folder
     And the file ".kogen/intents/is-even/intent.md" contains "## Feasibility"
     And the file ".kogen/intents/is-even/intent.md" contains "(probe 1: exit 0"
@@ -507,7 +507,7 @@ Feature: Shaping
       """
     Then the exit code is 0
     And request 1 contains "Shape owns discovery and settlement of material technical questions."
-    And request 1 contains "A trivial feature with no material technical uncertainty needs no probe, no sweep and no paid provider research."
+    And request 1 contains "Trivial local features need no probe, lookup, sweep or paid research."
 
   @SHP-12
   Scenario: A files submission without repository inspection is rejected
@@ -574,9 +574,9 @@ Feature: Shaping
       Add calc.is_even(n).
       """
     Then the exit code is 0
-    And request 1 contains "When a request materially depends on external, protocol, provider or library facts, Shape finds and retrieves current authoritative documentation itself."
-    And request 1 contains "Shape documentation lookup discovers sources and retrieves current authoritative documentation."
-    And request 1 contains "A trivial local edit needs no documentation lookup and no network access."
+    And request 1 contains "Investigate only material uncertainties (dependencies, protocols, capability assumptions) using read, search, probe or Shape documentation lookup."
+    And request 1 contains "Retrieve external docs yourself when needed"
+    And request 1 contains "Trivial local features need no probe, lookup, sweep or paid research."
 
   @SHP-14
   Scenario: The shaping request records documentation lookup evidence
