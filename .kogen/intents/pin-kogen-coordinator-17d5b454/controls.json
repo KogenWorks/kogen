@@ -1,0 +1,1 @@
+{"deferred":"The implementation edits only the protected files cli/go.mod and cli/go.sum, which a controls replacement may not write.","unproven":[{"scenario":"The CLI builds and vets with kogen-coordinator 17d5b4544c2e","needs":"cli/go.mod"}]}
