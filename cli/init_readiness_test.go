@@ -15,6 +15,8 @@ import (
 func TestInitReadinessNext(t *testing.T) {
 	repo, home, install := t.TempDir(), t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	git := func(args ...string) {
 		t.Helper()
 		cmd := exec.Command("git", args...)
@@ -137,6 +139,8 @@ func TestInitFailsWhenInstallCheckFails(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			repo, home, install := t.TempDir(), t.TempDir(), t.TempDir()
 			t.Setenv("HOME", home)
+			t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+			t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 			git := func(args ...string) {
 				t.Helper()
 				cmd := exec.Command("git", args...)
