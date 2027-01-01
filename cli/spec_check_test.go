@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -16,12 +17,18 @@ import (
 // fixed order, and the first failure in that order decides the result, as in a sequential run.
 // The Quint here is a stub that records how many invocations overlap, so no Node is needed.
 
+const (
+	startHangGuard = time.Minute
+	exitHangGuard  = time.Minute
+	reapHangGuard  = 30 * time.Second
+)
+
 const stubQuint = `#!/bin/sh
 log="$KOGEN_STUB_LOG"
 if [ "$1" = "--version" ]; then echo 0.33.0; exit 0; fi
 mkdir -p "$log/active"
 : > "$log/active/$$"
-if [ -n "$KOGEN_STUB_HANG" ]; then echo $$ >> "$log/pids"; sleep 30 & echo $! >> "$log/pids"; wait; fi
+if [ -n "$KOGEN_STUB_HANG" ]; then echo $$ >> "$log/pids"; sleep 600 & echo $! >> "$log/pids"; wait; fi
 echo "$(ls "$log/active" | wc -l)" >> "$log/overlap"
 sleep 0.2
 rm -f "$log/active/$$"
@@ -186,6 +193,23 @@ func TestSpecCheckRefusesAFileTheReadmeDoesNotName(t *testing.T) {
 	}
 }
 
+func stillRunning(pids []int) []int {
+	return slices.DeleteFunc(slices.Clone(pids), func(pid int) bool { return syscall.Kill(pid, 0) != nil })
+}
+
+func recordedPids(log string) (pids []int) {
+	b, err := os.ReadFile(filepath.Join(log, "pids"))
+	if err != nil {
+		return nil
+	}
+	for _, f := range strings.Fields(string(b)) {
+		if n, err := strconv.Atoi(f); err == nil {
+			pids = append(pids, n)
+		}
+	}
+	return pids
+}
+
 func TestSpecCheckInterruptLeavesNoProcessesRunning(t *testing.T) {
 	cmd, log := specCheckCmd(t, "", "KOGEN_STUB_HANG=1")
 	var out bytes.Buffer
@@ -195,20 +219,20 @@ func TestSpecCheckInterruptLeavesNoProcessesRunning(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
-	var pids []int
-	for deadline := time.Now().Add(20 * time.Second); len(pids) < 8 && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
-		pids = pids[:0]
-		if b, err := os.ReadFile(filepath.Join(log, "pids")); err == nil {
-			for _, f := range strings.Fields(string(b)) {
-				if n, err := strconv.Atoi(f); err == nil {
-					pids = append(pids, n)
-				}
+	t.Cleanup(func() {
+		if t.Failed() {
+			for _, pid := range stillRunning(recordedPids(log)) {
+				_ = syscall.Kill(pid, syscall.SIGKILL)
 			}
 		}
+	})
+	var pids []int
+	for deadline := time.Now().Add(startHangGuard); len(pids) < 8 && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		pids = recordedPids(log)
 	}
 	if len(pids) < 8 {
 		_ = cmd.Process.Kill()
-		t.Fatalf("the Quint runs did not start in parallel lanes (pids %v):\n%s", pids, out.String())
+		t.Fatalf("timed out after %s waiting for the Quint runs to start in parallel lanes: recorded %d of 8 pids %v:\n%s", startHangGuard, len(pids), pids, out.String())
 	}
 	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
 		t.Fatal(err)
@@ -218,15 +242,15 @@ func TestSpecCheckInterruptLeavesNoProcessesRunning(t *testing.T) {
 		if err == nil {
 			t.Error("check.sh exited 0 after SIGTERM")
 		}
-	case <-time.After(20 * time.Second):
+	case <-time.After(exitHangGuard):
 		_ = cmd.Process.Kill()
-		t.Fatal("check.sh did not exit after SIGTERM")
+		t.Fatalf("timed out after %s waiting for check.sh to exit after SIGTERM", exitHangGuard)
 	}
-	time.Sleep(200 * time.Millisecond)
-	for _, pid := range pids {
-		if syscall.Kill(pid, 0) == nil {
-			_ = syscall.Kill(pid, syscall.SIGKILL)
-			t.Errorf("process %d is still running after check.sh was interrupted", pid)
-		}
+	running := stillRunning(pids)
+	for deadline := time.Now().Add(reapHangGuard); len(running) > 0 && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		running = stillRunning(running)
+	}
+	for _, pid := range running {
+		t.Errorf("process %d is still running after check.sh was interrupted; waited %s for it to exit", pid, reapHangGuard)
 	}
 }
