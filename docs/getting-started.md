@@ -76,6 +76,8 @@ In an unborn repository with uncommitted files, `kogen init` refuses with `envir
 
 In a repository with an existing commit, `kogen init` writes a separate `Add Kogen configuration` commit.
 
+Init also adds a Git `pre-commit` hook that keeps `.kogen/intents/` out of your commits: `git add -A && git commit` commits your code and leaves the Intent files in the checkout. Run `kogen init` again in a project initialized earlier, or in a new clone, to add the hook. Init never replaces an existing `pre-commit` hook and adds none when `core.hooksPath` is set; it prints the line to add to your own hook instead. To commit an Intent file on purpose, use `git commit --no-verify`.
+
 ```
 Initialized Kogen in <path>
 Setup: none

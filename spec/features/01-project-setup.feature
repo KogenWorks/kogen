@@ -1,5 +1,6 @@
 Feature: Project setup
   kogen init configures the project itself and commits the configuration with the user's own Git setup.
+  It also adds a Git pre-commit hook that keeps .kogen/intents/ out of the commits the user makes.
 
   Background:
     Given a clean Kogen home
