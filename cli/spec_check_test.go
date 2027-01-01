@@ -29,14 +29,24 @@ case "$1" in
 typecheck) exit 0 ;;
 test) echo "  7 passing (1ms)"; exit 0 ;;
 esac
-file=""; inv=""
+file=""; inv=""; witnesses=""
 while [ $# -gt 0 ]; do
-  case "$1" in quint/*.qnt) file="$1" ;; --invariant) inv="$2" ;; esac
+  case "$1" in
+    quint/*.qnt) file="$1" ;;
+    --invariant) inv="$2"; shift ;;
+    --witnesses) shift; while [ $# -gt 0 ]; do witnesses="$witnesses
+$1"; shift; done; break ;;
+  esac
   shift
 done
 if [ "$inv" = Safety ]; then
   if [ "$file" = quint/$KOGEN_STUB_FAIL ]; then echo "[violation] Found an issue"; echo "error: Invariant violated"; exit 1; fi
-  echo "[ok] No violation found (1ms at 1 traces/second)."; exit 0
+  echo "[ok] No violation found (1ms at 1 traces/second)."
+  printf '%s\n' "$witnesses" | while IFS= read -r w; do
+    [ -z "$w" ] && continue
+    echo "$w was witnessed in 1 trace(s) out of 1 explored (100.00%)"
+  done
+  exit 0
 fi
 echo "[violation] Found an issue"; echo "error: Invariant violated"; exit 1
 `
@@ -91,12 +101,12 @@ func TestSpecCheckRunsQuintInParallelAndReportsInOrder(t *testing.T) {
 	order := []string{
 		"== quint typecheck + test shaping.qnt", "== quint typecheck + test build.qnt", "== quint typecheck + test run_control.qnt",
 		"== quint typecheck + test recovery.qnt", "== quint typecheck + test stages.qnt",
-		"== quint run shaping.qnt --invariant Safety", "== quint run build.qnt --invariant Safety", "== quint run run_control.qnt --invariant Safety",
-		"== quint run recovery.qnt --invariant Safety", "== quint run stages.qnt --invariant Safety",
-		"== non-vacuity ok: shaping.qnt reaches not(st != Building)", "== non-vacuity ok: build.qnt reaches not(phase != Done)",
-		"== non-vacuity ok: run_control.qnt reaches not(refusal != \"build_running\")",
-		"== non-vacuity ok: recovery.qnt reaches not(s.phase != \"landed\")",
-		"== non-vacuity ok: stages.qnt reaches not(s.phase != \"landed\")", "spec checks: all ok",
+		"== quint run shaping.qnt --invariant Safety", "== non-vacuity ok: shaping.qnt reaches (st == Building)",
+		"== quint run build.qnt --invariant Safety", "== non-vacuity ok: build.qnt reaches (phase == Done)",
+		"== quint run run_control.qnt --invariant Safety", "== non-vacuity ok: run_control.qnt reaches (refusal == \"build_running\")",
+		"== quint run recovery.qnt --invariant Safety", "== non-vacuity ok: recovery.qnt reaches (s.phase == \"landed\")",
+		"== quint run stages.qnt --invariant Safety", "== non-vacuity ok: stages.qnt reaches (s.phase == \"landed\")",
+		"spec checks: all ok",
 	}
 	at := 0
 	for _, want := range order {
@@ -116,7 +126,7 @@ func TestSpecCheckFailureIsTheFirstFailureInOrder(t *testing.T) {
 	if !strings.HasSuffix(out, "check: invariant Safety violated in build.qnt\n") {
 		t.Errorf("the output does not end with the failing invariant:\n%s", out)
 	}
-	if strings.Contains(out, "non-vacuity ok") || strings.Contains(out, "spec checks: all ok") {
+	if strings.Contains(out, "non-vacuity ok: build.qnt") || strings.Contains(out, "== quint run run_control.qnt") || strings.Contains(out, "spec checks: all ok") {
 		t.Errorf("results after the first failure were printed:\n%s", out)
 	}
 }

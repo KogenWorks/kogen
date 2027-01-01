@@ -45,10 +45,36 @@ LANES="" # the lane pids: dash's jobs -p lists nothing inside a trap, so they ar
 add() { N=$((N + 1)); eval "task_$N() { $*; }"; }
 
 # Recorded seeds and bounds (change them only together with this README section).
-run() { # file invariant seed samples steps
-  echo "== quint run $1 --invariant $2 (seed $3, $4 samples, $5 steps)"
-  out=$("$Q" run --backend typescript "quint/$1" --invariant "$2" --seed "$3" --max-samples "$4" --max-steps "$5" 2>&1) || { echo "$out"; echo "check: invariant $2 violated in $1"; return 1; }
-  echo "$out" | grep -E '^\[ok\]'
+run() { # file invariant seed samples steps [witness...]
+  file=$1
+  inv=$2
+  seed=$3
+  samples=$4
+  steps=$5
+  shift 5
+  echo "== quint run $file --invariant $inv (seed $seed, $samples samples, $steps steps)"
+  if [ "$#" -gt 0 ]; then
+    out=$("$Q" run --backend typescript "quint/$file" --invariant "$inv" --seed "$seed" --max-samples "$samples" --max-steps "$steps" --verbosity 1 --witnesses "$@" 2>&1) || { echo "$out"; echo "check: invariant $inv violated in $file"; return 1; }
+  else
+    out=$("$Q" run --backend typescript "quint/$file" --invariant "$inv" --seed "$seed" --max-samples "$samples" --max-steps "$steps" --verbosity 1 2>&1) || { echo "$out"; echo "check: invariant $inv violated in $file"; return 1; }
+  fi
+  echo "$out" | grep -E '^\[ok\]' || { echo "$out"; echo "check: quint failed on $file without [ok]"; return 1; }
+  for w in "$@"; do
+    if ! printf '%s\n' "$out" | awk -v prefix="$w was witnessed in " '
+      index($0, prefix) == 1 {
+        rest = substr($0, length(prefix) + 1)
+        if (match(rest, /^[0-9]+/)) {
+          n = substr(rest, RSTART, RLENGTH) + 0
+          if (n > 0) { found = 1; exit 0 }
+        }
+      }
+      END { exit(found ? 0 : 1) }
+    '; then
+      echo "check: non-vacuity failed: $file never reached ($w)"
+      return 1
+    fi
+    echo "== non-vacuity ok: $file reaches ($w)"
+  done
 }
 typecheck_test() { # model
   echo "== quint typecheck + test $1.qnt"
@@ -57,48 +83,35 @@ typecheck_test() { # model
   echo "$out" | grep -E 'passing'
 }
 
-# Non-vacuity: a deliberately false claim must be refuted by an actual counterexample
-# ("[violation]" and "error: Invariant violated"), so the simulator reaches the states
-# the invariants talk about. Any other failure (parse error, unknown name, crash) fails
-# the check instead of counting as a counterexample.
-refute() { # file expression seed
-  if out=$("$Q" run --backend typescript "quint/$1" --invariant "$2" --seed "$3" --max-samples 3000 --max-steps 60 2>&1); then
-    echo "check: non-vacuity failed: $1 never reached not($2)"; return 1
-  fi
-  if ! printf '%s\n' "$out" | grep -q '^\[violation\]' || ! printf '%s\n' "$out" | grep -q '^error: Invariant violated$'; then
-    printf '%s\n' "$out" | tail -5
-    echo "check: quint failed on $1 without a counterexample for not($2)"; return 1
-  fi
-  echo "== non-vacuity ok: $1 reaches not($2)"
-}
-
+# Non-vacuity: each witness expression must be reached in at least one explored trace
+# of the same Safety simulation run; missing lines, zero counts, or Quint errors fail.
 for f in shaping build run_control recovery stages; do add typecheck_test "$f"; done
-add run shaping.qnt Safety 7 2000 20
-add run build.qnt Safety 11 3000 60
-add run run_control.qnt Safety 3 3000 30
-add run recovery.qnt Safety 11 100 30
-add run stages.qnt Safety 13 500 30
-add refute shaping.qnt "'st != Building'" 7
-add refute shaping.qnt "'st != Built'" 7
-add refute build.qnt "'phase != Done'" 11
-add refute build.qnt "'reason != \"baseline_changed\"'" 11
-add refute build.qnt "'reason != \"review_invalid\"'" 11
-add refute build.qnt "'reason != \"review_blocked\"'" 11
-add refute build.qnt "'reason != \"build_blocked\"'" 11
-add refute build.qnt "'reason != \"head_moved\"'" 11
-add refute build.qnt "'reason != \"context_exhausted\"'" 11
-add refute build.qnt "'reason != \"provider\"'" 11
-add refute build.qnt "'reason != \"commit_failed\"'" 11
-add refute build.qnt "'reason != \"hook_changed_commit\"'" 11
-add refute build.qnt "'phase != Interrupted'" 11
-add refute run_control.qnt "'not(status == Ended and signal == SigInt)'" 3
-add refute run_control.qnt "'not(status == Ended and signal == SigTerm)'" 3
-add refute run_control.qnt "'not(status == Ended and signal == SigHup)'" 3
-add refute run_control.qnt "'not(status == Ended and signal == InternalError)'" 3
-add refute run_control.qnt "'not(status == Ended and signal == InternalError and committed)'" 3
-add refute run_control.qnt "'refusal != \"build_running\"'" 3
-add refute recovery.qnt "'s.phase != \"landed\"'" 11
-add refute stages.qnt "'s.phase != \"landed\"'" 13
+add run shaping.qnt Safety 7 2000 20 \
+  "'st == Building'" \
+  "'st == Built'"
+add run build.qnt Safety 11 3000 60 \
+  "'phase == Done'" \
+  "'reason == \"baseline_changed\"'" \
+  "'reason == \"review_invalid\"'" \
+  "'reason == \"review_blocked\"'" \
+  "'reason == \"build_blocked\"'" \
+  "'reason == \"head_moved\"'" \
+  "'reason == \"context_exhausted\"'" \
+  "'reason == \"provider\"'" \
+  "'reason == \"commit_failed\"'" \
+  "'reason == \"hook_changed_commit\"'" \
+  "'phase == Interrupted'"
+add run run_control.qnt Safety 3 3000 30 \
+  "'status == Ended and signal == SigInt'" \
+  "'status == Ended and signal == SigTerm'" \
+  "'status == Ended and signal == SigHup'" \
+  "'status == Ended and signal == InternalError'" \
+  "'status == Ended and signal == InternalError and committed'" \
+  "'refusal == \"build_running\"'"
+add run recovery.qnt Safety 11 100 30 \
+  "'s.phase == \"landed\"'"
+add run stages.qnt Safety 13 500 30 \
+  "'s.phase == \"landed\"'"
 
 # Lane L runs tasks L, L+JOBS, ... in order. The Quint simulations come first, so they spread
 # over the lanes before the short checks fill them. As in a sequential run, nothing starts after
