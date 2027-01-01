@@ -434,20 +434,6 @@ func TestRunRecordRefusalOmitsRunAndIgnoresPreexisting(t *testing.T) {
 	}
 }
 
-func runRecClause(text, id string) string {
-	marker := "**" + id + " — "
-	start := strings.Index(text, marker)
-	if start < 0 {
-		return ""
-	}
-	rest := text[start:]
-	next := regexp.MustCompile(`\n\*\*[A-Z]+-\d+a? — `).FindStringIndex(rest[len(marker):])
-	if next != nil {
-		return rest[:len(marker)+next[0]]
-	}
-	return rest
-}
-
 func TestRunRecordSpecDocumentsEmittedEventsAndProse(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile(filepath.Join("..", "spec", "reference", "run-record.md"))
@@ -519,20 +505,5 @@ func TestRunRecordSpecDocumentsEmittedEventsAndProse(t *testing.T) {
 		if !strings.Contains(doc, name) {
 			t.Fatalf("spec/reference/run-record.md missing standard event or field %q", name)
 		}
-	}
-
-	bRaw, err := os.ReadFile(filepath.Join("..", "spec", "prose", "04-building.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(runRecClause(string(bRaw), "LOOP-10"), ".kogen/local/records") {
-		t.Fatalf("LOOP-10 in spec/prose/04-building.md missing .kogen/local/records")
-	}
-	rRaw, err := os.ReadFile(filepath.Join("..", "spec", "prose", "06-reviewing.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(runRecClause(string(rRaw), "REV-7"), ".kogen/local/records") {
-		t.Fatalf("REV-7 in spec/prose/06-reviewing.md missing .kogen/local/records")
 	}
 }

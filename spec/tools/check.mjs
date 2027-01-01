@@ -1,13 +1,13 @@
 // Offline well-formedness check for the Kogen specification.
 // Usage: node tools/check.mjs [--dump-steps] [--trace]
-// Needs @cucumber/gherkin and @cucumber/messages (see README "Checking the spec").
+// Needs @cucumber/gherkin and @cucumber/messages (see README "Checking it").
 // Checks: every feature parses; every scenario (also under Rule:) carries a
-// requirement tag that exists in prose and compiles to at least one test case;
-// every requirement has a scenario; every requirement id used in prose, README
-// and STEPS.md is defined; every @model:x names a Quint file; every Quint name
-// cited in prose is a conjunct of that model's `val Safety`; every step matches
-// exactly one pattern in features/STEPS.md; README names every feature and model
-// file. --trace prints requirement -> scenarios -> Quint.
+// requirement tag and compiles to at least one test case; every requirement id
+// used in README and STEPS.md is covered by a scenario tag; every @model:x
+// names a Quint file; every Quint file defines `val Safety`; every step
+// matches exactly one pattern in features/STEPS.md; every pattern is used;
+// README names every feature and model file. --trace prints requirement ->
+// scenarios -> Quint.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -20,57 +20,13 @@ const messages = require('@cucumber/messages');
 const errors = [];
 const fail = (msg) => errors.push(msg);
 
-// ---- prose requirements ----
-const proseDir = path.join(specDir, 'prose');
-const reqs = new Map(); // id -> {file, title}
-const proseTexts = new Map(); // file -> text
-for (const f of fs.readdirSync(proseDir).filter((n) => n.endsWith('.md')).sort()) {
-  const text = fs.readFileSync(path.join(proseDir, f), 'utf8');
-  proseTexts.set(f, text);
-  for (const m of text.matchAll(/\*\*([A-Z]+-\d+a?) — ([^*]+?)\*\*/g)) {
-    if (reqs.has(m[1])) fail(`duplicate requirement ${m[1]} in ${f}`);
-    reqs.set(m[1], { file: f, title: m[2].replace(/\.$/, '') });
-  }
-}
-// Every requirement id used in prose, README and STEPS.md must be defined.
-const idRe = /\b(?:SET|SHP|AUT|LOOP|VER|REV|GIT|GPT|CLI|INS|REL)-\d+a?\b/g;
-const idSources = [...proseTexts].map(([f, t]) => [`prose/${f}`, t]);
-for (const f of ['README.md', path.join('features', 'STEPS.md')]) idSources.push([f, fs.readFileSync(path.join(specDir, f), 'utf8')]);
-for (const [f, text] of idSources) {
-  for (const id of new Set(text.match(idRe) || [])) if (!reqs.has(id)) fail(`${f}: uses requirement id ${id}, which is not defined in prose`);
-}
-
 // ---- quint definitions ----
 const quintDir = path.join(specDir, 'quint');
 const quintFiles = fs.readdirSync(quintDir).filter((n) => n.endsWith('.qnt')).sort();
-const quintModels = quintFiles.map((n) => n.replace(/\.qnt$/, ''));
-const safetyOf = new Map(); // model -> Set of conjunct names of `val Safety`
 for (const f of quintFiles) {
   const text = fs.readFileSync(path.join(quintDir, f), 'utf8');
   const m = text.match(/\bval\s+Safety\s*=([\s\S]*?)(?=\n\s*\n|\n\s*\/\/|\n\s*(?:val|def|action|run)\b)/);
-  if (!m) { fail(`quint/${f}: has no val Safety`); continue; }
-  safetyOf.set(f.replace(/\.qnt$/, ''), new Set(m[1].split(/\band\b/).map((x) => x.trim()).filter(Boolean)));
-}
-// A clause ends before the chapter's footer or the next heading.
-const clauseOf = (id) => {
-  const text = proseTexts.get(reqs.get(id).file);
-  const clause = text.split(/\n(?=\*\*[A-Z]+-\d+a? — )/).find((c) => c.startsWith(`**${id} — `)) || '';
-  return clause.split(/\n(?:#{1,6} |Scenarios: )/)[0];
-};
-// Quint names cited in a clause, per spec model file (bare or with the quint/ prefix).
-const modelRe = new RegExp('(?:quint/)?\\b(' + quintModels.join('|') + ')\\.qnt`?\\s*((?:`[A-Z]\\w+`(?:,\\s*)?)*)', 'g');
-const citesOf = (id) => {
-  const out = new Map(); // model -> [names]
-  for (const m of clauseOf(id).matchAll(modelRe)) {
-    if (!out.has(m[1])) out.set(m[1], []);
-    for (const n of m[2].matchAll(/`(\w+)`/g)) if (!out.get(m[1]).includes(n[1])) out.get(m[1]).push(n[1]);
-  }
-  return out;
-};
-for (const id of reqs.keys()) {
-  for (const [model, names] of citesOf(id)) {
-    for (const n of names) if (!(safetyOf.get(model) || new Set()).has(n)) fail(`${id}: cites ${model}.qnt ${n}, which is not a conjunct of val Safety in quint/${model}.qnt`);
-  }
+  if (!m) fail(`quint/${f}: has no val Safety`);
 }
 
 // ---- README index ----
@@ -125,7 +81,6 @@ for (const f of fs.readdirSync(featDir).filter((n) => n.endsWith('.feature')).so
     if (reqTags.length === 0) fail(`${f}:${sc.location.line}: scenario "${sc.name}" has no requirement tag`);
     const modelTags = tags.filter((t) => t.startsWith('@model:'));
     for (const r of reqTags) {
-      if (!reqs.has(r)) fail(`${f}:${sc.location.line}: tag @${r} is not a requirement in prose`);
       if (!scenariosByReq.has(r)) scenariosByReq.set(r, []);
       scenariosByReq.get(r).push(`${f}:${sc.location.line}`);
       if (!modelTagsByReq.has(r)) modelTagsByReq.set(r, new Set());
@@ -149,27 +104,30 @@ for (const f of fs.readdirSync(featDir).filter((n) => n.endsWith('.feature')).so
     }
   }
 }
-for (const [id] of reqs) if (!scenariosByReq.has(id)) fail(`requirement ${id} has no scenario`);
 for (const [src, n] of used) if (n === 0) fail(`unused step pattern: ${src}`);
+
+// Every requirement id used in README and STEPS.md must have a scenario tag.
+const idRe = /\b(?:SET|SHP|AUT|LOOP|VER|REV|GIT|GPT|CLI|INS|REL)-\d+a?\b/g;
+for (const [f, text] of [['README.md', readme], [path.join('features', 'STEPS.md'), stepsMd]]) {
+  for (const id of new Set(text.match(idRe) || [])) {
+    if (!scenariosByReq.has(id)) fail(`${f}: uses requirement id ${id}, which has no scenario in features/`);
+  }
+}
 
 if (process.argv.includes('--dump-steps')) {
   for (const t of [...stepTexts.keys()].sort()) console.log(t);
 }
 
-// ---- Trace: requirement -> chapter -> scenarios -> Quint, printed with --trace ----
-const quintColumn = (id) => {
-  const byModel = citesOf(id);
-  for (const model of modelTagsByReq.get(id) || []) if (!byModel.has(model)) byModel.set(model, []);
-  return [...byModel].sort((a, b) => a[0].localeCompare(b[0])).map(([model, names]) => `${model}.qnt${names.length ? ' ' + names.join(', ') : ''}`).join('; ');
-};
+// ---- Trace: requirement -> scenarios -> Quint, printed with --trace ----
 if (process.argv.includes('--trace')) {
-  console.log('| Requirement | Chapter | Scenarios | Quint |\n| --- | --- | --- | --- |');
-  for (const [id, r] of [...reqs].sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true }))) {
-    console.log(`| ${id} ${r.title} | ${r.file} | ${(scenariosByReq.get(id) || []).join(', ')} | ${quintColumn(id)} |`);
+  console.log('| Requirement | Scenarios | Quint |\n| --- | --- | --- |');
+  for (const id of [...scenariosByReq.keys()].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))) {
+    const models = [...(modelTagsByReq.get(id) || [])].sort().map((m) => `${m}.qnt`).join('; ');
+    console.log(`| ${id} | ${scenariosByReq.get(id).join(', ')} | ${models} |`);
   }
 }
 
-console.log(`requirements ${reqs.size}, scenarios ${scenarioCount}, pickles ${pickleCount}, step patterns ${patterns.length}, distinct steps ${stepTexts.size}`);
+console.log(`requirements ${scenariosByReq.size}, scenarios ${scenarioCount}, pickles ${pickleCount}, step patterns ${patterns.length}, distinct steps ${stepTexts.size}`);
 if (errors.length) {
   console.log(`${errors.length} problem(s):`);
   for (const e of errors) console.log('  ' + e);

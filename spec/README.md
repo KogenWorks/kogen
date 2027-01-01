@@ -2,7 +2,7 @@
 
 This specification describes Kogen. Kogen takes a requested feature through five steps:
 
-1. **Shape.** Write the feature as short prose, Gherkin and Quint.
+1. **Shape.** Write the feature as Gherkin scenarios and Quint models.
 2. **Build.** Implement it with Kogen's own model/tool loop.
 3. **Verify.** Run the acceptance scenarios against the real code, check the model and run the project's checks, repairing until they pass.
 4. **Review and fix.** An independent reviewer repairs supported defects; changed contents receive external final verification. Unresolved substantive blockers stop with preserved work.
@@ -19,18 +19,6 @@ Out of scope: queues, background runs, daemons, sandboxing, history or archive s
 ```text
 spec/
   README.md
-  prose/                   one chapter per area; requirements carry ids such as SHP-6
-    01-project-setup.md            SET
-    02-shaping.md                  SHP
-    03-approval-and-build-start.md AUT
-    04-building.md                 LOOP
-    05-verifying.md                VER
-    06-reviewing.md                REV
-    07-committing.md               GIT
-    08-chatgpt.md                  GPT
-    09-cli-and-process.md          CLI
-    10-install-and-uninstall.md    INS
-    11-release-acceptance.md       REL
   quint/
     shaping.qnt       shaping readiness and who may approve or start a Build
     build.qnt         Build, verify, repair, review and commit eligibility (no limits)
@@ -57,7 +45,7 @@ spec/
   package.json       pins the check tooling (package-lock.json pins the rest)
 ```
 
-To read it, start with chapter 09 (the whole command surface). Then follow one Intent through chapters 02 → 03 → 04 → 05 → 06 → 07. Chapter 11 says when the release is done.
+To read it, start with `features/09-cli-and-process.feature` (the whole command surface). Then follow one Intent through `02` → `03` → `04` → `05` → `06` → `07`. Feature `11` says when the release is done.
 
 ## Checking it
 
@@ -68,8 +56,8 @@ cd spec && npm ci && sh check.sh            # Node 24; npm ci only once
 `KOGEN_SPEC_NODE_MODULES` can point at an existing `node_modules` instead of running `npm ci`. The independent Quint runs go in parallel lanes (`KOGEN_SPEC_JOBS`, default half the CPU count, 2 to 4); the output keeps the order below and the first failure in that order decides the result. `check.sh` does the following:
 
 1. Parses every feature with `@cucumber/gherkin` 42.0.1 (scenarios under `Rule:` included; a scenario that compiles to no test case fails), and checks that this README names every `.feature` file in `features/` and every `.qnt` file in `quint/`.
-2. Checks that every scenario has a requirement tag, that every requirement has a scenario, that every requirement id used in prose and this README is defined, and that every Quint name cited in prose is a conjunct of that model's `Safety`.
-3. Checks that every step matches exactly one pattern in `features/STEPS.md`, and prints the trace table (requirement → chapter → scenarios → Quint) on request with `node tools/check.mjs --trace`.
+2. Checks that every scenario has a requirement tag, that every requirement id used in this README and `features/STEPS.md` is covered by a scenario tag in `features/`, and that every `@model:` tag names a Quint file defining `val Safety`.
+3. Checks that every step matches exactly one pattern in `features/STEPS.md`, and prints the trace table (requirement → scenarios → Quint) on request with `node tools/check.mjs --trace`.
 4. Runs `quint typecheck` and `quint test` (Quint 0.33.0, TypeScript backend, Node only).
 5. Simulates each model against its `Safety` invariant with these recorded seeds:
 

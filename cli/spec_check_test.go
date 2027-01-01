@@ -142,7 +142,7 @@ func TestSpecCheckRefusesAFileTheReadmeDoesNotName(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			spec := t.TempDir()
-			for _, entry := range []string{"README.md", "features", "prose", "quint", "tools"} {
+			for _, entry := range []string{"README.md", "features", "quint", "tools"} {
 				from, to := filepath.Join(src, entry), filepath.Join(spec, entry)
 				info, err := os.Stat(from)
 				if err != nil {
