@@ -108,6 +108,16 @@ If `kogen init` says `not signed in`, run `kogen provider login chatgpt` (or [an
 Agents working in a Kogen project: make changes through `kogen intent shape`, `approve` and `build`, and read the request, Intent and acceptance files in `.kogen/intents/<slug>/`.
 Run `kogen help` for every command.
 
+## Agent skills
+
+- [shape-intent](https://github.com/KogenWorks/kogen/blob/main/skills/shape-intent/SKILL.md): turn a request into an Intent
+- [build-intent](https://github.com/KogenWorks/kogen/blob/main/skills/build-intent/SKILL.md): approve an Intent and build it
+- [verify-intent](https://github.com/KogenWorks/kogen/blob/main/skills/verify-intent/SKILL.md): check with evidence that an Intent is met
+- [review-candidate](https://github.com/KogenWorks/kogen/blob/main/skills/review-candidate/SKILL.md): review a change against its Intent
+- [qualify-build-project](https://github.com/KogenWorks/kogen/blob/main/skills/qualify-build-project/SKILL.md): check that a project is ready for Builds
+
+To use them, copy the folders in `skills/` into your agent's skills directory, for example `.claude/skills/` for Claude Code or `.agents/skills/` for Codex.
+
 ## More
 
 - [docs/getting-started.md](docs/getting-started.md): install to your first landed Build
