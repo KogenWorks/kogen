@@ -177,7 +177,7 @@ change.patch <root tree hash>
 
 A block quoted inside another code fence does not count; of any others, the last counts. The patch file may be a provided file or an untracked file in the checkout.
 
-The landed commit holds the applied change and the Intent files (with the `Kogen-Intent` trailer). The patch file is not part of the landed commit: Build removes it from the checkout after landing and leaves it in place after a refusal.
+The landed commit holds the applied change (with the `Kogen-Intent` trailer). The Intent's `.kogen/intents/<slug>/` folder is not part of it and stays uncommitted in your checkout. The patch file is not part of the landed commit: Build removes it from the checkout after landing and leaves it in place after a refusal.
 
 Build refuses the change, and lands nothing, when the `kogen-commit` block is malformed (`intent/proven_commit`), when the named file is missing or not a regular file in the checkout (`intent/proven_patch`), when the patch does not apply to `HEAD` (`candidate/proven_apply`), when the resulting tree differs from the named hash (`candidate/proven_tree`), when the Intent has no scenario (`candidate/no_scenario`), when `HEAD` moved (`candidate/proven_base`), when a check fails (`candidate/proven_red`), when Review finds a blocking fault (`candidate/review_blocked`, which cannot be resumed), or when a check or Review edits the applied tree (`candidate/proven_changed`).
 

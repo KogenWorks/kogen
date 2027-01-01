@@ -30,7 +30,7 @@ func satisfiedRebuild(t *testing.T, staged bool) {
 		t.Fatal(err)
 	}
 	e.write("app.txt", "candidate\n")
-	e.run("git", "add", ".")
+	e.run("git", "add", "app.txt", stepsFile)
 	e.run("git", "commit", "-qm", "outside implementation")
 	bin := buildKogen(t)
 	cfg, err := project.LoadConfig(e.root)
@@ -71,7 +71,7 @@ func satisfiedRebuild(t *testing.T, staged bool) {
 		eq(t, "staged paths", e.staged(), ".kogen/intents/staged/draft.md")
 		eq(t, "staged blob", e.gitOut("show", ":.kogen/intents/staged/draft.md"), "caller staged this Intent")
 	} else {
-		eq(t, "clean", e.gitOut("status", "--porcelain"), "")
+		eq(t, "only the Intent is uncommitted", e.gitOut("status", "--porcelain"), "?? .kogen/intents/")
 	}
 	if _, err := os.Stat(project.ApprovalPath(e.root, testSlug)); !os.IsNotExist(err) {
 		t.Fatal("approval not consumed")
@@ -90,8 +90,8 @@ func satisfiedRebuild(t *testing.T, staged bool) {
 	state := cp["state"].(map[string]any)
 	pass := state["last_pass"].(map[string]any)
 	review := state["last_review"].(map[string]any)
-	eq(t, "verified tree", pass["tree"], any(tree))
-	eq(t, "reviewed tree", review["tree"], any(tree))
+	eq(t, "verified files outside the Intent", filesOutsideBuiltIntent(e, pass["tree"].(string)), e.gitOut("ls-tree", "-r", tree))
+	eq(t, "reviewed tree", review["tree"], pass["tree"])
 	eq(t, "review verdict", review["verdict"], any("approve"))
 	if pass["acceptance"] == nil || pass["acceptance"] == "not_run" {
 		t.Fatal("acceptance not run")

@@ -8,7 +8,7 @@
 # external acceptance check on other projects). It sets REPO, SLUG, REQUEST, configure(),
 # verify_without_kogen() and optionally INTERRUPT_AFTER (seconds to wait for the first Build to start, default 60).
 # It may also define prepare_repo (run before REPO is cloned; nonzero stops the run as blocked) and
-# JOURNEY_FILE (the file the final commit must hold, default the Intent's acceptance.feature).
+# JOURNEY_FILE (the file the final commit must hold, default the Intent's first Acceptance step file).
 # <archive-url> is the release archive for this platform (https:// or file://).
 #
 # The run records its stages (shape, approve, build, verify, review, commit) through journey.sh in
@@ -272,5 +272,6 @@ run_logged kogen uninstall
 hash -r
 check '[ "$(command -v kogen || true)" != "$HOME/.local/bin/kogen" ] && [ ! -e "$HOME/.local/bin/kogen" ] && [ ! -e "$HOME/.local/lib/kogen" ]' "kogen is gone"
 check '[ -f "$HOME/.kogen/credentials/$route.json" ] && [ -f .kogen/project.yaml ] && [ "$(git rev-parse HEAD)" = "$new" ]' "the project and ~/.kogen are intact"
-journey_conclude "$start" "${JOURNEY_FILE:-.kogen/intents/$SLUG/acceptance.feature}"
+step_file=$(sed -n '/^Acceptance:$/,/^$/s/^- //p' ".kogen/intents/$SLUG/intent.md" | grep -v '^\.kogen/' | head -1)
+journey_conclude "$start" "${JOURNEY_FILE:-$step_file}"
 say "REL-1 passed for $project"

@@ -38,7 +38,7 @@ func TestBuildLandsOneCommitAndReturnsExitZero(t *testing.T) {
 	equal(t, "commits", e.gitOut("rev-list", "--count", start+"..HEAD"), "1")
 	equal(t, "message", e.gitOut("log", "-1", "--format=%B"), "Preserve the fixture\n\nKogen-Intent: fixture")
 	equal(t, "committed app.txt", e.gitOut("show", "HEAD:app.txt"), "candidate")
-	equal(t, "status", e.gitOut("status", "--porcelain"), "")
+	equal(t, "status", e.gitOut("status", "--porcelain"), "?? .kogen/intents/")
 	// Deps.Client sent one builder request and one review request; Deps.Tools.Node is the Node the
 	// acceptance command ran with.
 	equal(t, "requests", len(e.prov.requests()), 2)

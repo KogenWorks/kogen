@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -248,7 +249,7 @@ func TestKReviewRetryReviewOnlyResume(t *testing.T) {
 	eq(t, "approved review", verdicts[0]["review"], any(float64(6)))
 	eq(t, "approved", verdicts[0]["verdict"], any("approve"))
 	approved := e.jsonFile(e.runPath(third, "review-6.json"))
-	eq(t, "review-6 tree", approved["tree"], any(e.gitOut("rev-parse", "HEAD^{tree}")))
+	eq(t, "committed review-6 tree", e.gitOut("ls-tree", "-r", "HEAD"), filesOutsideBuiltIntent(e, approved["tree"].(string)))
 	// The earlier runs keep their own failed results.
 	eq(t, "first outcome", e.result(id)["outcome"], any("review_invalid"))
 	eq(t, "second outcome", e.result(second)["outcome"], any("review_invalid"))
@@ -263,6 +264,14 @@ func treeOfCandidate(e *env) string {
 		e.t.Fatal(err)
 	}
 	return tree
+}
+
+func filesOutsideBuiltIntent(e *env, tree string) string {
+	e.t.Helper()
+	files := strings.Split(e.gitOut("ls-tree", "-r", tree), "\n")
+	return strings.Join(slices.DeleteFunc(files, func(file string) bool {
+		return strings.Contains(file, "\t.kogen/intents/"+testSlug+"/")
+	}), "\n")
 }
 
 // TestKReviewRetryChangedCheckout: a changed candidate refuses the review-only resume through

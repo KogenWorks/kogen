@@ -37,12 +37,10 @@ Feature: Committing
       Kogen-Intent: is-even
       """
     And the new commit changes exactly:
-      | path                                      |
-      | .kogen/intents/is-even/intent.md          |
-      | .kogen/intents/is-even/acceptance.feature |
-      | features/steps/is_even_steps.js           |
-      | calc.py                                   |
-      | tests/test_calc.py                        |
+      | path                            |
+      | features/steps/is_even_steps.js |
+      | calc.py                         |
+      | tests/test_calc.py              |
     And the new commit is signed
     And the file ".kogen/local/approvals/is-even.json" does not exist
 

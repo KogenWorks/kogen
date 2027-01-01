@@ -416,11 +416,11 @@ func TestKReviewVerdictStrandPinnedResume(t *testing.T) {
 	}
 	eq(t, "every part read before approval", material["parts_read"], any(float64(len(parts3))))
 	eq(t, "commits", e.commitsSince(start), "1")
-	eq(t, "committed tree: the reviewed repaired tree", e.gitOut("rev-parse", "HEAD^{tree}"), repaired)
+	eq(t, "committed tree: the reviewed repaired tree", e.gitOut("ls-tree", "-r", "HEAD"), filesOutsideBuiltIntent(e, repaired))
 	eq(t, "committed", e.gitOut("show", "HEAD:app.txt")+"\n", strandRepaired())
 	lacks(t, "the reviewer's deletion landed", e.gitOut("ls-tree", "--name-only", "HEAD"), "README.md")
 	eq(t, "the reviewer's addition landed", e.gitOut("show", "HEAD:notes.txt"), "scratch")
 	eq(t, "the reviewer's mode change landed", strings.Fields(e.gitOut("ls-tree", "HEAD", "features/steps/integration_steps.js"))[0], "100755")
-	eq(t, "status", e.gitOut("status", "--porcelain"), "")
+	eq(t, "status", e.gitOut("status", "--porcelain"), "?? .kogen/intents/")
 	eq(t, "the first run keeps its own failed result", e.result(id)["outcome"], any("review_invalid"))
 }

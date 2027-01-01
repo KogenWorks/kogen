@@ -178,9 +178,7 @@ func TestExecuteCorrectionLandsOneCommitWithFreshChecksAndReview(t *testing.T) {
 	equal(t, "commits", e.gitOut("rev-list", "--count", start+"..HEAD"), "1")
 	equal(t, "committed app.txt", e.gitOut("show", "HEAD:app.txt"), "candidate")
 	names := e.gitOut("diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD")
-	for _, want := range []string{"app.txt", ".kogen/intents/fixture/intent.md", ".kogen/intents/fixture/acceptance.feature", stepsFile} {
-		contains(t, "commit paths", names, want)
-	}
+	equal(t, "commit paths", names, "app.txt\n"+stepsFile)
 	if got := strings.Count(readLog(t, log), "\n"); got <= checksBefore {
 		t.Fatalf("check runs %d, want more than %d: the original checks did not run again", got, checksBefore)
 	}

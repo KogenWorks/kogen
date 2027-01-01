@@ -22,7 +22,7 @@ Feature: Building
     And request 1 contains "python3 -m unittest"
     And request 1 contains "features/steps/is_even_steps.js"
     And request 1 contains ".style.cfg"
-    And request 1 contains "background"
+    And request 1 contains "Background only persistent processes"
     And request 1 contains the text of the file ".kogen/intents/is-even/intent.md"
     And the fake ChatGPT server received 2 requests
 
