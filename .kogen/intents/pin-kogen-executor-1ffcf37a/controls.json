@@ -1,0 +1,1 @@
+{"deferred":"The correct implementation edits only the protected files cli/go.mod and cli/go.sum, which controls may not write.","unproven":[{"scenario":"the pin and its checksums are kogen-executor 1ffcf37a and the module builds","needs":"cli/go.mod"}]}
