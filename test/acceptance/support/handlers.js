@@ -1555,7 +1555,8 @@ async function dispatchAssertions(world, label, args, attachment) {
     const entries = fs.existsSync(world.gitLog) ? fs.readFileSync(world.gitLog, 'utf8').split(/\r?\n/).filter(Boolean) : [];
     assert.ok(entries.some(line => /\bcommit\b/.test(line)), 'no Kogen commit invocation was logged');
     const forbidden = /(?:^|\s)(?:push|fetch|rebase|merge|cherry-pick|reset|stash|switch|checkout)(?:\s|$)|\bcommit\b.*--amend/;
-    assert.ok(!entries.some(line => forbidden.test(line)), entries.join('\n'));
+    const runFolderIndexRestore = /^reset -q (?:(?:[0-9a-f]{40}|[0-9a-f]{64}) )?-- :\(literal\)\.kogen\/runs\/$/;
+    assert.ok(!entries.some(line => forbidden.test(line) && !runFolderIndexRestore.test(line)), entries.join('\n'));
     return;
   }
 
