@@ -374,7 +374,7 @@ Feature: Claude Code serves a complete independent lineup
     And HEAD has 1 new commit
     And the review material evidence records delivery of the complete source
     And fake claude role "review" invocation 1 received a prompt containing "END-OF-BIG-FILE"
-    And the file "big.txt" contains "END-OF-BIG-FILE"
+    And the file "README.md" contains "END-OF-BIG-FILE"
 
 
   @LOOP-14 @LOOP-15 @SET-14

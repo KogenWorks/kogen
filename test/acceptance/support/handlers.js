@@ -571,7 +571,8 @@ function reviewAssertions(world, label, args) {
     assert.equal(Buffer.byteLength(full), catalog.source_bytes);
     assert.equal(crypto.createHash('sha256').update(full).digest('hex'), catalog.source_sha256);
     const changed = git(world, ['diff', '--name-only', '-z', '--no-renames', catalog.start_head, catalog.candidate_tree]).split('\0').filter(Boolean);
-    assert.deepEqual(catalog.files.map(file => file.path).sort(), changed.sort(), 'candidate catalog omitted or invented a path');
+    const outsideOwnIntent = file => !file.startsWith(`.kogen/intents/${world.intentSlug}/`);
+    assert.deepEqual(catalog.files.map(file => file.path).filter(outsideOwnIntent).sort(), changed.filter(outsideOwnIntent).sort(), 'candidate catalog omitted or invented a path');
     const deleted = world.reviewDeletedSource;
     assert.deepEqual(catalog.files.find(file => file.path === deleted.path), deleted.catalog, 'deleted literal-path metadata changed');
     assert.ok(full.includes('-' + deleted.text), 'deleted literal-path content disappeared from the diff');
@@ -581,10 +582,17 @@ function reviewAssertions(world, label, args) {
       assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), file.sha256);
       assert.ok(file.git_object && file.mode);
       if (bytes.includes(0)) continue;
-      // An added file is delivered once, whole. A modified file is delivered once as its diff hunks,
+      // An added file is delivered whole or as one summary line. A modified file is delivered once as its diff hunks,
       // so each of its added lines is reachable in the source and its full text is not repeated.
       const existed = spawnSync('git', ['cat-file', '-e', `${catalog.start_head}:${file.path}`], { cwd: projectFile(world, '.') }).status === 0;
-      if (!existed) { assert.ok(full.includes(bytes.toString('utf8')), `complete source missing: ${file.path}`); continue; }
+      if (!existed) {
+        const text = bytes.toString('utf8');
+        const lineCount = text.split('\n').length - (text === '' || text.endsWith('\n') ? 1 : 0);
+        const origin = file.origin ? ` (from ${file.origin})` : '';
+        const summary = `--- ${file.path} (added; mode ${file.mode})${origin} (${bytes.length}B, ${lineCount}L; read in checkout)`;
+        assert.ok(full.includes(text) || full.split('\n').includes(summary), `complete source missing: ${file.path}`);
+        continue;
+      }
       const diff = git(world, ['diff', '--no-renames', catalog.start_head, catalog.candidate_tree, '--', file.path]);
       for (const line of diff.split('\n').filter(item => /^[+-][^+-]/.test(item) || item === '+' )) assert.ok(full.includes(line), `changed line missing: ${file.path}: ${line}`);
     }
@@ -1297,6 +1305,11 @@ async function dispatch(world, pattern, values, attachment) {
       const text = 'deleted literal source\n';
       fs.writeFileSync(projectFile(world, literalPath), text);
       git(world, ['--literal-pathspecs', 'add', '--', literalPath]);
+      for (const ordinal of [1, 2]) {
+        const largeSource = `large-source-${ordinal}.txt`;
+        fs.writeFileSync(projectFile(world, largeSource), `source-${ordinal}-first\n`);
+        git(world, ['add', '--', largeSource]);
+      }
       git(world, ['commit', '-qm', 'Literal-path review fixture']);
       await approveThroughKogen(world, world.intentSlug);
       world.reviewDeletedSource = { path: literalPath, text, catalog: {

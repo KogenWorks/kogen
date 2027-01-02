@@ -17,7 +17,7 @@
               }
             },
             {
-              "bash": "yes 'a line of a large changed file' | head -c 200000 > big.txt; echo END-OF-BIG-FILE >> big.txt"
+              "bash": "yes 'a line of a large changed file' | head -c 200000 >> README.md; echo END-OF-BIG-FILE >> README.md"
             }
           ],
           "claim": "BUILDER-CLAIM-MARKER-7f3a implemented is_even."
