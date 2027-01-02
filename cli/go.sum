@@ -10,7 +10,7 @@ github.com/KogenAI/kogen-setup v0.0.0-20270102034643-fdd1e7df98ff h1:8TmxlTTOGs5
 github.com/KogenAI/kogen-setup v0.0.0-20270102034643-fdd1e7df98ff/go.mod h1:Wg/EXA4xQJlQzBl8acikPDyc7THmNp3nIkNZY9n5TGs=
 github.com/KogenAI/kogen-shaping v0.0.0-20270101105606-824e69a86443 h1:UrDLQbfukXuHQZ/lsxE6cIkWnNml6jemOBBEzgw9gHc=
 github.com/KogenAI/kogen-shaping v0.0.0-20270101105606-824e69a86443/go.mod h1:SDkZrSsm/VFVsoA300tfnXVZnv5HZ5qaAd3U8lVb33Y=
-github.com/KogenAI/kogen-verification v0.0.0-20261231092153-7c088da70e17 h1:HV45VonE1YnEZJSPAKTPN9czxCXHLe8PVimPdrdlEw0=
-github.com/KogenAI/kogen-verification v0.0.0-20261231092153-7c088da70e17/go.mod h1:cg0B8IAUTQyRNu7xpkG+y7vVMaYqZFH8F/1bxM+LLeE=
+github.com/KogenAI/kogen-verification v0.0.0-20270102055756-821fc9c68be9 h1:yWV1GuLP3BR1lJ6lrvcWq73MQy3KO8Zji1nazbsRGb0=
+github.com/KogenAI/kogen-verification v0.0.0-20270102055756-821fc9c68be9/go.mod h1:cg0B8IAUTQyRNu7xpkG+y7vVMaYqZFH8F/1bxM+LLeE=
 golang.org/x/text v0.43.0 h1:1QivrlhwAsnMOcqgOdl9my7s9OyZl8O5/UGUTJVXoWc=
 golang.org/x/text v0.43.0/go.mod h1:hbSIYA/amXcRXTFSZqh8tWHEoqRvvbKPJ2uz/KU+a+s=
