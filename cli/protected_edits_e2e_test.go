@@ -516,6 +516,8 @@ Then('bump-dep: manifest and lockfile pin dep-a to 2.0.0', function () {
 					return scriptedToolCall{name: "write_file", args: map[string]any{"path": "package.json", "content": newPkg}}
 				case 2:
 					return scriptedToolCall{name: "write_file", args: map[string]any{"path": "package-lock.json", "content": newLock}}
+				case 3:
+					return scriptedToolCall{name: "write_file", args: map[string]any{"path": "spec/" + slug + ".feature", "content": feature}}
 				default:
 					return doneCall()
 				}
@@ -672,6 +674,9 @@ Then('go-pin-move: go run prints v1.1.0', function () {
 				if buildStep == 1 {
 					return scriptedToolCall{name: "shell", args: map[string]any{"command": "go get example.com/pinmod@v1.1.0 && go mod tidy"}}
 				}
+				if buildStep == 2 {
+					return scriptedToolCall{name: "write_file", args: map[string]any{"path": "spec/" + slug + ".feature", "content": feature}}
+				}
 				return doneCall()
 			}
 			return scriptedToolCall{name: "shell", args: map[string]any{"command": "true"}}
@@ -818,6 +823,8 @@ Then('go-breaking-pin: go run prints hello world', function () {
 					return scriptedToolCall{name: "write_file", args: map[string]any{"path": "main_test.go", "content": newTest}}
 				case 3:
 					return scriptedToolCall{name: "shell", args: map[string]any{"command": "go get example.com/breakmod@v1.1.0 && go mod tidy"}}
+				case 4:
+					return scriptedToolCall{name: "write_file", args: map[string]any{"path": "spec/" + slug + ".feature", "content": feature}}
 				default:
 					return doneCall()
 				}

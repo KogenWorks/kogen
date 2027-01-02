@@ -892,7 +892,8 @@ Update app.txt so that it holds candidate.
 				writes := []any{"write_file", map[string]any{"path": "app.txt", "content": "candidate\n"}}
 				reqs := prov.recorded()
 				if strings.Contains(reqs[len(reqs)-1].body, "# Scenarios and model to write") {
-					writes = append(writes, "write_file", map[string]any{"path": ".kogen/intents/" + slug + "/acceptance.feature", "content": studioRulesFeature(slug) + "# model: none — single file update without state machine\n"})
+					writes = append(writes, "write_file", map[string]any{"path": ".kogen/intents/" + slug + "/acceptance.feature", "content": studioRulesFeature(slug) + "# model: none — single file update without state machine\n"},
+						"write_file", map[string]any{"path": "spec/" + slug + ".feature", "content": studioRulesFeature(slug)})
 				}
 				prov.calls(writes...)(w, r)
 			},
