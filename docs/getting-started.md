@@ -78,6 +78,8 @@ In a repository with an existing commit, `kogen init` writes a separate `Add Kog
 
 Init also adds a Git `pre-commit` hook that keeps `.kogen/intents/` out of your commits: `git add -A && git commit` commits your code and leaves the Intent files in the checkout. Run `kogen init` again in a project initialized earlier, or in a new clone, to add the hook. Init never replaces an existing `pre-commit` hook and adds none when `core.hooksPath` is set; it prints the line to add to your own hook instead. To commit an Intent file on purpose, use `git commit --no-verify`.
 
+`kogen intent build` adds `/.kogen/models/` to the clone's `.git/info/exclude`, so a Build commits no new working model from `.kogen/models/`. The files stay on disk. Commit a model that belongs to the change in `spec/quint/`. Files under `.kogen/models/` that Git already tracks stay tracked, and Git still commits edits to them.
+
 ```
 Initialized Kogen in <path>
 Setup: none

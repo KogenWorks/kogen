@@ -133,8 +133,10 @@ func runEngine(job engineJob) int {
 		code, err = shape.Approve(s.Context(), s, shape.ApproveInput{Project: job.project, Slug: inv.slug,
 			Hash: inv.hash, By: inv.by, Tools: tools, KogenVersion: version})
 	case "build":
-		code, err = build.Build(s.Context(), s, build.Input{Deps: build.Deps{Client: client, Tools: tools, External: receipts.external, KogenVersion: version},
-			Project: job.project, Slug: inv.slug, Context: job.diagnostic})
+		if err = ignoreWorkingModelsInGit(job.project); err == nil {
+			code, err = build.Build(s.Context(), s, build.Input{Deps: build.Deps{Client: client, Tools: tools, External: receipts.external, KogenVersion: version},
+				Project: job.project, Slug: inv.slug, Context: job.diagnostic})
+		}
 	case "resume":
 		code, err = build.Resume(s.Context(), s, build.ResumeInput{Deps: build.Deps{Client: client, Tools: tools, External: receipts.external, KogenVersion: version},
 			Project: job.project, ID: inv.slug})
