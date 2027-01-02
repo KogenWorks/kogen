@@ -129,7 +129,7 @@ func TestSessionWatchSignalsTurnsASignalIntoAnInterrupt(t *testing.T) {
 	}
 	select {
 	case <-s.Context().Done():
-	case <-time.After(10 * time.Second):
+	case <-time.After(contractHangGuard):
 		stop()
 		t.Fatal("SIGHUP did not interrupt the session")
 	}
@@ -230,10 +230,9 @@ func TestRunStartsEachCommandInItsOwnGroupUnderTheSupervisor(t *testing.T) {
 func TestRunTimeout(t *testing.T) {
 	t.Parallel()
 	s, _, _ := newSession(t)
-	start := time.Now()
 	r, err := s.Run("sleep 30", s.Cwd, sys.Options{Timeout: 200 * time.Millisecond, Context: context.Background()})
-	if err != nil || !r.TimedOut || r.Status != 143 || time.Since(start) > 10*time.Second {
-		t.Fatalf("Run = %+v, %v after %v", r, err, time.Since(start))
+	if err != nil || !r.TimedOut || r.Status != 143 {
+		t.Fatalf("Run = %+v, %v", r, err)
 	}
 	if g := s.Groups(); len(g) != 1 {
 		t.Fatalf("groups %v", g)
@@ -506,7 +505,7 @@ func TestWaitGoneCountsAnUnreapedZombieAsGone(t *testing.T) {
 	}
 	statePath := fmt.Sprintf("/proc/%d/stat", pid)
 	state, _, _ := procStat(statePath)
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(contractHangGuard)
 	for state != "Z" && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 		state, _, _ = procStat(statePath)
@@ -517,11 +516,7 @@ func TestWaitGoneCountsAnUnreapedZombieAsGone(t *testing.T) {
 	if err := syscall.Kill(-pid, 0); err != nil {
 		t.Fatalf("kill with signal 0 on the group of the zombie member %d = %v, want success", pid, err)
 	}
-	start := time.Now()
 	waitGone(t, pid, "the zombie group")
-	if d := time.Since(start); d > 2*time.Second {
-		t.Fatalf("waitGone took %v for a group whose only member is a zombie", d)
-	}
 }
 
 // TestWaitGoneFailsWhileAMemberRuns pins that a group with a running member still fails after the

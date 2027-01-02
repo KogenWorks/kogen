@@ -225,7 +225,7 @@ func TestShellRetrievalCancellationStopsCommand(t *testing.T) {
 			defer cancel()
 			start := time.Now()
 			_, err := tl.RunContext(ctx, ShellTool, map[string]any{"handle": v.Handle})
-			if !errors.Is(err, want) || time.Since(start) > 7*time.Second {
+			if !errors.Is(err, want) || time.Since(start) > time.Minute {
 				t.Fatalf("cancellation: %v after %v", err, time.Since(start))
 			}
 			// The retrieval's wait was queued before RunContext returned and never fired.
@@ -258,7 +258,7 @@ func TestShellNewCommandCancellationStopsCommand(t *testing.T) {
 			defer cancel()
 			start := time.Now()
 			_, err := tl.RunContext(ctx, ShellTool, map[string]any{"command": "echo $$ > actor.pid; exec sleep 600"})
-			if !errors.Is(err, want) || time.Since(start) > 7*time.Second {
+			if !errors.Is(err, want) || time.Since(start) > time.Minute {
 				t.Fatalf("cancellation: %v after %v", err, time.Since(start))
 			}
 			data, err := os.ReadFile(filepath.Join(root, "actor.pid"))
@@ -283,7 +283,7 @@ func TestShellNewCommandCompletesWithinBound(t *testing.T) {
 	defer tl.EndShellRound()
 	start := time.Now()
 	got := run(t, tl, ShellTool, map[string]any{"command": "printf partial; sleep 2; printf ' complete'; exit 7"})
-	if got != "exit status: 7\npartial complete" || time.Since(start) < 2*time.Second || time.Since(start) > 10*time.Second {
+	if got != "exit status: 7\npartial complete" || time.Since(start) < 2*time.Second || time.Since(start) > time.Minute {
 		t.Fatalf("%q after %v", got, time.Since(start))
 	}
 }

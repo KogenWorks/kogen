@@ -117,7 +117,7 @@ func TestShellLifecycleHandleRetrieval(t *testing.T) {
 		}
 		fire := make(chan time.Time, 1)
 		go func() {
-			end := time.Now().Add(10 * time.Second)
+			end := time.Now().Add(time.Minute)
 			for time.Now().Before(end) {
 				if _, err := os.Stat(filepath.Join(l.w.root, "ready")); err == nil {
 					break

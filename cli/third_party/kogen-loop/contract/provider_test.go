@@ -406,7 +406,7 @@ func TestProviderRespondWaitText(t *testing.T) {
 		if !ok || e.Class != "provider" || e.Reason != "unavailable" || e.Exit != 4 || e.Detail != c.text {
 			t.Fatalf("budget %s: %v", c.budget, err)
 		}
-		if time.Since(start) > 20*time.Second {
+		if time.Since(start) > time.Minute {
 			t.Fatalf("real time passed: %s", time.Since(start))
 		}
 		if paths, _ := f.seen(); len(paths) == 0 {

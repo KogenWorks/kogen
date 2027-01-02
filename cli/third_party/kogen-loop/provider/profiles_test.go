@@ -139,3 +139,12 @@ func TestOfficialTextRecommendedChatGPTDefaults(t *testing.T) {
 		t.Fatal("OfficialText still recommends Review gpt-6.1-sol/high")
 	}
 }
+
+func TestEveryProfileProviderCanBeLookedUp(t *testing.T) {
+	t.Parallel()
+	for _, p := range Profiles().Profiles {
+		if _, ok := Lookup(p.Provider); !ok {
+			t.Errorf("profile %s: got unknown provider %q, want one of %v", p.ID, p.Provider, Names())
+		}
+	}
+}

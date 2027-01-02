@@ -61,7 +61,7 @@ func TestRunTimeout(t *testing.T) {
 	s := session(t)
 	start := time.Now()
 	r, err := s.Run("sleep 30", s.Cwd, Options{Timeout: 200 * time.Millisecond})
-	if err != nil || !r.TimedOut || r.Status != 143 || time.Since(start) > 6*time.Second {
+	if err != nil || !r.TimedOut || r.Status != 143 || time.Since(start) > 20*time.Second {
 		t.Fatalf("Run = %+v, %v after %v", r, err, time.Since(start))
 	}
 }

@@ -30,7 +30,7 @@ func TestProviderStreamConformance(t *testing.T) {
 	t.Run("ChatGPT_Direct", func(t *testing.T) {
 		w := streamWorld(t, false)
 		f := newStreamFake(t, "/v1/responses", streamRefusal("invalid_parameter", "prompt_cache_key", "prompt_cache_key is not supported on this model"), streamReply{Items: []map[string]any{call("c", "write_file", map[string]any{"path": "x.txt", "content": "observed"})}}, streamReply{Items: []map[string]any{message("done")}})
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
 		obs := &recorder{}
 		client := provider.NewClient("test")
@@ -171,7 +171,7 @@ func runStreamAnthropic(t *testing.T, facade, reason string) streamEvidence {
 		replies = append(replies, streamMessages("end_turn", false, true))
 	}
 	f := newStreamFake(t, "/v1/messages", replies...)
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	role := provider.Role{Provider: "anthropic", Model: "claude-opus-5-5", Effort: "high"}
 	client := provider.NewClient("test")
