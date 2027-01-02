@@ -1,7 +1,11 @@
 github.com/KogenAI/kogen-build v0.0.0-20270102064039-b0140136089a h1:+XQyWv6sb5E1SMkKzvmK+r3EPswBppuQpOOcJ3jB58c=
 github.com/KogenAI/kogen-build v0.0.0-20270102064039-b0140136089a/go.mod h1:iKCaNEc6DALKMv2UP3NowOBwN7osEDHfYGWbkTp07mk=
+github.com/KogenAI/kogen-build v0.0.0-20270102101345-32df24e566a5 h1:MPAw2VzxDviUjIFOdDXIob8v/gZpZg4CD+bMgIfZY1I=
+github.com/KogenAI/kogen-build v0.0.0-20270102101345-32df24e566a5/go.mod h1:QHkCjFpapHGQdoSImem4/iZjq9S3lH36pXnftA7nuJg=
 github.com/KogenAI/kogen-coordinator v0.0.0-20270101210550-17d5b4544c2e h1:NTgDtSKu8gbV7UjgKBAGb+oE21EGl/rbH9ZbJLVZbcI=
 github.com/KogenAI/kogen-coordinator v0.0.0-20270101210550-17d5b4544c2e/go.mod h1:SR9BBvnCfFrNHnL7J3D9lCicIubivffh21/q/4TXIFk=
+github.com/KogenAI/kogen-coordinator v0.0.0-20270102041946-bf9ff0c6e9b8 h1:Ea9050Ej+9214Ib2QvXKK0kpOhEeHvH59Z/L3/EZ+VY=
+github.com/KogenAI/kogen-coordinator v0.0.0-20270102041946-bf9ff0c6e9b8/go.mod h1:SR9BBvnCfFrNHnL7J3D9lCicIubivffh21/q/4TXIFk=
 github.com/KogenAI/kogen-executor v0.0.0-20270101203713-1ffcf37a7156 h1:KNAbPC3m5kvfr7xNPFTqa1Y0v0OEQXWhRQINucwy5ps=
 github.com/KogenAI/kogen-executor v0.0.0-20270101203713-1ffcf37a7156/go.mod h1:WGMP4rLO/MzJEZm2XPKuoNXJoBzJtutrKl57AIGAiBo=
 github.com/KogenAI/kogen-review v0.0.0-20270102094808-f194194db179 h1:/HTPzUuUWaF0O67tyUfFFWD3UCQrEOKj6XgNGl2oyuM=
@@ -12,5 +16,7 @@ github.com/KogenAI/kogen-shaping v0.0.0-20270101105606-824e69a86443 h1:UrDLQbfuk
 github.com/KogenAI/kogen-shaping v0.0.0-20270101105606-824e69a86443/go.mod h1:SDkZrSsm/VFVsoA300tfnXVZnv5HZ5qaAd3U8lVb33Y=
 github.com/KogenAI/kogen-verification v0.0.0-20270102092011-4159bfa48f75 h1:2pFhJ1cUBp/s5b78cd2bDlDKkwuA4X3MuPfW2cgI5RE=
 github.com/KogenAI/kogen-verification v0.0.0-20270102092011-4159bfa48f75/go.mod h1:cg0B8IAUTQyRNu7xpkG+y7vVMaYqZFH8F/1bxM+LLeE=
+github.com/KogenAI/kogen-verification v0.0.0-20270102130515-51da3efea2c0 h1:xeD5MsBGsrJ+4ZOvcC2YRzy9EBAbZqoIZ/sfPnsePpI=
+github.com/KogenAI/kogen-verification v0.0.0-20270102130515-51da3efea2c0/go.mod h1:cg0B8IAUTQyRNu7xpkG+y7vVMaYqZFH8F/1bxM+LLeE=
 golang.org/x/text v0.43.0 h1:1QivrlhwAsnMOcqgOdl9my7s9OyZl8O5/UGUTJVXoWc=
 golang.org/x/text v0.43.0/go.mod h1:hbSIYA/amXcRXTFSZqh8tWHEoqRvvbKPJ2uz/KU+a+s=
