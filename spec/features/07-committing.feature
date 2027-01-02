@@ -2,6 +2,7 @@ Feature: Committing
   One commit of exactly the verified and reviewed contents on the same HEAD,
   following the user's own Git configuration; otherwise the edits stay uncommitted.
   A Build adds /.kogen/models/ to the clone's Git exclude file, so new working models stay on disk and out of the commit.
+  The Build commit holds the spec files shaping wrote for the Intent.
 
   Background:
     Given a clean Kogen home

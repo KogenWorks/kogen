@@ -1,6 +1,7 @@
 Feature: Approval and starting a Build
   The caller approves exact bytes; only kogen intent build starts a Build;
   one Build per repository.
+  A Build may start with the uncommitted spec files the Intent names as approved; changed ones are refused until approved again.
 
   Background:
     Given a clean Kogen home
