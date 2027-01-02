@@ -3,6 +3,7 @@ Feature: Reviewing
   Changed final contents must pass fresh clean candidate setup and external verification before a commit.
   Verification failures stay in that reviewer conversation.
   Fitted inline source may relocate only on completed continuation pressure; newly pinned parts still require completed delivery.
+  An acceptance citation may name a scenario template title as written, which cites every scenario made from it and requires all of them to have passed.
 
   Background:
     Given a clean Kogen home

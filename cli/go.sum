@@ -4,8 +4,8 @@ github.com/KogenAI/kogen-coordinator v0.0.0-20270101210550-17d5b4544c2e h1:NTgDt
 github.com/KogenAI/kogen-coordinator v0.0.0-20270101210550-17d5b4544c2e/go.mod h1:SR9BBvnCfFrNHnL7J3D9lCicIubivffh21/q/4TXIFk=
 github.com/KogenAI/kogen-executor v0.0.0-20270101203713-1ffcf37a7156 h1:KNAbPC3m5kvfr7xNPFTqa1Y0v0OEQXWhRQINucwy5ps=
 github.com/KogenAI/kogen-executor v0.0.0-20270101203713-1ffcf37a7156/go.mod h1:WGMP4rLO/MzJEZm2XPKuoNXJoBzJtutrKl57AIGAiBo=
-github.com/KogenAI/kogen-review v0.0.0-20270101130935-aabc5bf95b88 h1:0JRMO7wNgwpk/+qN6icmPb49xUZQK7qXUJ7umHFrvM8=
-github.com/KogenAI/kogen-review v0.0.0-20270101130935-aabc5bf95b88/go.mod h1:egKSf2P7mCo0vmkcSW+d6Q8B5jAaOaNegoWjUUS7fCs=
+github.com/KogenAI/kogen-review v0.0.0-20270102051046-51ab607472f8 h1:PM8uTNgNV4KWhZOH4kxVfx6GOcsggfJ2IzBoGBOAPPM=
+github.com/KogenAI/kogen-review v0.0.0-20270102051046-51ab607472f8/go.mod h1:egKSf2P7mCo0vmkcSW+d6Q8B5jAaOaNegoWjUUS7fCs=
 github.com/KogenAI/kogen-setup v0.0.0-20270102034643-fdd1e7df98ff h1:8TmxlTTOGs5SYZANKUfn3nktmoZ3dUYEeHSbxdUNNks=
 github.com/KogenAI/kogen-setup v0.0.0-20270102034643-fdd1e7df98ff/go.mod h1:Wg/EXA4xQJlQzBl8acikPDyc7THmNp3nIkNZY9n5TGs=
 github.com/KogenAI/kogen-shaping v0.0.0-20270101105606-824e69a86443 h1:UrDLQbfukXuHQZ/lsxE6cIkWnNml6jemOBBEzgw9gHc=

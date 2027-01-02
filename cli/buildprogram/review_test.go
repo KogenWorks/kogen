@@ -2,10 +2,37 @@ package buildprogram
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"strings"
+	"testing"
 
+	"github.com/KogenAI/kogen-coordinator/project"
 	"github.com/KogenAI/kogen-review/review"
 )
+
+const outlineFeature = "Feature: Integration fixture\n  Scenario Outline: Accepts <value>\n    Then the acceptance check passes\n    Examples:\n      | value |\n      | one   |\n      | two   |\n"
+
+func TestApprovalCitingAScenarioOutlineTitleLands(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	feature := project.FeaturePath(testSlug)
+	e.write(feature, outlineFeature)
+	writeFile(t, filepath.Join(e.aux, "green.ndjson"), reportFor(t, feature, outlineFeature, "PASSED"), 0o644)
+	e.approve()
+	e.credentials()
+	f := e.prov
+	f.then(landScript(f)...)
+	f.then(f.calls("submit_review", map[string]any{"verdict": "approve", "findings": []any{}, "requirements": []any{
+		map[string]any{"requirement": "preserve app.txt fixture behavior", "evidence": "acceptance", "ref": "Accepts <value>", "met": true},
+	}}))
+	code, out := e.cli(buildKogen(t), "intent", "build", testSlug)
+	if code != 0 {
+		t.Fatalf("build exit %d, want 0: %s", code, out)
+	}
+	contains(t, "stdout", out, "landed "+testSlug+" ")
+	eq(t, "committed", e.gitOut("show", "HEAD:app.txt"), "candidate")
+	eq(t, "review requests", len(f.reviewRequests()), 1)
+}
 
 // reviewRequests are the provider requests of the reviewer, in order.
 func (f *fakeProvider) reviewRequests() []map[string]any {
