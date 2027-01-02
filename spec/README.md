@@ -107,9 +107,8 @@ continue to cover commit eligibility, independent review and live-owner refusal.
 
 ### Protected-blocker recovery trace
 
-LOOP-7/LOOP-10 explicit recovery is covered through the installed command by
-`.kogen/intents/build-unblocking-recovery/acceptance.feature` and its independent
-archive/lifecycle controls. The Go tests in kogen-build's `build/recover_test.go` exercise raw
+LOOP-7/LOOP-10 explicit recovery was proven through the installed command by the
+acceptance of the `build-unblocking-recovery` Intent, readable in Git history. The Go tests in kogen-build's `build/recover_test.go` exercise raw
 Git filters, binary/mode/symlink custody and publication before a controlled filesystem
 cleanup failure. `quint/recovery.qnt` models archive-before-cleanup, non-reapproval
 and fresh final-commit proof (`Preserved`, `NoReapproval`, `SafeCommit`). Its bounded

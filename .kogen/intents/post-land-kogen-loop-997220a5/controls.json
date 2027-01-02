@@ -1,8 +1,0 @@
-{
-  "deferred": "Every scenario needs edits to protected files (cli/go.mod, cli/loop-pin.json and the in-tree kogen-loop copy), which a control implementation may not write.",
-  "unproven": [
-    {"scenario": "The pin and the copy are kogen-loop 997220a5", "needs": "cli/loop-pin.json"},
-    {"scenario": "Kogen builds and vets with kogen-loop 997220a51864", "needs": "cli/go.mod"},
-    {"scenario": "The provider list names no Gemini model", "needs": "cli/go.mod"}
-  ]
-}

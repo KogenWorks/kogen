@@ -1,1 +1,0 @@
-{"deferred":"The correct implementation edits only the protected files cli/go.mod and cli/go.sum, which a control implementation may not write.","unproven":[{"scenario":"The kogen module builds and vets with the new kogen-build pin","needs":"cli/go.mod"}]}
