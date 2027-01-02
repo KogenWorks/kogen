@@ -270,7 +270,11 @@ func TestLoginToChatGPTStopsOnAnInterrupt(t *testing.T) {
 			return nil, nil
 		})
 	}()
-	<-waiting
+	select {
+	case <-waiting:
+	case err := <-done:
+		t.Fatalf("Login ended before it waited for the redirect: %v (%T)", err, err)
+	}
 	interrupt(t, f.s, syscall.SIGTERM)
 	err := <-done
 	close(release)

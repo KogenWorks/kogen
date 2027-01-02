@@ -166,15 +166,24 @@ func TestRunInterruptedWhileRunningReturnsTheInterruptAndTerminateStopsTheComman
 		done <- err
 	}()
 	// Reading the fifo returns once the command has started and written to it.
-	file, err := os.Open(fifo)
-	if err != nil {
-		t.Fatal(err)
-	}
+	read := make(chan error, 1)
 	buf := make([]byte, 3)
-	if _, err := io.ReadFull(file, buf); err != nil || string(buf) != "up\n" {
-		t.Fatalf("read %q (%v) from the running command", buf, err)
+	go func() {
+		file, err := os.Open(fifo)
+		if err == nil {
+			_, err = io.ReadFull(file, buf)
+			err = errors.Join(err, file.Close())
+		}
+		read <- err
+	}()
+	select {
+	case err := <-read:
+		if err != nil || string(buf) != "up\n" {
+			t.Fatalf("read %q (%v) from the running command", buf, err)
+		}
+	case err := <-done:
+		t.Fatalf("Run ended before the command said it was up: %v (%T)", err, err)
 	}
-	file.Close()
 	groups := f.s.Groups()
 	t.Cleanup(func() { sys.Terminate(groups) })
 	interrupt(t, f.s, syscall.SIGINT)

@@ -12,7 +12,7 @@ func (e *env) interrupted(t *testing.T) string {
 	opened := make(chan struct{})
 	e.prov.then(e.prov.calls("write_file", map[string]any{"path": "app.txt", "content": "candidate\n"}), hang(opened))
 	a, done := e.start()
-	<-opened
+	awaitModelRequest(t, a, opened, done)
 	a.s.Interrupt("SIGINT")
 	<-done
 	equal(t, "interrupted exit", a.exit, 130)

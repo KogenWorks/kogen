@@ -165,6 +165,15 @@ func TestBuildStoppedByTheProviderIsANonzeroExitWithoutAnError(t *testing.T) {
 	equal(t, "HEAD", e.head(), start)
 }
 
+func awaitModelRequest(t *testing.T, a *attempt, opened, done <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-opened:
+	case <-done:
+		t.Fatalf("the Build ended before its model request was open: exit %d, error %v\n%s", a.exit, a.err, a.shown())
+	}
+}
+
 // TestInterruptedBuildReturnsTheSignalsExitCode: an interrupt of the session while the model
 // request is in flight is a *sys.Interrupted whose ExitCode is the signal's code, with the edits
 // left in place and the Build id on stdout.
@@ -175,7 +184,7 @@ func TestInterruptedBuildReturnsTheSignalsExitCode(t *testing.T) {
 			opened := make(chan struct{})
 			e.prov.then(e.prov.calls("write_file", map[string]any{"path": "app.txt", "content": "candidate\n"}), hang(opened))
 			a, done := e.start()
-			<-opened
+			awaitModelRequest(t, a, opened, done)
 			a.s.Interrupt(signal)
 			<-done
 			var in *sys.Interrupted
