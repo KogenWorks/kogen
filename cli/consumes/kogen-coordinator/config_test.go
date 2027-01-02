@@ -122,7 +122,7 @@ func TestRoleProviderAndExecutor(t *testing.T) {
 	}
 
 	local := loadRoles(t, map[string]string{
-		modelsFile:      "models:\n  shape: {provider: anthropic, model: m, effort: high}\n  build: {provider: supergrok, model: g, effort: high}\n",
+		modelsFile:      "models:\n  shape: {provider: anthropic, model: m, effort: high}\n  build: {provider: chatgpt, model: g, effort: high}\n",
 		localModelsFile: "models:\n  build: {executor: claude-code, model: l, effort: low}\n",
 	})
 	if got := local.Models["shape"]; got.Provider != "anthropic" || got.Model != "m" {
