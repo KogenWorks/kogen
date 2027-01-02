@@ -393,7 +393,7 @@ func startTestProc(t *testing.T, silence time.Duration, command string) *proc {
 
 func TestProcWaitAllowsProgressAndStopsSilence(t *testing.T) {
 	t.Run("progressing output passes beyond silence window", func(t *testing.T) {
-		p := startTestProc(t, 120*time.Millisecond, "for i in 1 2 3 4 5; do echo tick; sleep 0.05; done")
+		p := startTestProc(t, 2*time.Second, "for i in 1 2 3 4 5 6 7 8 9 10; do echo tick; sleep 0.25; done")
 		if code := p.wait(); code != 0 {
 			t.Fatalf("exit code = %d, want 0", code)
 		}

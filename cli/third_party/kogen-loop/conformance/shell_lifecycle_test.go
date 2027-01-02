@@ -476,7 +476,7 @@ func TestShellLifecycleDeadlineStartup(t *testing.T) {
 		t.Run(stage, func(t *testing.T) {
 			t.Parallel()
 			startupRound(t, stage, func() (context.Context, func(), func()) {
-				ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
+				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 				return ctx, cancel, func() { <-ctx.Done() }
 			})
 		})
@@ -488,7 +488,7 @@ func TestShellLifecycleDeadlineStartup(t *testing.T) {
 		w := newWorld(t).signIn()
 		command := `echo $$ > shell.pid; ` + resistant(w.root, "desc") + ` wait`
 		f := newFakeProvider(t, []exchange{{Items: []map[string]any{call("c1", "shell", map[string]any{"command": command})}}, {Hang: true}})
-		p := startCLI(t, w, f, mustJSON(t, w.task(map[string]any{"deadline_seconds": 2})), "run", "--task", "-")
+		p := startCLI(t, w, f, mustJSON(t, w.task(map[string]any{"deadline_seconds": 15})), "run", "--task", "-")
 		shell, desc := own(t, filepath.Join(w.root, "shell.pid")), own(t, filepath.Join(w.root, "desc.pid"))
 		r := p.result()
 		if r.exit != 1 {

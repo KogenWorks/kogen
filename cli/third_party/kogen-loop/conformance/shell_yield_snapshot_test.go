@@ -38,7 +38,7 @@ func (s *snapshotRequester) Request(ctx context.Context, r loop.Request) (*provi
 			s.t.Fatalf("yield: %q: %v", text, err)
 		}
 		pidPath := filepath.Join(s.root, "writer.pid")
-		for deadline := time.Now().Add(10 * time.Second); pidIfWritten(pidPath) == 0; time.Sleep(10 * time.Millisecond) {
+		for deadline := time.Now().Add(time.Minute); pidIfWritten(pidPath) == 0; time.Sleep(10 * time.Millisecond) {
 			if time.Now().After(deadline) {
 				s.t.Fatal("writer failed to start")
 			}
@@ -88,7 +88,7 @@ func TestShellLifecycleYieldSnapshot(t *testing.T) {
 					fire := make(chan time.Time, 1)
 					go func() {
 						pidPath, writes := filepath.Join(l.w.root, "writer.pid"), filepath.Join(l.w.root, "writes")
-						for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+						for end := time.Now().Add(time.Minute); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 							if data, err := os.ReadFile(writes); pidIfWritten(pidPath) != 0 && err == nil && len(data) > 0 {
 								break
 							}
@@ -186,7 +186,7 @@ func (s *snapshotRetry) Request(ctx context.Context, r loop.Request) (*provider.
 	sink.Done(0, shellItem("discarded", command))
 	leaderPath := filepath.Join(s.root, "leader.pid")
 	childPath := filepath.Join(s.root, "child.pid")
-	for deadline := time.Now().Add(10 * time.Second); pidIfWritten(leaderPath) == 0 || pidIfWritten(childPath) == 0; time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(time.Minute); pidIfWritten(leaderPath) == 0 || pidIfWritten(childPath) == 0; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			s.t.Fatal("retry fixture failed to start")
 		}
@@ -202,7 +202,7 @@ func (s *snapshotRetry) Request(ctx context.Context, r loop.Request) (*provider.
 			syscall.Kill(-pgid, syscall.SIGKILL)
 		}
 	})
-	for deadline := time.Now().Add(10 * time.Second); leader.live(s.t); time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(time.Minute); leader.live(s.t); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			s.t.Fatal("leader failed to finish")
 		}

@@ -381,7 +381,7 @@ func TestContextEndTerminatesTheShellGroupBeforeRunReturns(t *testing.T) {
 	rq := &scripted{responses: []*provider.Response{
 		respond("r1", fakeCall("c1", "shell", fmt.Sprintf(`{"command":%q}`, sleeper))),
 	}}
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {

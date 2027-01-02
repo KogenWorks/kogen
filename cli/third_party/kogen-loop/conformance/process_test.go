@@ -470,7 +470,7 @@ func TestDeadlineTerminatesARunningShellGroup(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t).signIn()
 	f := newFakeProvider(t, []exchange{{Items: []map[string]any{call("c1", "shell", map[string]any{"command": sleeper})}}, {Hang: true}})
-	p := startCLI(t, w, f, mustJSON(t, w.task(map[string]any{"deadline_seconds": 3})), "run", "--task", "-")
+	p := startCLI(t, w, f, mustJSON(t, w.task(map[string]any{"deadline_seconds": 15})), "run", "--task", "-")
 	pidSh := readPid(t, filepath.Join(w.root, "pid-sh"))
 	pidSleep := readPid(t, filepath.Join(w.root, "pid-sleep"))
 	r := p.result()

@@ -16,12 +16,12 @@ import (
 // waitFor polls until ok is true or a bounded deadline passes.
 func waitFor(t *testing.T, what string, ok func() bool) {
 	t.Helper()
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		if ok() {
 			return
 		}
 	}
-	t.Fatalf("%s did not happen within 10 seconds", what)
+	t.Fatalf("%s did not happen within 1 minute", what)
 }
 
 // TestProviderCatalog pins the provider list and each provider's default model: kogen-setup
@@ -85,7 +85,7 @@ func TestSysRunContextCancel(t *testing.T) {
 		if got.r != (sys.Result{}) || !errors.Is(got.err, context.Canceled) {
 			t.Fatalf("RunContext after cancel = %+v, %v", got.r, got.err)
 		}
-	case <-time.After(20 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("RunContext did not return after its context was cancelled")
 	}
 }
@@ -115,7 +115,7 @@ func TestSysCapturedPartialAndFinished(t *testing.T) {
 	ended := s.StartCaptured(context.Background(), "printf done; exit 3", s.Cwd)
 	select {
 	case <-ended.Done():
-	case <-time.After(20 * time.Second):
+	case <-time.After(time.Minute):
 		t.Fatal("Done was not closed when the command ended")
 	}
 	r, finished, err = ended.Snapshot()
