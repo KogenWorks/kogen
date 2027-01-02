@@ -4,6 +4,7 @@ Feature: Reviewing
   Verification failures stay in that reviewer conversation.
   Fitted inline source may relocate only on completed continuation pressure; newly pinned parts still require completed delivery.
   An acceptance citation may name a scenario template title as written, which cites every scenario made from it and requires all of them to have passed.
+  A deleted file in the folder of an earlier Intent is listed to the reviewer by its path and deleted status only, with no content.
 
   Background:
     Given a clean Kogen home

@@ -34,6 +34,36 @@ func TestApprovalCitingAScenarioOutlineTitleLands(t *testing.T) {
 	eq(t, "review requests", len(f.reviewRequests()), 1)
 }
 
+func TestDeletedEarlierIntentFileReachesTheReviewerAsPathAndStatusOnly(t *testing.T) {
+	t.Parallel()
+	const deletedFile = ".kogen/intents/earlier/notes.md"
+	const deletedContent = "earlier-intent-content-sentinel"
+	e := newEnv(t)
+	e.write(deletedFile, deletedContent+"\n")
+	e.run("git", "add", deletedFile)
+	e.run("git", "commit", "-qm", "earlier Intent")
+	intent := project.IntentMDPath(testSlug)
+	e.write(intent, e.read(intent)+"\nThis change retires "+deletedFile+".\n")
+	e.approve()
+	e.credentials()
+	f := e.prov
+	f.then(f.calls("shell", map[string]any{"command": "rm " + deletedFile}))
+	f.then(landScript(f)...)
+	f.then(prose("Done."), submit(f, "approve"))
+	code, out := e.cli(buildKogen(t), "intent", "build", testSlug)
+	if code != 0 {
+		t.Fatalf("build exit %d, want 0: %s", code, out)
+	}
+	eq(t, "deletion committed", e.gitOut("ls-tree", "-r", "--name-only", "HEAD", "--", deletedFile), "")
+	reviews := f.reviewRequests()
+	if len(reviews) == 0 {
+		t.Fatal("got no review request, want one")
+	}
+	first := requestText(reviews[0])
+	contains(t, "first review request", first, "--- "+deletedFile+" (deleted)")
+	lacks(t, "first review request", first, deletedContent)
+}
+
 // reviewRequests are the provider requests of the reviewer, in order.
 func (f *fakeProvider) reviewRequests() []map[string]any {
 	var out []map[string]any
